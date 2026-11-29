@@ -35375,7 +35375,6 @@ Escape Timer: %*]]
 
           
  do
-
 task.spawn(function()
     local tbl16 = {}
 
@@ -35912,7 +35911,7 @@ task.spawn(function()
     end  
 end)
 
-Task.spawn(function()
+task.spawn(function()
     tbl7.PCLDFreezeData = tbl7.PCLDFreezeData or setmetatable({}, {__mode = "k"})
 
     local function fnLockPartRep(part)
@@ -36090,7 +36089,8 @@ Task.spawn(function()
     end
 
     if not tbl7.PCLDFreezePostSim then
-        tbl7.PCLDFreezePostSim = RunService.PostSimulation:Connect(function()
+        local postSimSignal = RunService.PostSimulation or RunService.Stepped
+        tbl7.PCLDFreezePostSim = postSimSignal:Connect(function()
             if flag11 or not tbl8.PCLDFreeze then return end
             local isActiveLoop = (tbl8.LoopApplyMethodT and tbl7.TargetMethods and tbl7.TargetMethods.Kick and not inPlot.Value) and true or false
             if isActiveLoop then return end
@@ -36114,6 +36114,7 @@ Task.spawn(function()
         fnReleaseAllFrozenPCLD()
     end)
 end)
+
 
                     
 end                       
