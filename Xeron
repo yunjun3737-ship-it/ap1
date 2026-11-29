@@ -35375,6 +35375,7 @@ Escape Timer: %*]]
 
           
  do
+
 task.spawn(function()
     local tbl16 = {}
 
@@ -35914,14 +35915,16 @@ end)
 task.spawn(function()
     tbl7.PCLDFreezeData = tbl7.PCLDFreezeData or setmetatable({}, {__mode = "k"})
 
+    local hasSetHidden = typeof(sethiddenproperty) == "function"
+
     local function fnLockPartRep(part)
-        if part and part:IsA("BasePart") and part.Parent and sethiddenproperty then
+        if hasSetHidden and part and part:IsA("BasePart") and part.Parent then
             pcall(sethiddenproperty, part, "PhysicsRepRootPart", part)
         end
     end
 
     local function fnUnlockPartRep(part)
-        if part and part:IsA("BasePart") and part.Parent and sethiddenproperty then
+        if hasSetHidden and part and part:IsA("BasePart") and part.Parent then
             pcall(sethiddenproperty, part, "PhysicsRepRootPart", nil)
         end
     end
@@ -35929,11 +35932,14 @@ task.spawn(function()
     local function fnLockCharacterRep(hrp)
         if not hrp or not hrp.Parent then return end
         fnLockPartRep(hrp)
-        for _, d in ipairs(hrp.Parent:GetDescendants()) do
-            if d:IsA("BasePart") and (d.Name == "RagdollLimbPart"
-                or d.Name == "RagdollTouchedHitbox"
-                or d.Name == "FirePlayerPart") then
-                fnLockPartRep(d)
+        local char = hrp.Parent
+        if char then
+            for _, d in ipairs(char:GetDescendants()) do
+                if d:IsA("BasePart") and (d.Name == "RagdollLimbPart"
+                    or d.Name == "RagdollTouchedHitbox"
+                    or d.Name == "FirePlayerPart") then
+                    fnLockPartRep(d)
+                end
             end
         end
     end
@@ -35941,11 +35947,54 @@ task.spawn(function()
     local function fnUnlockCharacterRep(hrp)
         if not hrp or not hrp.Parent then return end
         fnUnlockPartRep(hrp)
-        for _, d in ipairs(hrp.Parent:GetDescendants()) do
-            if d:IsA("BasePart") and (d.Name == "RagdollLimbPart"
-                or d.Name == "RagdollTouchedHitbox"
-                or d.Name == "FirePlayerPart") then
-                fnUnlockPartRep(d)
+        local char = hrp.Parent
+        if char then
+            for _, d in ipairs(char:GetDescendants()) do
+                if d:IsA("BasePart") and (d.Name == "RagdollLimbPart"
+                    or d.Name == "RagdollTouchedHitbox"
+                    or d.Name == "FirePlayerPart") then
+                    fnUnlockPartRep(d)
+                end
+            end
+        end
+    end
+
+    local function fnApplyPCLDClamp(entry)
+        if not entry or not entry.pcld or not entry.pcld.Parent then return end
+        local pcld = entry.pcld
+        fnLockPartRep(pcld)
+        pcall(function()
+            pcld.CFrame = entry.frozenCF
+            pcld.AssemblyLinearVelocity = Vector3.zero
+            pcld.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
+
+    local function fnSendOwnershipWithDestroyLine(targetHrp, entry)
+        if not targetHrp or not targetHrp.Parent then return end
+        if tbl12.Grab then
+            for j = 1, 4 do
+                pcall(tbl12.Grab, targetHrp)
+            end
+        end
+        if tbl12.IsNetworkOwner and tbl12.IsNetworkOwner(targetHrp) then
+            fnLockCharacterRep(targetHrp)
+        end
+        if tbl12.RNO then
+            for j = 1, 4 do
+                task.delay(0.001 * j, function()
+                    if not flag11 and tbl8.PCLDFreeze then
+                        if targetHrp and targetHrp.Parent then
+                            pcall(tbl12.RNO, targetHrp)
+                            if tbl12.IsNetworkOwner and tbl12.IsNetworkOwner(targetHrp) then
+                                fnLockCharacterRep(targetHrp)
+                            end
+                        end
+                        if entry then
+                            fnApplyPCLDClamp(entry)
+                        end
+                    end
+                end)
             end
         end
     end
@@ -35960,8 +36009,9 @@ task.spawn(function()
                 entry = {
                     pcld = currentPcld,
                     frozenCF = currentPcld.CFrame,
-                    lastGrabTime = 0,
-                    lastSNOTime = 0
+                    lastBurstTime = 0,
+                    lastSNOTime = 0,
+                    wasActive = isActiveLoop
                 }
                 tbl7.PCLDFreezeData[player] = entry
             end
@@ -35972,22 +36022,15 @@ task.spawn(function()
                 end
                 if isActiveLoop then
                     entry.frozenCF = currentPcld.CFrame
+                elseif entry.wasActive then
+                    entry.frozenCF = currentPcld.CFrame
+                    entry.lastBurstTime = 0
                 end
             end
+            entry.wasActive = isActiveLoop
         end
 
         return entry
-    end
-
-    local function fnApplyPCLDClamp(entry)
-        if not entry or not entry.pcld or not entry.pcld.Parent then return end
-        local pcld = entry.pcld
-        fnLockPartRep(pcld)
-        pcall(function()
-            pcld.CFrame = entry.frozenCF
-            pcld.AssemblyLinearVelocity = Vector3.zero
-            pcld.AssemblyAngularVelocity = Vector3.zero
-        end)
     end
 
     local function fnReleaseAllFrozenPCLD()
@@ -35996,7 +36039,7 @@ task.spawn(function()
             if entry and entry.pcld then
                 fnUnlockPartRep(entry.pcld)
             end
-            if player and player.Parent then
+            if player and player.Parent and tbl12.Char then
                 local _, hrp = tbl12.Char(player)
                 fnUnlockCharacterRep(hrp)
             end
@@ -36018,7 +36061,11 @@ task.spawn(function()
                 return
             end
 
-            local isActiveLoop = (tbl8.LoopApplyMethodT and tbl7.TargetMethods and tbl7.TargetMethods.Kick and not inPlot.Value) and true or false
+            local isActiveLoop = (tbl8.LoopApplyMethodT
+                and tbl7.TargetMethods
+                and tbl7.TargetMethods.Kick
+                and inPlot
+                and not inPlot.Value) and true or false
 
             if tbl7.SelectedPlayers then
                 for player in pairs(tbl7.SelectedPlayers) do
@@ -36047,38 +36094,35 @@ task.spawn(function()
                     tbl7.PCLDFreezeData[player] = nil
                 else
                     fnSyncTargetEntry(player, isActiveLoop)
+
                     if not isActiveLoop then
                         fnApplyPCLDClamp(entry)
+                    else
+                        if entry and entry.pcld then
+                            fnLockPartRep(entry.pcld)
+                        end
                     end
 
                     local _, targetHrp, targetHum = tbl12.Char(player)
                     if targetHrp and targetHrp.Parent and targetHum and targetHum.Health > 0 then
-                        if tbl12.IsNetworkOwner(targetHrp) then
+                        local isOwned = tbl12.IsNetworkOwner and tbl12.IsNetworkOwner(targetHrp)
+                        if isOwned then
                             fnLockCharacterRep(targetHrp)
-                        else
-                            if not isActiveLoop and myHrp and myHrp.Parent then
-                                local dist = tbl12.GetMagnitude and tbl12.GetMagnitude(myHrp, targetHrp) or (myHrp.Position - targetHrp.Position).Magnitude
-                                if dist <= 33 then
-                                    if now - entry.lastGrabTime >= 0.08 then
-                                        entry.lastGrabTime = now
-                                        if tbl12.Grab then
-                                            pcall(tbl12.Grab, targetHrp)
-                                        end
-                                        if tbl12.RNO then
-                                            task.delay(0.001, function()
-                                                if tbl8.PCLDFreeze and targetHrp and targetHrp.Parent then
-                                                    pcall(tbl12.RNO, targetHrp)
-                                                    fnLockCharacterRep(targetHrp)
-                                                end
-                                            end)
-                                        end
-                                    end
-                                elseif tbl12.SNO and now - entry.lastSNOTime >= 0.15 then
-                                    entry.lastSNOTime = now
-                                    local ok, owned = pcall(tbl12.SNO, targetHrp)
-                                    if ok and owned then
-                                        fnLockCharacterRep(targetHrp)
-                                    end
+                        end
+
+                        if not isActiveLoop and myHrp and myHrp.Parent then
+                            local dist = tbl12.GetMagnitude and tbl12.GetMagnitude(myHrp, targetHrp) or (myHrp.Position - targetHrp.Position).Magnitude
+                            if dist <= 33 then
+                                if not isOwned or (now - entry.lastBurstTime >= 0.06) then
+                                    entry.lastBurstTime = now
+                                    fnSendOwnershipWithDestroyLine(targetHrp, entry)
+                                end
+                            elseif tbl12.SNO and (now - entry.lastSNOTime >= 0.12) then
+                                entry.lastSNOTime = now
+                                local ok, canSteal = pcall(tbl12.SNO, targetHrp)
+                                if ok and canSteal then
+                                    entry.lastBurstTime = now
+                                    fnSendOwnershipWithDestroyLine(targetHrp, entry)
                                 end
                             end
                         end
@@ -36088,11 +36132,14 @@ task.spawn(function()
         end)
     end
 
-    if not tbl7.PCLDFreezePostSim then
-        local postSimSignal = RunService.PostSimulation or RunService.Stepped
-        tbl7.PCLDFreezePostSim = postSimSignal:Connect(function()
+    if not tbl7.PCLDFreezeStepped and RunService.Stepped then
+        tbl7.PCLDFreezeStepped = RunService.Stepped:Connect(function()
             if flag11 or not tbl8.PCLDFreeze then return end
-            local isActiveLoop = (tbl8.LoopApplyMethodT and tbl7.TargetMethods and tbl7.TargetMethods.Kick and not inPlot.Value) and true or false
+            local isActiveLoop = (tbl8.LoopApplyMethodT
+                and tbl7.TargetMethods
+                and tbl7.TargetMethods.Kick
+                and inPlot
+                and not inPlot.Value) and true or false
             if isActiveLoop then return end
             for player, entry in pairs(tbl7.PCLDFreezeData) do
                 if player and player.Parent and entry then
@@ -36102,17 +36149,43 @@ task.spawn(function()
         end)
     end
 
-    lib:OnUnload(function()
-        if tbl7.PCLDFreezeHeartbeat then
-            pcall(function() tbl7.PCLDFreezeHeartbeat:Disconnect() end)
-            tbl7.PCLDFreezeHeartbeat = nil
+    if not tbl7.PCLDFreezePostSim then
+        local postSimSignal = RunService.PostSimulation or RunService.RenderStepped
+        if postSimSignal then
+            tbl7.PCLDFreezePostSim = postSimSignal:Connect(function()
+                if flag11 or not tbl8.PCLDFreeze then return end
+                local isActiveLoop = (tbl8.LoopApplyMethodT
+                    and tbl7.TargetMethods
+                    and tbl7.TargetMethods.Kick
+                    and inPlot
+                    and not inPlot.Value) and true or false
+                if isActiveLoop then return end
+                for player, entry in pairs(tbl7.PCLDFreezeData) do
+                    if player and player.Parent and entry then
+                        fnApplyPCLDClamp(entry)
+                    end
+                end
+            end)
         end
-        if tbl7.PCLDFreezePostSim then
-            pcall(function() tbl7.PCLDFreezePostSim:Disconnect() end)
-            tbl7.PCLDFreezePostSim = nil
-        end
-        fnReleaseAllFrozenPCLD()
-    end)
+    end
+
+    if lib and lib.OnUnload then
+        lib:OnUnload(function()
+            if tbl7.PCLDFreezeHeartbeat then
+                pcall(function() tbl7.PCLDFreezeHeartbeat:Disconnect() end)
+                tbl7.PCLDFreezeHeartbeat = nil
+            end
+            if tbl7.PCLDFreezeStepped then
+                pcall(function() tbl7.PCLDFreezeStepped:Disconnect() end)
+                tbl7.PCLDFreezeStepped = nil
+            end
+            if tbl7.PCLDFreezePostSim then
+                pcall(function() tbl7.PCLDFreezePostSim:Disconnect() end)
+                tbl7.PCLDFreezePostSim = nil
+            end
+            fnReleaseAllFrozenPCLD()
+        end)
+    end
 end)
 
 
