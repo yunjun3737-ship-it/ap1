@@ -39931,32 +39931,33 @@ configValues.AGType = "Normal"
 
 isHeld:GetPropertyChangedSignal("Value"):Connect(api.GuardGrab)
 
-Antir:AddToggle("GuardGrab", {
-	Text = "Anti Grab",
+Antir:AddToggle("GuardGrabToggle", {
+	Text = "안티 그랩",
 	Default = false,
-	Tooltip = "The most default anti-grab",
-	Callback = function(antiGrab)
-		featureState.AntiGrab = antiGrab
-		api.GuardGrab()
+	Tooltip = "기본 안티 그랩",
+	Callback = function(Value)
+		if featureState then
+			featureState.AntiGrab = Value
+		end
+		if api and api.GuardGrab then
+			api.GuardGrab()
+		end
 	end,
 })
 
-Antir:AddDropdown("GuardGrabType", {
+Antir:AddDropdown("GuardGrabTypeDropdown", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-	ValueImages = {
-		["Normal"] = "shield",
-		["No Ragdoll"] = "person-standing",
-		["Anti-Kill"] = "heart",
-		["Escapes Anything, but buggy"] = "wand-sparkles",
-	},
 	Default = 1,
 	Multi = false,
-	Text = "Anti-Grab Type",
-	Tooltip = "Type of default Anti-Grab",
-	Callback = function(agType)
-		configValues.AGType = agType
+	Text = "안티 그랩 타입",
+	Tooltip = "안티 그랩 모드 설정",
+	Callback = function(Value)
+		if configValues then
+			configValues.AGType = Value
+		end
 	end,
 })
+
 
 end
 do
