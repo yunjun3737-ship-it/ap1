@@ -39431,49 +39431,13 @@ end
 	
 						
 			
-				local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
+				
 
-local localPlayer = Players.LocalPlayer
-local currentCamera = Workspace.CurrentCamera
-
-local api = api or {}
-local featureState = featureState or {}
-local configValues = configValues or {}
-local weakCache = weakCache or {}
-local unloaded = false
-local value22 = nil
-
-local sharedState = sharedState or {
-	FailedToys = {},
-	States = {},
-	SpawnQueue = {},
-	SpawnOrder = 0,
-	ToyAuraReserved = {},
-	LimbOffsetsRL = {
-		["Left Arm"] = CFrame.new(-1.5, 0, 0),
-		["Right Arm"] = CFrame.new(1.5, 0, 0),
-		["Left Leg"] = CFrame.new(-0.5, -2, 0),
-		["Right Leg"] = CFrame.new(0.5, -2, 0),
-		["Head"] = CFrame.new(0, 1.5, 0),
-	},
-}
-
-local isHeld = localPlayer:FindFirstChild("IsHeld", true) or Instance.new("BoolValue")
-local inPlot = localPlayer:FindFirstChild("InPlot", true) or Instance.new("BoolValue")
-local inOwnedPlot = localPlayer:FindFirstChild("InOwnedPlot", true) or Instance.new("BoolValue")
-local toysFolder = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys") or Workspace:FindFirstChild("SpawnedInToys") or Workspace
-
-local remotes = {
-	Struggle = ReplicatedStorage:FindFirstChild("Struggle", true),
-	RagdollRemote = ReplicatedStorage:FindFirstChild("RagdollRemote", true) or ReplicatedStorage:FindFirstChild("Ragdoll", true),
-	SpawnToy = ReplicatedStorage:FindFirstChild("SpawnToy", true),
-	DestroyToy = ReplicatedStorage:FindFirstChild("DestroyToy", true),
-}
-
-MinWait = function(arg)
+			 
+		
+		
+				
+				delayTick = function(arg)
 	local num36 = arg or 0
 	local heartbeat2 = RunService.Heartbeat
 	local now3 = tick()
@@ -39611,13 +39575,13 @@ api.AlignLimbs = function(arg, arg2)
 end
 
 api.RemoveToy = function(arg)
-	if arg and arg:IsA("Model") and remotes.DestroyToy then
+	if arg and arg:IsA("Model") then
 		remotes.DestroyToy:FireServer(arg)
 	end
 end
 
 api.CreateToy = function(arg, arg2, arg3, arg4)
-	if type(arg) ~= "string" or arg == "" or not remotes.SpawnToy then
+	if type(arg) ~= "string" or arg == "" then
 		return
 	end
 
@@ -39660,7 +39624,7 @@ api.CreateToy = function(arg, arg2, arg3, arg4)
 		end
 	end
 
-	local _, value23 = api.GetChar()
+	local value22, value23 = api.GetChar()
 	if not value23 then
 		return
 	end
@@ -39674,11 +39638,10 @@ api.CreateToy = function(arg, arg2, arg3, arg4)
 		sharedState.States.Owning = true
 	end
 
-	local canSpawnToy = localPlayer:FindFirstChild("CanSpawnToy")
-	if canSpawnToy and canSpawnToy.Value == false then
+	if localPlayer.CanSpawnToy.Value == false then
 		repeat
 			task.wait()
-		until canSpawnToy.Value
+		until localPlayer.CanSpawnToy.Value
 	end
 
 	local cframe
@@ -39692,8 +39655,8 @@ api.CreateToy = function(arg, arg2, arg3, arg4)
 	local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
 	local rotation
 
-	if Workspace:FindFirstChild("RotateOrientPart") then
-		rotation = Workspace.RotateOrientPart.Rotation
+	if workspace:FindFirstChild("RotateOrientPart") then
+		rotation = workspace.RotateOrientPart.Rotation
 	else
 		rotation = Vector3.zero
 	end
@@ -39786,17 +39749,12 @@ api.CreateToy = function(arg, arg2, arg3, arg4)
 end
 
 api.ForceEscape = function()
-	local _, value23, value24 = api.GetChar()
-	if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or inPlot.Value then
-		return
-	end
-	local waypoints = Workspace:FindFirstChild("Waypoints")
-	local tudorHouse = waypoints and waypoints:FindFirstChild("TudorHouse")
-	if not tudorHouse then
+	local value22, value23, value24 = api.GetChar()
+	if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
 		return
 	end
 	sharedState.States.Escaping = true
-	local TractorGreen = api.CreateToy("TractorGreen", tudorHouse.CFrame)
+	local TractorGreen = api.CreateToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
 	if not TractorGreen then
 		sharedState.States.Escaping = false
 		return
@@ -39820,7 +39778,7 @@ api.ForceEscape = function()
 	end)
 
 	while true do
-		MinWait()
+		delayTick()
 		if not (state12 or tick() - now3 > 0.7) then
 			continue
 		end
@@ -39833,15 +39791,13 @@ api.ForceEscape = function()
 	return api.RemoveToy(TractorGreen)
 end
 
-api.BlockGrab = function()
+api.GuardGrab = function()
 	if unloaded then
 		return
 	end
 
-	if isHeld.Value and featureState.BlockGrab and not sharedState.States["Block Grab"] then
-		if remotes.Struggle then
-			remotes.Struggle:FireServer()
-		end
+	if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
+		remotes.Struggle:FireServer()
 		local value23, value24, value25 = api.GetChar()
 		local torso = value23 and value23:FindFirstChild("Torso")
 		local neck = torso and torso:FindFirstChild("Neck")
@@ -39854,10 +39810,10 @@ api.BlockGrab = function()
 		local position = torso.Position
 		local lookVector = torso.CFrame.LookVector
 		local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
-		sharedState.States["Block Grab"] = true
-		local state12 = configValues.BlockGrabType == "Escapes Anything, but buggy"
-		local sit = configValues.BlockGrabType == "Anti-Kill"
-		local state13 = configValues.BlockGrabType == "No Ragdoll"
+		sharedState.States["Anti Grab"] = true
+		local state12 = configValues.AGType == "Escapes Anything, but buggy"
+		local sit = configValues.AGType == "Anti-Kill"
+		local state13 = configValues.AGType == "No Ragdoll"
 
 		if state12 then
 			task.spawn(api.ForceEscape)
@@ -39872,13 +39828,11 @@ api.BlockGrab = function()
 			local now4 = tick()
 
 			if now4 >= num36 then
-				if remotes.Struggle then
-					remotes.Struggle:FireServer()
-				end
+				remotes.Struggle:FireServer()
 				num36 = now4 + 0.033333333333333333
 			end
 
-			if value24 and not state12 and not state13 and now4 >= num37 and remotes.RagdollRemote then
+			if value24 and not state12 and not state13 and now4 >= num37 then
 				local ragdollRemote = remotes.RagdollRemote
 				local fireServer = ragdollRemote.FireServer
 				local num38
@@ -39901,7 +39855,7 @@ api.BlockGrab = function()
 			local moveDirection = value25.MoveDirection
 			local walkSpeed
 
-			if featureState.WalkSpeed and (configValues.WalkSpeed or 16) > 16 then
+			if featureState.WalkSpeed and configValues.WalkSpeed > 16 then
 				walkSpeed = configValues.WalkSpeed
 			else
 				walkSpeed = 16
@@ -39950,8 +39904,8 @@ api.BlockGrab = function()
 				value24.Scream.Playing = false
 			end
 
-			if not isHeld.Value or not featureState.BlockGrab then
-				sharedState.States["Block Grab"] = false
+			if not isHeld.Value or not featureState.AntiGrab then
+				sharedState.States["Anti Grab"] = false
 
 				if sit then
 					task.delay(0.1, function()
@@ -39969,22 +39923,22 @@ api.BlockGrab = function()
 	end
 end
 
-featureState.BlockGrab = false
-configValues.BlockGrabType = "Normal"
+featureState.AntiGrab = false
+configValues.AGType = "Normal"
 
-isHeld:GetPropertyChangedSignal("Value"):Connect(api.BlockGrab)
+isHeld:GetPropertyChangedSignal("Value"):Connect(api.GuardGrab)
 
-Antis:AddToggle("BlockGrabToggle", {
+Antis:AddToggle("GuardGrab", {
 	Text = "Anti Grab",
 	Default = false,
 	Tooltip = "The most default anti-grab",
-	Callback = function(blockGrab)
-		featureState.BlockGrab = blockGrab
-		api.BlockGrab()
+	Callback = function(antiGrab)
+		featureState.AntiGrab = antiGrab
+		api.GuardGrab()
 	end,
 })
 
-Antis:AddDropdown("BlockGrabTypeDropdown", {
+Config:AddDropdown("GuardGrabType", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
 	ValueImages = {
 		["Normal"] = "shield",
@@ -39996,8 +39950,8 @@ Antis:AddDropdown("BlockGrabTypeDropdown", {
 	Multi = false,
 	Text = "Anti-Grab Type",
 	Tooltip = "Type of default Anti-Grab",
-	Callback = function(blockGrabType)
-		configValues.BlockGrabType = blockGrabType
+	Callback = function(agType)
+		configValues.AGType = agType
 	end,
 })
 
