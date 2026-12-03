@@ -39425,7 +39425,11 @@ api.Char = function(arg)
     end
 end
 
-waitAtLeast = function(arg)
+	
+			
+			
+	
+						MinWait = function(arg)
 	local num36 = arg or 0
 	local heartbeat2 = RunService.Heartbeat
 	local now3 = tick()
@@ -39437,7 +39441,7 @@ waitAtLeast = function(arg)
 	return true
 end
 
-api.Char = function(arg)
+api.GetChar = function(arg)
 	if arg == nil then
 		arg = localPlayer
 	end
@@ -39464,7 +39468,7 @@ api.Char = function(arg)
 	end
 end
 
-api.ResetVelocity = function(arg)
+api.ClearVelocity = function(arg)
 	if not arg or not arg:IsA("BasePart") then
 		return false
 	end
@@ -39480,7 +39484,7 @@ api.ResetVelocity = function(arg)
 	return true
 end
 
-api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
+api.SetCollisions = function(arg, canCollide, arg2, arg3)
 	if canCollide == nil then
 		canCollide = false
 	end
@@ -39528,7 +39532,7 @@ api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
 	end
 end
 
-api.RepositionLimbs = function(arg, arg2)
+api.AlignLimbs = function(arg, arg2)
 	local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
 	local torso = arg:FindFirstChild("Torso")
 	if not humanoidRootPart or not torso then
@@ -39556,19 +39560,19 @@ api.RepositionLimbs = function(arg, arg2)
 			end
 
 			if arg2 then
-				api.ResetVelocity(value25)
+				api.ClearVelocity(value25)
 			end
 		end
 	end
 end
 
-api.DestroyToy = function(arg)
+api.RemoveToy = function(arg)
 	if arg and arg:IsA("Model") then
 		remotes.DestroyToy:FireServer(arg)
 	end
 end
 
-api.SpawnToy = function(arg, arg2, arg3, arg4)
+api.CreateToy = function(arg, arg2, arg3, arg4)
 	if type(arg) ~= "string" or arg == "" then
 		return
 	end
@@ -39612,7 +39616,7 @@ api.SpawnToy = function(arg, arg2, arg3, arg4)
 		end
 	end
 
-	local value22, value23 = api.Char()
+	local value22, value23 = api.GetChar()
 	if not value23 then
 		return
 	end
@@ -39736,13 +39740,13 @@ api.SpawnToy = function(arg, arg2, arg3, arg4)
 	return value25
 end
 
-api.ExtraEscape = function()
-	local value22, value23, value24 = api.Char()
+api.ForceEscape = function()
+	local value22, value23, value24 = api.GetChar()
 	if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
 		return
 	end
 	sharedState.States.Escaping = true
-	local TractorGreen = api.SpawnToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
+	local TractorGreen = api.CreateToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
 	if not TractorGreen then
 		sharedState.States.Escaping = false
 		return
@@ -39750,7 +39754,7 @@ api.ExtraEscape = function()
 	local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
 	if not vehicleSeat then
 		sharedState.States.Escaping = false
-		return api.DestroyToy(TractorGreen)
+		return api.RemoveToy(TractorGreen)
 	end
 	local now3 = tick()
 	local state12 = false
@@ -39766,7 +39770,7 @@ api.ExtraEscape = function()
 	end)
 
 	while true do
-		waitAtLeast()
+		MinWait()
 		if not (state12 or tick() - now3 > 0.7) then
 			continue
 		end
@@ -39776,17 +39780,17 @@ api.ExtraEscape = function()
 	connection:Disconnect()
 	value24.Sit = false
 	sharedState.States.Escaping = false
-	return api.DestroyToy(TractorGreen)
+	return api.RemoveToy(TractorGreen)
 end
 
-api.AntiGrab = function()
+api.BlockGrab = function()
 	if unloaded then
 		return
 	end
 
 	if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
 		remotes.Struggle:FireServer()
-		local value23, value24, value25 = api.Char()
+		local value23, value24, value25 = api.GetChar()
 		local torso = value23 and value23:FindFirstChild("Torso")
 		local neck = torso and torso:FindFirstChild("Neck")
 		if not (value25 and torso) then
@@ -39794,7 +39798,7 @@ api.AntiGrab = function()
 		end
 		value25.RequiresNeck = false
 		value25.AutoRotate = false
-		api.ResetVelocity(value24 or torso)
+		api.ClearVelocity(value24 or torso)
 		local position = torso.Position
 		local lookVector = torso.CFrame.LookVector
 		local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
@@ -39804,7 +39808,7 @@ api.AntiGrab = function()
 		local state13 = configValues.AGType == "No Ragdoll"
 
 		if state12 then
-			task.spawn(api.ExtraEscape)
+			task.spawn(api.ForceEscape)
 		end
 
 		local now3 = tick()
@@ -39836,7 +39840,7 @@ api.AntiGrab = function()
 			end
 
 			if state12 and tick() - now3 > 2 then
-				task.spawn(api.ExtraEscape)
+				task.spawn(api.ForceEscape)
 				now3 = tick()
 			end
 
@@ -39863,7 +39867,7 @@ api.AntiGrab = function()
 				unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
 			end
 
-			api.ResetVelocity(value24 or torso)
+			api.ClearVelocity(value24 or torso)
 
 			if value22 then
 				local value26 = torso
@@ -39878,8 +39882,8 @@ api.AntiGrab = function()
 			value25.Sit = sit
 
 			if not neck or not neck.Enabled then
-				api.ToggleCollisions(value23, false)
-				api.RepositionLimbs(value23, true)
+				api.SetCollisions(value23, false)
+				api.AlignLimbs(value23, true)
 			end
 
 			for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
@@ -39911,25 +39915,22 @@ api.AntiGrab = function()
 	end
 end
 
-
-	
 featureState.AntiGrab = false
 configValues.AGType = "Normal"
 
-isHeld:GetPropertyChangedSignal("Value"):Connect(api.AntiGrab)
+isHeld:GetPropertyChangedSignal("Value"):Connect(api.BlockGrab)
 
 Antis:AddToggle("AntiGrab2", {
-	Text = "Anti Grab",
+	Text = "안티 그랩 (정식)",
 	Default = false,
-	Tooltip = "The most default anti-grab",
+	Tooltip = "정식적으로 제대로만든 안티그랩",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
-		api.AntiGrab()
+		api.BlockGrab()
 	end,
 })
 
-
-Antis:AddDropdown("AGTDropdown2", {
+Config:AddDropdown("AGTDropdown2", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
 	ValueImages = {
 		["Normal"] = "shield",
@@ -39939,7 +39940,7 @@ Antis:AddDropdown("AGTDropdown2", {
 	},
 	Default = 1,
 	Multi = false,
-	Text = "Anti-Grab Type",
+	Text = "타입",
 	Tooltip = "Type of default Anti-Grab",
 	Callback = function(agType)
 		configValues.AGType = agType
