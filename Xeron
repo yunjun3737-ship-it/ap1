@@ -38447,7 +38447,7 @@ Antis:AddToggle("AntiRepRoot", {
     end,
 })
        Antis:AddDivider("안티 그랩 계열")
-		Antis:AddToggle("AntiGrab", {
+		Antis:AddToggle("Antigrab2", {
 			Text = "안티 그랩",
 			Default = false,
 			Tooltip = "기본형 안티그랩또한 모드를 고를수있음",
@@ -39006,9 +39006,9 @@ end
 isHeld:GetPropertyChangedSignal("Value"):Connect(api.AntiGrab)
 
 Antis:AddToggle("AntiGrab", {
-	Text = "Anti Grab",
+	Text = "안티 그랩 (최종)",
 	Default = false,
-	Tooltip = "The most default anti-grab",
+	Tooltip = "만든것중 가장좋고 빠른 반응속도",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
 		api.AntiGrab()
@@ -44315,6 +44315,8 @@ end
 		v21:AddSlider("BlobKickY", { Text = "Y Offset", Default = 25, Min = 10, Max = 40, Compact = true, Rounding = 1 })
 		v21:AddSlider("BlobKickZ", { Text = "Z Offset", Default = 0, Min = -5, Max = 5, Compact = true, Rounding = 1 })
 	end
+
+--[[제2 셋오너킥]]
 local api2, featureState2, configValues2, sharedState2, part3_2
 
 do
@@ -46263,24 +46265,21 @@ do
 	end)
 end
 
-
-
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
-	api2.CreatePlayerDropdown2(tbl15.Target2:AddLeftGroupbox("Target 2", "circle-user-round"), "Target2", selectedPlayers2)
+	api2.CreatePlayerDropdown2(Tbl15.Target2:AddLeftGroupbox("블롭 없는", "circle-user-round"), "Target2", selectedPlayers2)
 end
 
 do
-	local Apply2 = tbl15.Target2:AddLeftGroupbox("Apply 2", "dock")
-	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTSel2", "LoopApplyMethodT2", false, false, sharedState2.SelectedPlayers2)
-	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTServ2", "LoopApplyMethodTServer2", true, false, sharedState2.SelectedPlayers2)
+	local Apply2 = Tbl15.Target2:AddLeftGroupbox("실행", "dock")
+	api2.CreateLoopToggle2(Apply2, " 조지기", "LoopApplyMethodT2", false, false, sharedState2.SelectedPlayers2)
+	api2.CreateLoopToggle2(Apply2, "서버 전체로 조지기", "LoopApplyMethodTServer2", true, false, sharedState2.SelectedPlayers2)
 	api2.CreateApplyButton2(Apply2, false, false, sharedState2.SelectedPlayers2)
 	api2.CreateApplyButton2(Apply2, true, false, sharedState2.SelectedPlayers2)
 end
 
 do
-	local methodBox2 = tbl15.Target2:AddRightGroupbox("Method Settings", "apple")
-	local syncMethodConfig2
+	local methodBox2 = Tbl15.Target2:AddRightGroupbox("기능 세팅", "apple")
 
 	methodBox2:AddDropdown("MethodSettingsTargets2", {
 		Values = {
@@ -46307,83 +46306,14 @@ do
 		},
 		Multi = true,
 		AllowNull = true,
-		Text = "Methods",
+		Text = "모드",
 		Callback = function(targetMethods)
 			sharedState2.TargetMethods2 = targetMethods
-			if syncMethodConfig2 then
-				syncMethodConfig2()
-			end
 		end,
 	})
 
-	local methodConfigBox2 = methodBox2:AddDependencyBox()
-	methodConfigBox2:SetupDependencies({
-		{
-			options.MethodSettingsTargets2,
-			{
-				"Kick",
-				"Void",
-				"Kill",
-				"Bring",
-				"Break Holdable",
-				"Remove Gucci",
-				"Remove Invisibility",
-				"Delete Seatables",
-				"Resolve Desync",
-			},
-		},
-	})
-
-	methodConfigBox2:AddDropdown("MethodConfigDropdown2", {
-		Values = {},
-		ValueImages = {
-			Kick = "footprints",
-			Void = "eye-off",
-			Kill = "skull",
-			Bring = "move",
-			["Break Holdable"] = "unlink",
-			["Remove Gucci"] = "shield-off",
-			["Remove Invisibility"] = "eye",
-			["Delete Seatables"] = "trash-2",
-			["Resolve Desync"] = "radar",
-		},
-		Multi = false,
-		AllowNull = true,
-		Default = nil,
-		Text = "Configure",
-		Tooltip = "Choose which of the enabled methods to configure",
-	})
-
-	syncMethodConfig2 = function()
-		local methods = options.MethodSettingsTargets2.Value or {}
-		local order = {
-			"Kick",
-			"Void",
-			"Kill",
-			"Bring",
-			"Break Holdable",
-			"Remove Gucci",
-			"Remove Invisibility",
-			"Delete Seatables",
-			"Resolve Desync",
-		}
-		local vals = {}
-		for _, m in ipairs(order) do
-			if methods[m] then
-				table.insert(vals, m)
-			end
-		end
-		options.MethodConfigDropdown2:SetValues(vals)
-		local current = options.MethodConfigDropdown2.Value
-		if not (current and methods[current]) then
-			options.MethodConfigDropdown2:SetValue(vals[1])
-		end
-	end
-
-	syncMethodConfig2()
-
-	local kickDepBox2 = methodBox2:AddDependencyBox()
-	kickDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Kick" } })
+	local kickDepBox2 = methodBox2:AddDependencyGroupbox()
+	kickDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Kick" } })
 	kickDepBox2:AddDivider("킥 세팅")
 
 	kickDepBox2:AddDropdown("NKDelayConf2", {
@@ -46417,171 +46347,19 @@ do
 	})
 
 	kickDepBox2:AddToggle("EKIToggle2", {
-		Text = "에어락 (최종)",
+		Text = "에어락 [최종]",
 		Risky = true,
 		Default = featureState2.EKI2,
-		Tooltip = "상대의 Pcld를 고정하여 탈출불가능으로 만들어요",
-		DisabledTooltip = "이실행기 좆구려서 작동안하니 못씀",
+		Tooltip = "상대의 PCLD를 고정 시켜 탈출을 매우힘들게 하며 고정력을 매우상승 시킵니다.",
+		DisabledTooltip = "이실행기는 좆꾸져서 안됨 못쓴다는거",
 		Disabled = typeof(sethiddenproperty) ~= "function",
 		Callback = function(eki)
 			featureState2.EKI2 = eki
 		end,
 	})
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-
-local localPlayer = Players.LocalPlayer
-local unloaded = false
-local value22 = nil
-
-local featureState = {
-	InvisibleTeleportation = false,
-}
-
-local sharedState = {
-	States = {},
-}
-
-local api = {}
-local weakCache = setmetatable({}, { __mode = "k" })
-
-api.Char = function(arg)
-	if arg == nil then
-		arg = localPlayer
-	end
-
-	if arg then
-		if weakCache[arg] then
-			local character = weakCache[arg].Character
-			local rootPart = weakCache[arg].RootPart
-			local humanoid = weakCache[arg].Humanoid
-			if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
-				return character, rootPart, humanoid
-			end
-			weakCache[arg] = nil
-		end
-
-		local character = arg.Character
-
-		if character then
-			local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
-			local humanoid = character:FindFirstChild("Humanoid")
-			weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
-			return character, realHrp, humanoid
-		end
-	end
-end
-
-api.ResetVelocity = function(arg)
-	if not arg or not arg:IsA("BasePart") then
-		return false
-	end
-
-	if arg.AssemblyAngularVelocity ~= Vector3.zero then
-		arg.AssemblyAngularVelocity = Vector3.zero
-	end
-
-	if arg.AssemblyLinearVelocity ~= Vector3.zero then
-		arg.AssemblyLinearVelocity = Vector3.zero
-	end
-
-	return true
-end
-
-api.Teleport = function(arg, cFrame2, arg2, arg3)
-	if not arg or not arg:IsA("BasePart") or not cFrame2 then
-		return false
-	end
-	local value24 = api.Char()
-	local value25 = value24 and arg:IsDescendantOf(value24)
-
-	if typeof(cFrame2) == "CFrame" then
-		if arg2 then
-			cFrame2 *= arg2
-		end
-	elseif typeof(cFrame2) == "Vector3" then
-		local cframe = CFrame.new
-
-		if arg2 then
-			cFrame2 += arg2.Position
-		end
-
-		cFrame2 = cframe(cFrame2)
-	else
-		if not (typeof(cFrame2) == "Instance" and cFrame2:IsA("BasePart")) then
-			return false
-		end
-
-		if arg2 then
-			cFrame2 = cFrame2.CFrame * arg2
-		else
-			cFrame2 = cFrame2.CFrame
-		end
-	end
-
-	if value25 and (arg.Name == "HumanoidRootPart" or arg.Name == "Torso") and sharedState.States["Anti Grab"] then
-		value22 = cFrame2
-	end
-
-	if value25 and featureState.InvisibleTeleportation and (arg.Name == "HumanoidRootPart" or arg.Name == "Torso") and not sharedState.States.InvisibleTeleporting then
-		local teleportDelta = cFrame2.Position - arg.Position
-
-		if teleportDelta.Magnitude > 30 then
-			if sharedState.States["Anti Grab"] then
-				value22 = cFrame2
-			end
-
-			sharedState.States.InvisibleTeleporting = true
-
-			task.spawn(function()
-				local targetCFrame = cFrame2
-
-				while arg.Parent and not unloaded do
-					local remaining = targetCFrame.Position - arg.Position
-
-					if remaining.Magnitude <= 30 then
-						break
-					end
-
-					arg.CFrame = CFrame.new(arg.Position + remaining.Unit * 30) * (targetCFrame - targetCFrame.Position)
-					RunService.Heartbeat:Wait()
-				end
-
-				if arg.Parent then
-					arg.CFrame = targetCFrame
-				end
-
-				api.ResetVelocity(arg)
-				sharedState.States.InvisibleTeleporting = nil
-			end)
-
-			return true
-		end
-	end
-
-	if arg.CFrame ~= cFrame2 then
-		arg.CFrame = cFrame2
-	end
-
-	if arg3 ~= false then
-		api.ResetVelocity(arg)
-	end
-
-	return true
-end
-
-
-kickDepBox2:AddToggle("InvisibleTeleportation", {
-	Text = "보이지 않는 TP",
-	Default = false,
-	Tooltip = "긴 셀프 텔레포트를 짧은 스텝으로 분할하여 서버가 한 번의 큰 점프 대신 정상적인 움직임을 볼 수 있도록 합니다.",
-	Callback = function(invisibleTeleportation)
-		featureState.InvisibleTeleportation = invisibleTeleportation
-	end,
-})
 
 	kickDepBox2:AddSlider("HeightNK2", {
-		Text = "킥높이",
+		Text = "킥 높이",
 		Default = 15,
 		Min = 0,
 		Max = 30,
@@ -46600,9 +46378,9 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 	end
 
 	kickDepBox2:AddButton({
-		Text = "보이드 플랫폼으로 TP",
+		Text = "보이드 플랫폼으로 Tp",
 		Icon = "crosshair",
-		Tooltip = "Teleports you to a platform where victim cant spawn anti-kick shurikens, though it affects you as well [ONLY WORKS WHEN YOU HAVE RESONANCE ANTI-KICK ON AND ONLY WORKS GOOD ON CHEATERS]",
+		Tooltip = "보이드로 TP하여 상대물건소환을 막지만 안티킥(표창)이 필수입니다.",
 		Func = tpToVoidPlatform2,
 	}):AddKeyPicker("VoidPlatformTPKey2", {
 		Text = "TP To Void Platform",
@@ -46612,7 +46390,7 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 		Callback = tpToVoidPlatform2,
 	})
 
-	kickDepBox2:AddDivider("Kick Server Settings")
+	kickDepBox2:AddDivider("올킥 세팅")
 
 	kickDepBox2:AddDropdown("KickServerMethod2", {
 		Values = { "Circle + Lag", "Void" },
@@ -46622,37 +46400,37 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 		},
 		Multi = false,
 		Default = 1,
-		Text = "킥 서버 모드",
+		Text = "올킥 모드",
 		Callback = function(kickServerMethod)
 			configValues2.KickServerMethod2 = kickServerMethod
 		end,
 	})
 
-	local rgDepBox2 = methodBox2:AddDependencyBox()
-	rgDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Remove Gucci" } })
-	rgDepBox2:AddDivider("구찌 파괴 세팅")
+	local rgDepBox2 = methodBox2:AddDependencyGroupbox()
+	rgDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Remove Gucci" } })
+	rgDepBox2:AddDivider("리무브 구찌 타입")
 
 	rgDepBox2:AddToggle("RagdollInRG2", {
-		Text = " 플레이어 부수기 [무한 래그돌]",
+		Text = "플레이어 브래이커 [무한 래그돌]",
 		Default = false,
-		Tooltip = "V1과 같다.",
+		Tooltip = "시간은 좀 걸리지만 방해하는데엔 효과적 입니다.",
 		Callback = function(ragdollInRG)
 			featureState2.RagdollInRG2 = ragdollInRG
 		end,
 	})
 
 	rgDepBox2:AddToggle("PauseGucciRG2", {
-		Text = "일시적 구찌 해제",
+		Text = "구찌 일시적으로 끄기",
 		Default = false,
-		Tooltip = "일시적으로 자신의 Gucci를 비활성화해 상대방의 Gucci를 제거한 뒤, 다시 활성화합니다.",
+		Tooltip = "타겟의 구찌를 해제할때 잠시 구찌를 끕니다.",
 		Callback = function(pauseGucciRG)
 			configValues2.PauseGucciRG2 = pauseGucciRG
 		end,
 	})
 
 	rgDepBox2:AddButton({
-		Text = "구찌 리무브",
-		Tooltip = "구찌를 고칩니다.",
+		Text = "구찌 고치기",
+		Tooltip = "가끔 구찌 씹창날때가 있는데 그때 누르셈",
 		Func = function()
 			for k in sharedState2.SelectedPlayers2 do
 				local inv, plotInv = api2.GetInventory2(k)
