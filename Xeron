@@ -45368,7 +45368,7 @@ end
 		while true do
 			soundPart.Position = torso.Position
 			soundPart.Velocity = Vector3.new(0, -10, 0)
-			if ragdolled.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - start > 0.004 then
+			if ragdolled.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - start > 0.03 then
 				break
 			end
 			RunService.Heartbeat:Wait()
@@ -46080,11 +46080,10 @@ end
 		})
 	end
 
-
 task.spawn(function()
-local tracked = {}
+	local tracked = {}
 
-local function setRepRoot2(part, val)  
+	local function setRepRoot2(part, val)  
 		if not part or not featureState2.EKI2 then  
 			return  
 		end  
@@ -46100,10 +46099,14 @@ local function setRepRoot2(part, val)
 		local char, root, hum = api2.Char2(plr)  
 		if root then  
 			local ap = root:FindFirstChild("KickAP2")  
+			local ap2 = root:FindFirstChild("KickAP2B")  
 			local ao = root:FindFirstChild("KickAO2")  
 			local weldHRP = root:FindFirstChild("WeldHRP")  
 			if ap then  
 				ap:Destroy()  
+			end  
+			if ap2 then  
+				ap2:Destroy()  
 			end  
 			if ao then  
 				ao:Destroy()  
@@ -46179,13 +46182,27 @@ local function setRepRoot2(part, val)
 								cleanupTarget2(plr)  
 							else  
 								local kickPos = getKickPos2(myRoot, i, #list)  
+								local anchorDir = myRoot.Position - kickPos
+								anchorDir = Vector3.new(anchorDir.X, 0, anchorDir.Z)
+								if anchorDir.Magnitude < 0.1 then
+									anchorDir = Vector3.new(0, 0, 4)
+								else
+									anchorDir = anchorDir.Unit * 4
+								end
+								local kickPosA = kickPos + anchorDir
+								local kickPosB = kickPos - anchorDir
+
 								local ap = root:FindFirstChild("KickAP2")  
+								local ap2 = root:FindFirstChild("KickAP2B")
 								local ao = root:FindFirstChild("KickAO2")  
 								local weldHRP = root:FindFirstChild("WeldHRP")  
 
-								if not ap or not ao then  
+								if not ap or not ao or not ap2 then  
 									if ap then  
 										ap:Destroy()  
+									end  
+									if ap2 then  
+										ap2:Destroy()  
 									end  
 									if ao then  
 										ao:Destroy()  
@@ -46194,8 +46211,15 @@ local function setRepRoot2(part, val)
 									ap.Name = "KickAP2"  
 									ap.D = 200  
 									ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)  
-									ap.Position = kickPos  
+									ap.Position = kickPosA
 									ap.Parent = root  
+
+									ap2 = Instance.new("BodyPosition")
+									ap2.Name = "KickAP2B"
+									ap2.D = 200
+									ap2.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+									ap2.Position = kickPosB
+									ap2.Parent = root
 
 									ao = Instance.new("BodyGyro")  
 									ao.Name = "KickAO2"  
@@ -46208,7 +46232,8 @@ local function setRepRoot2(part, val)
 								if weldHRP then  
 									weldHRP.Enabled = false  
 								end  
-								ap.Position = kickPos  
+								ap.Position = kickPosA
+								ap2.Position = kickPosB
 
 								local inRange = api2.GetMagnitude2(myRoot, root) <= 33  
 								local owned = inRange or api2.SNO2(root)  
@@ -46218,14 +46243,16 @@ local function setRepRoot2(part, val)
 										api2.Teleport2(root, kickPos)  
 									end  
 									api2.Grab2(root)  
+									api2.Grab2(root)
 
 									local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2  
 									if fastMode then  
-										task.delay(0.002, api2.RNO2, root)  
+										task.delay(0.001, api2.RNO2, root)  
 									elseif configValues2.NKDelayMode2 == "Normal" then  
 										task.spawn(function()  
 											task.wait()  
 											api2.RNO2(root)  
+											api2.Grab2(root)  
 										end)  
 									end  
 
@@ -46258,7 +46285,8 @@ local function setRepRoot2(part, val)
 			end  
 		end  
 	end  
-end)                                        
+end)
+                  
 end
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
