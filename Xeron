@@ -1,10 +1,5 @@
-local sources = {}
+
 --maincheat
-sources.Library = [====[
-local requireModule = ...
-local cloneref = (cloneref or clonereference or function(instance: any)
-    return instance
-end)
 local CoreGui: CoreGui = cloneref(game:GetService("CoreGui"))
 local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 local Players: Players = cloneref(game:GetService("Players"))
@@ -16271,14 +16266,7 @@ end
 
 getgenv().ObsidianThemeManager = ThemeManager
 return ThemeManager
-]====]
-sources.SaveManager = [====[
-local cloneref = (cloneref or clonereference or function(instance: any)
-    return instance
-end)
-local clonefunction = (clonefunction or copyfunction or function(func) 
-    return func 
-end)
+
 
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 
@@ -17331,8 +17319,7 @@ end
 
 SaveManager:BuildFolderTree()
 return SaveManager
-]====]
-sources.Icons = [====[
+
 local Lucide = {}
 
 local IS_GETCUSTOMASSET_BROKEN = false
@@ -17413,11 +17400,10 @@ function Lucide.GetAsset(name: string)
 end
 
 return Lucide
-]====]
-sources.Main = [====[
-local requireModule, reloadPath, registerCleanup = ...
-local cloneref = cloneref or clonereference or function(value) return value end
-local gethui = gethui or get_hidden_gui or function() return game:GetService("CoreGui") end
+
+--local requireModule, reloadPath, registerCleanup = ...
+--local cloneref = cloneref or clonereference or function(value) return value end
+--local gethui = gethui or get_hidden_gui or function() return game:GetService("CoreGui") end
 do
 	local StarterGui, fn17, flag11, lib, lib2, lib3, options, toggles, Players, Lighting
 	local UserInputService, ReplicatedStorage, RunService, PhysicsService, HttpService, terrain, map, alwaysHereTweenedObjects, localPlayer, currentCamera
@@ -53425,67 +53411,3 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 	}
 end
 
-]====]
-sources.Bootstrap = [====[
-local sources = ...
-local env = getgenv and getgenv() or _G
-if env.ResonanceRunning or env.ResonanceStarting then
-    warn("ALPHA is already running or starting")
-    return
-end
-assert(type(loadstring) == "function", "This executor does not support loadstring")
-assert(type(getgenv) == "function", "This executor does not support getgenv")
-env.ResonanceStarting = true
-local cleanup
-local function registerCleanup(fn) cleanup = fn end
-local cache = {}
-local loading = {}
-local function requireModule(name)
-    if cache[name] then return cache[name] end
-    assert(not loading[name], "Circular module dependency: " .. tostring(name))
-    assert(type(sources[name]) == "string", "Missing module: " .. tostring(name))
-    loading[name] = true
-    local chunk, message = loadstring(sources[name], "@Resonance/" .. name)
-    assert(chunk, message)
-    local ok, result = pcall(chunk, requireModule)
-    loading[name] = nil
-    assert(ok, result)
-    assert(type(result) == "table", "Invalid module: " .. name)
-    cache[name] = result
-    return result
-end
-local reloadPath
-local ok, result = xpcall(function()
-    if type(writefile) == "function" and type(readfile) == "function" then
-        local success = pcall(function()
-            local lines = {"local sources = {}"}
-            for _, name in ipairs({"Library", "ThemeManager", "SaveManager", "Icons", "Main", "Bootstrap", "Notices"}) do
-                lines[#lines + 1] = string.format("sources[%q] = %q", name, sources[name])
-            end
-            lines[#lines + 1] = 'local run, message = loadstring(sources.Bootstrap, "@Resonance/Bootstrap"); assert(run, message); return run(sources)'
-            writefile("ResonanceRestored.lua", table.concat(lines, "\n"))
-            assert(type(readfile("ResonanceRestored.lua")) == "string")
-        end)
-        if success then reloadPath = "ResonanceRestored.lua" end
-    end
-    local chunk, message = loadstring(sources.Main, "@Resonance/Main")
-    assert(chunk, message)
-    return chunk(requireModule, reloadPath, registerCleanup)
-end, function(message)
-    if debug and debug.traceback then return debug.traceback(tostring(message), 2) end
-    return tostring(message)
-end)
-env.ResonanceStarting = false
-if not ok then
-    if cleanup then pcall(cleanup) end
-    env.ResonanceRunning = false
-    warn("ALPHA initialization failed: " .. tostring(result))
-    return nil, result
-end
-return result
-]====]
-sources.Notices = [====[
-]====]
-local run, message = loadstring(sources.Bootstrap, "@Resonance/Bootstrap")
-assert(run, message)
-return run(sources)
