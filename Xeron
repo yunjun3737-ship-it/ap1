@@ -46267,11 +46267,11 @@ end
 
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
-	api2.CreatePlayerDropdown2(tabPages.Target2:AddLeftGroupbox("Target 2", "circle-user-round"), "Target2", selectedPlayers2)
+	api2.CreatePlayerDropdown2(Tbl15.Target2:AddLeftGroupbox("Target 2", "circle-user-round"), "Target2", selectedPlayers2)
 end
 
 do
-	local Apply2 = tabPages.Target2:AddLeftGroupbox("Apply 2", "dock")
+	local Apply2 = Tbl15.Target2:AddLeftGroupbox("Apply 2", "dock")
 	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTSel2", "LoopApplyMethodT2", false, false, sharedState2.SelectedPlayers2)
 	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTServ2", "LoopApplyMethodTServer2", true, false, sharedState2.SelectedPlayers2)
 	api2.CreateApplyButton2(Apply2, false, false, sharedState2.SelectedPlayers2)
@@ -46279,7 +46279,7 @@ do
 end
 
 do
-	local methodBox2 = tabPages.Target2:AddRightGroupbox("Method Settings 2", "apple")
+	local methodBox2 = Tbl15.Target2:AddRightGroupbox("Method Settings 2", "apple")
 	local syncMethodConfig2
 
 	methodBox2:AddDropdown("MethodSettingsTargets2", {
@@ -46384,7 +46384,7 @@ do
 
 	local kickDepBox2 = methodBox2:AddDependencyBox()
 	kickDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Kick" } })
-	kickDepBox2:AddDivider("Kick Settings")
+	kickDepBox2:AddDivider("킥 세팅")
 
 	kickDepBox2:AddDropdown("NKDelayConf2", {
 		Values = { "Normal", "Faster but worse" },
@@ -46394,14 +46394,14 @@ do
 		},
 		Multi = false,
 		Default = 1,
-		Text = "Delay Mode",
+		Text = "딜레이 모드",
 		Callback = function(nkDelayMode)
 			configValues2.NKDelayMode2 = nkDelayMode
 		end,
 	})
 
 	kickDepBox2:AddToggle("RagdollNK2", {
-		Text = "Loop Ragdoll",
+		Text = "루프 래그돌",
 		Default = true,
 		Callback = function(ragdollInNK)
 			featureState2.RagdollInNK2 = ragdollInNK
@@ -46409,7 +46409,7 @@ do
 	})
 
 	kickDepBox2:AddToggle("AntiKickRemoverNK2", {
-		Text = "Remove Anti-Kick",
+		Text = "안티 킥 제거",
 		Default = true,
 		Callback = function(deleteShurInNK)
 			featureState2.DeleteShurInNK2 = deleteShurInNK
@@ -46417,11 +46417,11 @@ do
 	})
 
 	kickDepBox2:AddToggle("EKIToggle2", {
-		Text = "Experimental Kick Improvements [BETA]",
+		Text = "에어락 (최종)",
 		Risky = true,
 		Default = featureState2.EKI2,
-		Tooltip = "Improves the kick, but can get very buggy! This also doesn't work on bad executors",
-		DisabledTooltip = "Your executor does not support this feature!",
+		Tooltip = "상대의 Pcld를 고정하여 탈출불가능으로 만들어요",
+		DisabledTooltip = "이실행기 좆구려서 작동안하니 못씀",
 		Disabled = typeof(sethiddenproperty) ~= "function",
 		Callback = function(eki)
 			featureState2.EKI2 = eki
@@ -46429,7 +46429,7 @@ do
 	})
 
 	kickDepBox2:AddSlider("HeightNK2", {
-		Text = "Kick Safety",
+		Text = "킥높이",
 		Default = 15,
 		Min = 0,
 		Max = 30,
@@ -46448,7 +46448,7 @@ do
 	end
 
 	kickDepBox2:AddButton({
-		Text = "TP To Void Platform",
+		Text = "보이드 플랫폼으로 TP",
 		Icon = "crosshair",
 		Tooltip = "Teleports you to a platform where victim cant spawn anti-kick shurikens, though it affects you as well [ONLY WORKS WHEN YOU HAVE RESONANCE ANTI-KICK ON AND ONLY WORKS GOOD ON CHEATERS]",
 		Func = tpToVoidPlatform2,
@@ -46470,7 +46470,7 @@ do
 		},
 		Multi = false,
 		Default = 1,
-		Text = "Kick Server Method",
+		Text = "킥 서버 모드",
 		Callback = function(kickServerMethod)
 			configValues2.KickServerMethod2 = kickServerMethod
 		end,
@@ -46478,29 +46478,29 @@ do
 
 	local rgDepBox2 = methodBox2:AddDependencyBox()
 	rgDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Remove Gucci" } })
-	rgDepBox2:AddDivider("Remove-Gucci Settings")
+	rgDepBox2:AddDivider("구찌 파괴 세팅")
 
 	rgDepBox2:AddToggle("RagdollInRG2", {
-		Text = "Break Player? [Inf Ragdoll]",
+		Text = " 플레이어 부수기 [무한 래그돌]",
 		Default = false,
-		Tooltip = "This takes 1.5 seconds, use only if you have time!",
+		Tooltip = "V1과 같다.",
 		Callback = function(ragdollInRG)
 			featureState2.RagdollInRG2 = ragdollInRG
 		end,
 	})
 
 	rgDepBox2:AddToggle("PauseGucciRG2", {
-		Text = "Pause Your Gucci",
+		Text = "일시적 구찌 해제",
 		Default = false,
-		Tooltip = "Temporarily turns off your Gucci to remove the target's, then turns yours back on",
+		Tooltip = "일시적으로 자신의 Gucci를 비활성화해 상대방의 Gucci를 제거한 뒤, 다시 활성화합니다.",
 		Callback = function(pauseGucciRG)
 			configValues2.PauseGucciRG2 = pauseGucciRG
 		end,
 	})
 
 	rgDepBox2:AddButton({
-		Text = "Fix Gucci Remover",
-		Tooltip = "Fixes Remove Gucci bugs if it's not working",
+		Text = "구찌 리무브",
+		Tooltip = "구찌를 고칩니다.",
 		Func = function()
 			for k in sharedState2.SelectedPlayers2 do
 				local inv, plotInv = api2.GetInventory2(k)
@@ -46524,6 +46524,7 @@ do
 		end,
 	})
 end
+
 
 
 
