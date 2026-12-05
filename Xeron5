@@ -46357,6 +46357,158 @@ do
 			featureState2.EKI2 = eki
 		end,
 	})
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local localPlayer = Players.LocalPlayer
+local unloaded = false
+local value22 = nil
+
+local featureState = {
+	InvisibleTeleportation = false,
+}
+
+local sharedState = {
+	States = {},
+}
+
+local api = {}
+local weakCache = setmetatable({}, { __mode = "k" })
+
+api.Char = function(arg)
+	if arg == nil then
+		arg = localPlayer
+	end
+
+	if arg then
+		if weakCache[arg] then
+			local character = weakCache[arg].Character
+			local rootPart = weakCache[arg].RootPart
+			local humanoid = weakCache[arg].Humanoid
+			if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
+				return character, rootPart, humanoid
+			end
+			weakCache[arg] = nil
+		end
+
+		local character = arg.Character
+
+		if character then
+			local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character:FindFirstChild("Humanoid")
+			weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
+			return character, realHrp, humanoid
+		end
+	end
+end
+
+api.ResetVelocity = function(arg)
+	if not arg or not arg:IsA("BasePart") then
+		return false
+	end
+
+	if arg.AssemblyAngularVelocity ~= Vector3.zero then
+		arg.AssemblyAngularVelocity = Vector3.zero
+	end
+
+	if arg.AssemblyLinearVelocity ~= Vector3.zero then
+		arg.AssemblyLinearVelocity = Vector3.zero
+	end
+
+	return true
+end
+
+api.Teleport = function(arg, cFrame2, arg2, arg3)
+	if not arg or not arg:IsA("BasePart") or not cFrame2 then
+		return false
+	end
+	local value24 = api.Char()
+	local value25 = value24 and arg:IsDescendantOf(value24)
+
+	if typeof(cFrame2) == "CFrame" then
+		if arg2 then
+			cFrame2 *= arg2
+		end
+	elseif typeof(cFrame2) == "Vector3" then
+		local cframe = CFrame.new
+
+		if arg2 then
+			cFrame2 += arg2.Position
+		end
+
+		cFrame2 = cframe(cFrame2)
+	else
+		if not (typeof(cFrame2) == "Instance" and cFrame2:IsA("BasePart")) then
+			return false
+		end
+
+		if arg2 then
+			cFrame2 = cFrame2.CFrame * arg2
+		else
+			cFrame2 = cFrame2.CFrame
+		end
+	end
+
+	if value25 and (arg.Name == "HumanoidRootPart" or arg.Name == "Torso") and sharedState.States["Anti Grab"] then
+		value22 = cFrame2
+	end
+
+	if value25 and featureState.InvisibleTeleportation and (arg.Name == "HumanoidRootPart" or arg.Name == "Torso") and not sharedState.States.InvisibleTeleporting then
+		local teleportDelta = cFrame2.Position - arg.Position
+
+		if teleportDelta.Magnitude > 30 then
+			if sharedState.States["Anti Grab"] then
+				value22 = cFrame2
+			end
+
+			sharedState.States.InvisibleTeleporting = true
+
+			task.spawn(function()
+				local targetCFrame = cFrame2
+
+				while arg.Parent and not unloaded do
+					local remaining = targetCFrame.Position - arg.Position
+
+					if remaining.Magnitude <= 30 then
+						break
+					end
+
+					arg.CFrame = CFrame.new(arg.Position + remaining.Unit * 30) * (targetCFrame - targetCFrame.Position)
+					RunService.Heartbeat:Wait()
+				end
+
+				if arg.Parent then
+					arg.CFrame = targetCFrame
+				end
+
+				api.ResetVelocity(arg)
+				sharedState.States.InvisibleTeleporting = nil
+			end)
+
+			return true
+		end
+	end
+
+	if arg.CFrame ~= cFrame2 then
+		arg.CFrame = cFrame2
+	end
+
+	if arg3 ~= false then
+		api.ResetVelocity(arg)
+	end
+
+	return true
+end
+
+
+kickDepBox2:AddToggle("InvisibleTeleportation", {
+	Text = "보이지 않는 TP",
+	Default = false,
+	Tooltip = "긴 셀프 텔레포트를 짧은 스텝으로 분할하여 서버가 한 번의 큰 점프 대신 정상적인 움직임을 볼 수 있도록 합니다.",
+	Callback = function(invisibleTeleportation)
+		featureState.InvisibleTeleportation = invisibleTeleportation
+	end,
+})
 
 	kickDepBox2:AddSlider("HeightNK2", {
 		Text = "킥 높이",
