@@ -35929,17 +35929,17 @@ end
 			CornerRadius = 7,
 			Compact = true,
 			Animations = {
-				ToggleWindow = false,
-				TabSwitch = false,
+				ToggleWindow = true,
+				TabSwitch = true,
 				Dropdown = true,
-				Groupbox = true,
+				Groupbox = false,
 				KeyPicker = true,
 			},
 			TabSwipeFrom = "Auto",
 			TabButtonsStyle = {
 				Gap = 3,
 				Padding = 8,
-				CornerRadius = 6,
+				CornerRadius = 4,
 				Indicator = true,
 				IndicatorWidth = 2,
 				IndicatorHeight = 20,
@@ -41951,50 +41951,408 @@ do
     })
 end  
 Antis:AddDivider("안티 렉 계열")
-		Antis:AddToggle("AntiLag", {
-			Text = "안티 렉",
-			Default = false,
-			Tooltip = "안티 라인렉 & 표창 렉",
-			Callback = function(arg)
-				local enabled = not arg
-				if enabled and tbl7.LookFigures.Enabled then
-					toggles.AntiLag:SetValue(true)
-					return
+		
+do
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local localPlayer = Players.LocalPlayer
+local unloaded = false
+
+local featureState = {
+	AntiShurikenLag = false,
+	AutoAntiLag = true,
+}
+
+local configValues = {
+	AntiLagSens = 3,
+	AntiLagMode = "기본",
+}
+
+local sharedState = {
+	PlayerList = Players:GetPlayers(),
+	RuntimeConnections = {},
+	BreakPartWelds = setmetatable({}, { __mode = "k" }),
+	ShurikenLagWelds = setmetatable({}, { __mode = "k" }),
+	PacketDetectCallbacks = {},
+	LookFigures = { Enabled = false },
+}
+
+Players.PlayerAdded:Connect(function(player)
+	sharedState.PlayerList[#sharedState.PlayerList + 1] = player
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	local idx = table.find(sharedState.PlayerList, player)
+	if idx then
+		table.remove(sharedState.PlayerList, idx)
+	end
+end)
+
+local function getRemote(arg, arg2, arg3)
+	local text = arg3 and "" or "Events"
+	local folder = ReplicatedStorage:WaitForChild(arg .. text, 0.5)
+	return folder and folder:WaitForChild(arg2, 0.5)
+end
+
+local remotes = {
+	CreateGrabLine = getRemote("Grab", "CreateGrabLine"),
+	Packet = getRemote("Grab", "ExtendGrabLine"),
+}
+
+local notify = notify or function(msg, title)
+	if uiLib and uiLib.Notify then
+		uiLib:Notify({
+			Title = title or "ALPHA",
+			Description = msg,
+			Time = 5,
+		})
+	end
+end
+
+local api = {}
+local weakCache = setmetatable({}, { __mode = "k" })
+
+api.SetRuntimeConnection = function(arg, arg2, arg3, arg4)
+	local value24 = sharedState.RuntimeConnections[arg]
+
+	if not arg3 then
+		if value24 then
+			value24:Disconnect()
+		end
+
+		sharedState.RuntimeConnections[arg] = nil
+		return
+	end
+
+	if value24 and value24.Connected then
+		return
+	end
+	sharedState.RuntimeConnections[arg] = arg2:Connect(arg4)
+end
+
+api.Char = function(arg)
+	if arg == nil then
+		arg = localPlayer
+	end
+
+	if arg then
+		if weakCache[arg] then
+			local character = weakCache[arg].Character
+			local rootPart = weakCache[arg].RootPart
+			local humanoid = weakCache[arg].Humanoid
+			if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
+				return character, rootPart, humanoid
+			end
+			weakCache[arg] = nil
+		end
+
+		local character = arg.Character
+
+		if character then
+			local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character:FindFirstChild("Humanoid")
+			weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
+			return character, realHrp, humanoid
+		end
+	end
+end
+
+local func31
+do
+	local num37 = 2147483648
+	local num38 = 1e9
+
+	func31 = function(arg)
+		local function func32(arg2)
+			if not arg2 or not arg2:IsA("BasePart") then
+				return false
+			end
+			local position = arg2.Position
+			return math.abs(math.abs(position.X) - num37) > num38 and math.abs(math.abs(position.Z) - num37) > num38
+		end
+
+		return func32(arg.Part0) and func32(arg.Part1)
+	end
+end
+
+local function func30(arg, arg2)
+	local value22 = sharedState.ShurikenLagWelds[arg]
+	if not value22 then
+		return
+	end
+
+	for _, value23 in value22.Connections, nil, nil do
+		value23:Disconnect()
+	end
+
+	sharedState.ShurikenLagWelds[arg] = nil
+
+	if arg2 and not arg.Parent and value22.Parent and value22.Parent.Parent then
+		arg.Parent = value22.Parent
+	end
+end
+
+do
+	local function func32(arg)
+		if not featureState.AntiShurikenLag or not arg:IsA("WeldConstraint") or arg.Name ~= "StickyWeld" or sharedState.BreakPartWelds[arg] or sharedState.ShurikenLagWelds[arg] then
+			return
+		end
+		local table17 = { Parent = arg.Parent, Connections = {} }
+		sharedState.ShurikenLagWelds[arg] = table17
+
+		local function func33()
+			if sharedState.BreakPartWelds[arg] then
+				if not arg.Parent and table17.Parent and table17.Parent.Parent then
+					arg.Parent = table17.Parent
 				end
-				localPlayer.PlayerScripts.CharacterAndBeamMove.Enabled = enabled
-				localPlayer.PlayerScripts.StickyPartsTouchDetection.Enabled = enabled
-				tbl12.SetAntiShurikenLag(arg)
 
-				if arg then
-					task.delay(1.5, function()
-						if flag11 or not toggles.AntiLag.Value then
-							return
-						end
+				return
+			end
 
-						for _, v20 in pairs(tbl7.PlayerList) do
-							local v21 = tbl12.Char(v20)
+			if arg.Part0 and arg.Part1 and not func31(arg) then
+				if arg.Parent then
+					local value22 = arg
+					table17.Parent = arg.Parent
+					value22.Parent = nil
+				end
+			elseif not arg.Parent and table17.Parent and table17.Parent.Parent then
+				arg.Parent = table17.Parent
+			end
+		end
 
-							if v21 then
-								for _, child in pairs(v21:GetChildren()) do
-									if child.Name == "GrabParts" then
-										child:Destroy()
-									end
-								end
+		local connections = {}
+		local connection = arg:GetPropertyChangedSignal("Enabled"):Connect(func33)
+		local connection2 = arg:GetPropertyChangedSignal("Part0"):Connect(func33)
+		local connection3 = arg:GetPropertyChangedSignal("Part1"):Connect(func33)
+		local destroying = arg.Destroying
+		local connect = destroying.Connect
+
+		local function func34()
+			func30(arg, false)
+		end
+
+		connections[1] = connection
+		connections[2] = connection2
+		connections[3] = connection3
+
+		do
+			local values = table.pack(connect(destroying, func34))
+			table.move(values, 1, values.n, 4, connections)
+		end
+
+		table17.Connections = connections
+		func33()
+	end
+
+	api.SetAntiShurikenLag = function(antiShurikenLag)
+		featureState.AntiShurikenLag = antiShurikenLag
+		api.SetRuntimeConnection("AntiShurikenLag", workspace.DescendantAdded, antiShurikenLag, func32)
+
+		if antiShurikenLag then
+			for _, value22 in workspace:QueryDescendants("WeldConstraint#StickyWeld") do
+				func32(value22)
+			end
+		else
+			for k in table.clone(sharedState.ShurikenLagWelds), nil, nil do
+				func30(k, true)
+			end
+		end
+	end
+end
+
+local antiLagCharConn = nil
+
+local function setRakNetPacketFilter(filterOn)
+	if typeof(getconnections) ~= "function" then
+		return
+	end
+
+	for _, value20 in ipairs({ remotes.Packet, remotes.CreateGrabLine }) do
+		if value20 then
+			local ok, connections = pcall(getconnections, value20.OnClientEvent)
+
+			if ok and connections then
+				for _, value21 in ipairs(connections) do
+					if value21.Disable and value21.Function then
+						local isOurs = false
+
+						for _, value22 in ipairs(sharedState.PacketDetectCallbacks or {}) do
+							if value21.Function == value22 then
+								isOurs = true
+								break
 							end
 						end
-					end)
-				end
-			end,
-		}):AddKeyPicker("AntiLagK", { Text = "Anti Lag", Default = nil, Mode = "Toggle", NoUI = false, SyncToggleState = true })
 
-		Antis:AddToggle("AutoAntiLag", {
-			Text = "오토 안티렉",
-			Default = true,
-			Tooltip = "프레임이 낮아져 설정값에 도달하면 자동으로 안티렉을 킵니다.",
-			Callback = function(autoAntiLag)
-				tbl8.AutoAntiLag = autoAntiLag
-			end,
-		})
+						if not isOurs then
+							if filterOn then
+								value21:Disable()
+							elseif value21.Enable then
+								value21:Enable()
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function applyDeepAntiLag(antiLagOn)
+	local playerScripts = localPlayer:FindFirstChildOfClass("PlayerScripts")
+
+	setRakNetPacketFilter(antiLagOn)
+
+	if not playerScripts then
+		return
+	end
+
+	for _, descendant in ipairs(playerScripts:GetDescendants()) do
+		if descendant:IsA("LocalScript") and (descendant.Name == "StickyPartsTouchDetection" or descendant.Name:lower():find("sticky") or descendant.Name:lower():find("touchdetect")) then
+			descendant.Enabled = not antiLagOn
+		end
+	end
+end
+
+local function stopDeepAntiLag()
+	if antiLagCharConn then
+		antiLagCharConn:Disconnect()
+		antiLagCharConn = nil
+	end
+end
+
+local function startDeepAntiLag()
+	applyDeepAntiLag(true)
+	stopDeepAntiLag()
+	antiLagCharConn = localPlayer.CharacterAdded:Connect(function()
+		task.wait(1)
+
+		if unloaded or not (toggles.AntiLag and toggles.AntiLag.Value and configValues.AntiLagMode == "정밀") then
+			return
+		end
+
+		applyDeepAntiLag(true)
+	end)
+end
+
+do
+	local state12 = false
+
+	task.delay(2.5, function()
+		state12 = true
+	end)
+
+	RunService.Heartbeat:Connect(function(deltaTime)
+		if unloaded or not state12 or not featureState.AutoAntiLag then
+			return
+		end
+		local antiLagSens = configValues.AntiLagSens
+
+		if math.floor(1 / deltaTime) < antiLagSens and toggles.AntiLag and not toggles.AntiLag.Value then
+			notify("안티렉이 켜졌어요 || FPS가 낮아요", "오토 안티렉")
+			toggles.AntiLag:SetValue(true)
+		end
+	end)
+end
+
+Antis:AddToggle("AntiLag", {
+	Text = "안티 렉",
+	Default = true,
+	Tooltip = "안티 라인렉&표창렉",
+	Callback = function(arg)
+		local enabled = not arg
+		if enabled and sharedState.LookFigures.Enabled then
+			toggles.AntiLag:SetValue(true)
+			return
+		end
+		localPlayer.PlayerScripts.CharacterAndBeamMove.Enabled = enabled
+		localPlayer.PlayerScripts.StickyPartsTouchDetection.Enabled = enabled
+		api.SetAntiShurikenLag(arg)
+
+		stopDeepAntiLag()
+
+		if configValues.AntiLagMode == "정밀" then
+			if arg then
+				startDeepAntiLag()
+			else
+				applyDeepAntiLag(false)
+			end
+		end
+
+		if arg then
+			task.delay(1.5, function()
+				if unloaded or not toggles.AntiLag.Value then
+					return
+				end
+
+				for _, value20 in pairs(sharedState.PlayerList) do
+					local value21 = api.Char(value20)
+
+					if value21 then
+						for _, child in pairs(value21:GetChildren()) do
+							if child.Name == "GrabParts" then
+								child:Destroy()
+							end
+						end
+					end
+				end
+			end)
+		end
+	end,
+}):AddKeyPicker("AntiLagK", { Text = "Anti Lag", Default = nil, Mode = "Toggle", NoUI = false, SyncToggleState = true })
+
+Antis:AddDropdown("AntiLagMode", {
+	Values = { "기본", "정밀" },
+	ValueImages = {
+		["기본"] = "circle",
+		["정밀"] = "zap",
+	},
+	Default = 1,
+	Text = "안티 렉 모드",
+	Tooltip = "정밀 모드는 Sticky 및 Touch Detection을 추가로 비활성화하고 리스폰 후에도 유지하며 RakNet 패킷 필터링을 적용합니다.",
+	Callback = function(mode)
+		configValues.AntiLagMode = mode
+
+		if not (toggles.AntiLag and toggles.AntiLag.Value) then
+			return
+		end
+
+		if mode == "정밀" then
+			startDeepAntiLag()
+		else
+			stopDeepAntiLag()
+			applyDeepAntiLag(false)
+			localPlayer.PlayerScripts.CharacterAndBeamMove.Enabled = false
+			localPlayer.PlayerScripts.StickyPartsTouchDetection.Enabled = false
+		end
+	end,
+})
+
+Antis:AddToggle("AutoAntiLag", {
+	Text = "오토 안티렉",
+	Default = true,
+	Tooltip = "FPS가 슬라이더의 설정값보다 낮을때 자동으로 안티렉을 켭니다.",
+	Callback = function(autoAntiLag)
+		featureState.AutoAntiLag = autoAntiLag
+	end,
+})
+
+Antis:AddSlider("AntiLagSens", {
+	Text = "오토 안티렉 FPS",
+	Default = 3,
+	Min = 1,
+	Max = 60,
+	Suffix = " FPS",
+	Callback = function(antiLagSens)
+		configValues.AntiLagSens = antiLagSens
+	end,
+})
+end	
+
+
+
+		
 Antis:AddDivider("기타")
 		Antis:AddToggle("AntiInvis", {
 			Text = "안티 투명",
@@ -42862,7 +43220,7 @@ TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
 	end
 
 	do
-  local Config2 = tbl15.Invincibility:AddRightGroupbox("Anti grab Type", "settings")
+  local Config2 = tbl15.Invincibility:AddRightGroupbox("안티 인 플롯", "settings")
      
 Config2:AddDivider("안티 인플롯")
 
@@ -42886,17 +43244,7 @@ Config2:AddDropdown("AntiInPlotsType", {
 
 		local Config = tbl15.Invincibility:AddRightGroupbox("설정", "settings")
 
-		Config:AddSlider("AntiLagSens", {
-			Text = "오토 안티렉 활성화 프레임",
-			Default = 3,
-			Min = 1,
-			Max = 20,
-			Suffix = " FPS",
-			Callback = function(antiLagSens)
-				tbl9.AntiLagSens = antiLagSens
-			end,
-		})
-     
+		
 		Config:AddDivider("오토 리셋설정")
 
 		Config:AddToggle("AutoLeave", {
