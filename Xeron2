@@ -36021,19 +36021,20 @@ end
 		end)
 
 		tbl15 = {
-			Home = v19:AddTab("<b>Home</b>", "house", "Profile, statistics"),
-			Player = v19:AddTab("<b>Player</b>", "person-standing", "Things you can apply to yourself"),
-			Combat = v19:AddTab("<b>Combat</b>", "hand", "Grab/Line/Auras stuff"),
-			Invincibility = v19:AddTab("<b>Invincibility</b>", "shield", "Defense"),
-			Target = v19:AddTab("<b>Target</b>", "crosshair", "Single/multiple target actions"),
-			Blobman = v19:AddTab("<b>Blobman</b>", "venetian-mask", "Single/multiple Blobman target actions"),
-			Toys = v19:AddTab("<b>Toys</b>", "shapes", "Actions you can do with Toys"),
-			Visual = v19:AddTab("<b>Visual</b>", "eye", "Stuff only you can see"),
-			AutoClicker = v19:AddTab("<b>Auto-Clicker</b>", "mouse-pointer-click", "Make figures out of players"),
-			Keybinds = v19:AddTab("<b>Keybinds</b>", "keyboard", "Keybinds you can press for specific action"),
-			Misc = v19:AddTab("<b>Misc</b>", "funnel", "Other things"),
-			Lists = v19:AddTab("<b>Lists</b>", "scroll-text", "Miscellaneous useful dropdowns"),
-			Settings = v19:AddTab("<b>Settings</b>", "settings", "GUI Settings"),
+			Home = v19:AddTab("<b>홈</b>", "house", "Profile, 통계"),
+			Player = v19:AddTab("<b>플레이어</b>", "person-standing", "내 케릭터를 조종밑 속도변경"),
+			Combat = v19:AddTab("<b>그랩</b>", "hand", "Grab/Line/아우라밑 그랩변경"),
+			Invincibility = v19:AddTab("<b>방어</b>", "shield", "상대핵과그랩을 방어"),
+			Target = v19:AddTab("<b>셋오너</b>", "crosshair", "셋오너를 이용하여  킥/킬 등등"),
+            Target2 = v19:AddTab("<b>조지기</b>", "target", "셋오너를 이용하여 킥/킬 등등 하지만 성능 UP"),
+			Blobman = v19:AddTab("<b>블롭맨</b>", "venetian-mask", "블롭맨을 이용한 킥/킬 등등"),
+			Toys = v19:AddTab("<b>장난감 조종</b>", "shapes", "장난감을 이용한 놀이"),
+			Visual = v19:AddTab("<b>비주얼</b>", "eye", "나 자신만 보이는 비주얼"),
+			AutoClicker = v19:AddTab("<b>피그니쳐</b>", "mouse-pointer-click", "다른 사람을 성관계 시키세요!"),
+			Keybinds = v19:AddTab("<b>키보드</b>", "keyboard", "키보드 단축키"),
+			Misc = v19:AddTab("<b>잡기능</b>", "funnel", "잡기능밑 특수기능"),
+			Lists = v19:AddTab("<b>리스트</b>", "scroll-text", "화이트리스트&친구보호"),
+			Settings = v19:AddTab("<b>세팅</b>", "settings", "UI세팅"),
 		}
 
 	do
@@ -44314,6 +44315,2217 @@ end
 		v21:AddSlider("BlobKickY", { Text = "Y Offset", Default = 25, Min = 10, Max = 40, Compact = true, Rounding = 1 })
 		v21:AddSlider("BlobKickZ", { Text = "Z Offset", Default = 0, Min = -5, Max = 5, Compact = true, Rounding = 1 })
 	end
+local api2, featureState2, configValues2, sharedState2, part3_2
+
+do
+	local Players = game:GetService("Players")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local RunService = game:GetService("RunService")
+	local StarterGui = game:GetService("StarterGui")
+
+	local localPlayer = Players.LocalPlayer
+	local mouse = localPlayer:GetMouse()
+	local toysFolder2 = workspace:WaitForChild(localPlayer.Name .. "SpawnedInToys")
+	local inPlot = localPlayer:WaitForChild("InPlot")
+	local inOwnedPlot = localPlayer:WaitForChild("InOwnedPlot")
+	local fallenPartsDestroyHeight2 = (0 / 0)
+	local unloaded2 = false
+
+	part3_2 = Instance.new("Part")
+	part3_2.Name = "Safe Platform 2"
+	part3_2.Size = Vector3.new(250, 5, 250)
+	part3_2.Position = Vector3.new(math.random(-25000, 25000), -500, math.random(-25000, 25000))
+	part3_2.Anchored = true
+	part3_2.CanCollide = true
+	part3_2.Material = Enum.Material.Neon
+	part3_2.Parent = workspace
+
+	featureState2 = {
+		DestroyVoid2 = true,
+		LoopApplyMethodT2 = false,
+		LoopApplyMethodTServer2 = false,
+		RagdollInNK2 = true,
+		RagdollInRG2 = false,
+		DeleteShurInNK2 = true,
+		EKI2 = false,
+		PositionPrediction2 = false,
+		DirectGrab2 = false,
+		InvisibleTeleportation2 = false,
+		WhitelistedBypass2 = false,
+		LagServer2 = false,
+	}
+
+	configValues2 = {
+		NKOffset2 = 15,
+		NKDelayMode2 = "Normal",
+		KickServerMethod2 = "Circle + Lag",
+		PauseGucciRG2 = false,
+		LagLines2 = 11,
+		DestroyThread2 = nil,
+	}
+
+	sharedState2 = {
+		Whitelisted2 = {},
+		SelectedPlayers2 = {},
+		AdminImmune2 = {},
+		PlayerDropdowns2 = {},
+		PlayerList2 = Players:GetPlayers(),
+		TargetMethods2 = {},
+		KickServerCooldowns2 = setmetatable({}, { __mode = "k" }),
+		KickServerState2 = { Running = false },
+		GrabbableParts2 = {},
+		FailedToys2 = {},
+		BrokenPlots2 = {},
+		PartOwnerCache2 = setmetatable({}, { __mode = "k" }),
+		ToyAuraReserved2 = setmetatable({}, { __mode = "k" }),
+		AnimationWhitelist2 = {
+			["180426354"] = true,
+			["168268306"] = true,
+			["72042024"] = true,
+			["698251653"] = true,
+		},
+		States2 = {},
+		SpawnQueue2 = {},
+		SpawnOrder2 = 0,
+		RuntimeGates2 = {},
+		RuntimeConnections2 = {},
+		LimbOffsetsRL2 = {
+			Head = CFrame.new(0, 1.5, 0),
+			["Left Arm"] = CFrame.new(-1.5, 0, 0),
+			["Right Arm"] = CFrame.new(1.5, 0, 0),
+			["Left Leg"] = CFrame.new(-0.5, -2, 0),
+			["Right Leg"] = CFrame.new(0.5, -2, 0),
+			Torso = CFrame.new(),
+		},
+	}
+
+	local function getRemote2(arg, arg2, arg3)
+		local suffix = arg3 and "" or "Events"
+		local folder = ReplicatedStorage:WaitForChild(arg .. suffix, 0.5)
+		return folder and folder:WaitForChild(arg2, 0.5)
+	end
+
+	local remotes2 = {
+		SetNetworkOwner = getRemote2("Grab", "SetNetworkOwner"),
+		CreateGrabLine = getRemote2("Grab", "CreateGrabLine"),
+		DestroyGrabLine = getRemote2("Grab", "DestroyGrabLine"),
+		StickyPartEvent = getRemote2("Player", "StickyPartEvent"),
+		SpawnToy = getRemote2("MenuToys", "SpawnToyRemoteFunction", true),
+		DestroyToy = getRemote2("MenuToys", "DestroyToy", true),
+		RagdollRemote = getRemote2("Character", "RagdollRemote"),
+	}
+
+	local function notify2(msg, title, duration)
+		if unloaded2 then
+			return
+		end
+		if notify then
+			pcall(notify, msg, title or "Resonance", nil, duration or 5)
+		elseif uiLib and uiLib.Notify then
+			pcall(function()
+				uiLib:Notify({
+					Title = title or "Resonance",
+					Description = tostring(msg),
+					Time = duration or 5,
+				})
+			end)
+		else
+			pcall(function()
+				StarterGui:SetCore("SendNotification", {
+					Title = title or "Resonance",
+					Text = tostring(msg),
+					Duration = duration or 5,
+				})
+			end)
+		end
+	end
+
+	local function updateToysFolder2()
+		if inOwnedPlot.Value then
+			local plotItems = workspace:FindFirstChild("PlotItems")
+			local plots = workspace:FindFirstChild("Plots")
+			if plotItems and plots then
+				for _, child in pairs(plots:GetChildren()) do
+					local sign = child:FindFirstChild("PlotSign")
+					local owners = sign and sign:FindFirstChild("ThisPlotsOwners")
+					if owners then
+						for _, child2 in pairs(owners:GetChildren()) do
+							if child2:IsA("StringValue") and child2.Value == localPlayer.Name then
+								local folder = plotItems:FindFirstChild(child.Name)
+								if folder then
+									toysFolder2 = folder
+									return
+								end
+							end
+						end
+					end
+				end
+			end
+		else
+			local f = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
+			if f then
+				toysFolder2 = f
+			end
+		end
+	end
+
+	updateToysFolder2()
+	inOwnedPlot:GetPropertyChangedSignal("Value"):Connect(updateToysFolder2)
+
+	Players.PlayerAdded:Connect(function(player)
+		if not table.find(sharedState2.PlayerList2, player) then
+			sharedState2.PlayerList2[#sharedState2.PlayerList2 + 1] = player
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		local idx = table.find(sharedState2.PlayerList2, player)
+		if idx then
+			table.remove(sharedState2.PlayerList2, idx)
+		end
+		sharedState2.AdminImmune2[player] = nil
+	end)
+
+	local methodQueue2 = { Workers = {}, Generations = {}, LoopTokens = {}, Epoch = 0 }
+
+	methodQueue2.Compact2 = function(arg)
+		local items = {}
+		local tail = 0
+		for i = arg.Head, arg.Tail do
+			local item = arg.Items[i]
+			if item then
+				tail += 1
+				items[tail] = item
+			end
+		end
+		arg.Items = items
+		arg.Head = 1
+		arg.Tail = tail
+	end
+
+	methodQueue2.Enqueue2 = function(arg, arg2, arg3, arg4)
+		if not (arg and arg2 and arg3) then
+			return
+		end
+		arg4 = arg4 or arg
+		local worker = methodQueue2.Workers[arg]
+		if not worker then
+			worker = { Items = {}, Pending = {}, Head = 1, Tail = 0, Running = false }
+			methodQueue2.Workers[arg] = worker
+		end
+
+		local gen = methodQueue2.Generations[arg4] or 0
+		local existing = worker.Pending[arg3]
+		if existing and existing.Owner == arg4 and existing.Epoch == methodQueue2.Epoch and existing.Generation == gen then
+			return
+		end
+
+		local entry = {
+			Callback = arg2,
+			Player = arg3,
+			Owner = arg4,
+			Epoch = methodQueue2.Epoch,
+			Generation = gen,
+		}
+		worker.Tail += 1
+		worker.Items[worker.Tail] = entry
+		worker.Pending[arg3] = entry
+
+		if worker.Running then
+			return
+		end
+		worker.Running = true
+
+		task.spawn(function()
+			while not unloaded2 do
+				local item = worker.Items[worker.Head]
+				if item then
+					worker.Items[worker.Head] = nil
+					worker.Head += 1
+					local valid = item.Epoch == methodQueue2.Epoch
+						and item.Generation == (methodQueue2.Generations[item.Owner] or 0)
+
+					if valid and item.Player.Parent then
+						local ok, err = pcall(item.Callback, item.Player)
+						if not ok then
+							warn(("[Target2] %s failed: %s"):format(tostring(arg), tostring(err)))
+						end
+						task.wait()
+					end
+
+					if worker.Pending[item.Player] == item then
+						worker.Pending[item.Player] = nil
+					end
+
+					if worker.Head > 128 and worker.Head > worker.Tail / 2 then
+						methodQueue2.Compact2(worker)
+					end
+					continue
+				end
+				break
+			end
+
+			worker.Items = {}
+			worker.Pending = {}
+			worker.Head = 1
+			worker.Tail = 0
+			worker.Running = false
+		end)
+	end
+
+	methodQueue2.Cancel2 = function(arg)
+		methodQueue2.Generations[arg] = (methodQueue2.Generations[arg] or 0) + 1
+	end
+
+	methodQueue2.CancelAll2 = function()
+		methodQueue2.Epoch += 1
+		for _, worker in pairs(methodQueue2.Workers) do
+			worker.Pending = {}
+		end
+	end
+
+	local function waitAtLeast2(arg)
+		local delaySec = arg or 0
+		local heartbeat = RunService.Heartbeat
+		local start = tick()
+		repeat
+			heartbeat:Wait()
+		until delaySec <= tick() - start
+		return true
+	end
+
+	api2 = {}
+	local charWeakCache2 = setmetatable({}, { __mode = "k" })
+	local velWeakCache2 = setmetatable({}, { __mode = "k" })
+	local killCooldown2 = {}
+	local gucciSeatCache2 = setmetatable({}, { __mode = "k" })
+	local gucciSeatBusy2 = setmetatable({}, { __mode = "k" })
+
+	api2.GetRuntimeGate2 = function(arg)
+		local gate = sharedState2.RuntimeGates2[arg]
+		if gate then
+			return gate
+		end
+		local be = Instance.new("BindableEvent")
+		sharedState2.RuntimeGates2[arg] = be
+		return be
+	end
+
+	api2.SetRuntimeToggle2 = function(arg, arg2)
+		featureState2[arg] = arg2
+		local gate = sharedState2.RuntimeGates2[arg]
+		if gate then
+			gate:Fire()
+		end
+	end
+
+	api2.WaitForRuntimeToggle2 = function(arg)
+		if featureState2[arg] then
+			return true
+		end
+		local gate = api2.GetRuntimeGate2(arg)
+		while true do
+			gate.Event:Wait()
+			if not (unloaded2 or featureState2[arg]) then
+				continue
+			end
+			break
+		end
+		return not unloaded2
+	end
+
+	api2.SetRuntimeConnection2 = function(arg, arg2, arg3, arg4)
+		local conn = sharedState2.RuntimeConnections2[arg]
+		if not arg3 then
+			if conn then
+				conn:Disconnect()
+			end
+			sharedState2.RuntimeConnections2[arg] = nil
+			return
+		end
+		if conn and conn.Connected then
+			return
+		end
+		sharedState2.RuntimeConnections2[arg] = arg2:Connect(arg4)
+	end
+
+	api2.Char2 = function(arg)
+		if arg == nil then
+			arg = localPlayer
+		end
+		if arg then
+			local cached = charWeakCache2[arg]
+			if cached then
+				local c, r, h = cached.Character, cached.RootPart, cached.Humanoid
+				if c and c.Parent and r and r.Parent and h and h.Parent then
+					return c, r, h
+				end
+				charWeakCache2[arg] = nil
+			end
+			local character = arg.Character
+			if character then
+				local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
+				local humanoid = character:FindFirstChild("Humanoid")
+				charWeakCache2[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
+				return character, realHrp, humanoid
+			end
+		end
+	end
+
+	api2.ResetVelocity2 = function(arg)
+		if not arg or not arg:IsA("BasePart") then
+			return false
+		end
+		if arg.AssemblyAngularVelocity ~= Vector3.zero then
+			arg.AssemblyAngularVelocity = Vector3.zero
+		end
+		if arg.AssemblyLinearVelocity ~= Vector3.zero then
+			arg.AssemblyLinearVelocity = Vector3.zero
+		end
+		return true
+	end
+
+	api2.LightPhysicalProperties2 = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
+
+	api2.ToggleCollisions2 = function(arg, canCollide, arg2, arg3)
+		if canCollide == nil then
+			canCollide = false
+		end
+		local phys = arg3 and api2.LightPhysicalProperties2 or nil
+		for _, child in pairs(arg:GetChildren()) do
+			if child:IsA("BasePart") then
+				local isBody = canCollide and (child.Name == "Torso" or child.Name == "Head") or false
+				if isBody then
+					if child.CanCollide ~= canCollide then
+						child.CanCollide = canCollide
+					end
+				elseif not canCollide then
+					if child.CanCollide ~= canCollide then
+						child.CanCollide = canCollide
+					end
+					if not arg2 then
+						local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
+						if ragdollLimbPart and ragdollLimbPart.CanCollide then
+							ragdollLimbPart.CanCollide = false
+						end
+					end
+				end
+				if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= phys then
+					child.CustomPhysicalProperties = phys
+				end
+			end
+		end
+	end
+
+	api2.ToggleMotor6D2 = function(arg, enabled, arg2)
+		if not arg then
+			return
+		end
+		local humanoid = arg:FindFirstChild("Humanoid")
+		local torso = arg:FindFirstChild("Torso")
+		local ragdolled = humanoid and humanoid:FindFirstChild("Ragdolled")
+		if not torso or not ragdolled then
+			return
+		end
+		if not ragdolled.Value then
+			for _, v in torso:GetChildren() do
+				if v:IsA("Motor6D") then
+					v.Enabled = enabled
+				end
+			end
+		end
+		if arg2 and (enabled == false or ragdolled.Value) then
+			for _, name in ipairs({ "Left Leg", "Right Leg", "Left Arm", "Right Arm", "Head" }) do
+				local limb = arg:FindFirstChild(name)
+				local bsc = limb and limb:FindFirstChild("BallSocketConstraint")
+				if bsc then
+					bsc.Enabled = enabled
+				end
+			end
+		end
+	end
+
+	api2.RepositionLimbs2 = function(arg, arg2)
+		local hrp = arg:FindFirstChild("HumanoidRootPart")
+		local torso = arg:FindFirstChild("Torso")
+		if not hrp or not torso then
+			return
+		end
+		local neck = torso:FindFirstChild("Neck")
+		if neck and neck.Enabled then
+			return
+		end
+		local lookVector = hrp.CFrame.LookVector
+		local flat = Vector3.new(lookVector.X, 0, lookVector.Z)
+		if flat.Magnitude < 0.001 then
+			return
+		end
+		local baseCf = CFrame.lookAt(hrp.Position, hrp.Position + flat.Unit)
+		for k, offset in pairs(sharedState2.LimbOffsetsRL2) do
+			local part = arg:FindFirstChild(k)
+			if part and part:IsA("BasePart") then
+				local targetCf = baseCf * offset
+				if part.CFrame ~= targetCf then
+					part.CFrame = targetCf
+				end
+				if arg2 then
+					api2.ResetVelocity2(part)
+				end
+			end
+		end
+	end
+
+	api2.Teleport2 = function(arg, cFrame2, arg2, arg3)
+		if not arg or not arg:IsA("BasePart") or not cFrame2 then
+			return false
+		end
+		local myChar = api2.Char2()
+		local isSelf = myChar and arg:IsDescendantOf(myChar)
+
+		if typeof(cFrame2) == "CFrame" then
+			if arg2 then
+				cFrame2 *= arg2
+			end
+		elseif typeof(cFrame2) == "Vector3" then
+			if arg2 then
+				cFrame2 += arg2.Position
+			end
+			cFrame2 = CFrame.new(cFrame2)
+		elseif typeof(cFrame2) == "Instance" and cFrame2:IsA("BasePart") then
+			cFrame2 = arg2 and (cFrame2.CFrame * arg2) or cFrame2.CFrame
+		else
+			return false
+		end
+
+		if isSelf and featureState2.InvisibleTeleportation2 and (arg.Name == "HumanoidRootPart" or arg.Name == "Torso") and not sharedState2.States2.InvisibleTeleporting2 then
+			local delta = cFrame2.Position - arg.Position
+			if delta.Magnitude > 30 then
+				sharedState2.States2.InvisibleTeleporting2 = true
+				task.spawn(function()
+					local targetCFrame = cFrame2
+					while arg.Parent and not unloaded2 do
+						local remaining = targetCFrame.Position - arg.Position
+						if remaining.Magnitude <= 30 then
+							break
+						end
+						arg.CFrame = CFrame.new(arg.Position + remaining.Unit * 30) * (targetCFrame - targetCFrame.Position)
+						RunService.Heartbeat:Wait()
+					end
+					if arg.Parent then
+						arg.CFrame = targetCFrame
+					end
+					api2.ResetVelocity2(arg)
+					sharedState2.States2.InvisibleTeleporting2 = nil
+				end)
+				return true
+			end
+		end
+
+		if arg.CFrame ~= cFrame2 then
+			arg.CFrame = cFrame2
+		end
+		if arg3 ~= false then
+			api2.ResetVelocity2(arg)
+		end
+		return true
+	end
+
+	api2.PivotTo2 = function(arg, arg2, arg3, arg4)
+		if not arg or not arg:IsA("Model") or typeof(arg2) ~= "CFrame" then
+			return false
+		end
+		local delta = arg2 * arg:GetPivot():Inverse()
+		arg3 = arg3 or arg:QueryDescendants("BasePart")
+		arg4 = arg4 or {}
+		table.clear(arg4)
+		for i, part in ipairs(arg3) do
+			local root = part:IsDescendantOf(arg) and part.AssemblyRootPart
+			if root and not part.Anchored and not root.Anchored then
+				arg4[i] = delta * part.CFrame
+			end
+		end
+		for k, cf in pairs(arg4) do
+			arg3[k].CFrame = cf
+		end
+		return true
+	end
+
+	api2.GetMagnitude2 = function(arg, arg2)
+		if not arg or not arg2 then
+			return math.huge
+		end
+		return (arg.Position - arg2.Position).Magnitude
+	end
+
+	api2.IsNetworkOwner2 = function(arg)
+		if not (arg and arg:IsA("BasePart")) then
+			return false
+		end
+		local root = arg.AssemblyRootPart or arg
+		return not root.Anchored and root.ReceiveAge == 0
+	end
+
+	api2.IsPartOwner2 = function(arg)
+		if not (arg and arg:IsA("BasePart")) then
+			return false
+		end
+		local cached = sharedState2.PartOwnerCache2[arg]
+		if cached and cached.Parent then
+			return cached.Value == localPlayer.Name
+		end
+		local parent2 = arg.Parent
+		local head = arg.Name == "HumanoidRootPart" and parent2 and parent2:FindFirstChild("Head")
+		local headOwner = head and head:FindFirstChild("PartOwner")
+		if headOwner and headOwner.Value == localPlayer.Name then
+			sharedState2.PartOwnerCache2[arg] = headOwner
+			return true
+		end
+		local partOwner = arg:FindFirstChild("PartOwner")
+		if partOwner and partOwner.Value == localPlayer.Name then
+			sharedState2.PartOwnerCache2[arg] = partOwner
+			return true
+		end
+		local deepOwner = parent2 and parent2:FindFirstChild("PartOwner", true)
+		if deepOwner then
+			sharedState2.PartOwnerCache2[arg] = deepOwner
+			return deepOwner.Value == localPlayer.Name
+		end
+		return false
+	end
+
+	api2.IsProtectedPlayer2 = function(arg, arg2)
+		local protected = sharedState2.AdminImmune2[arg] == true
+		if not protected then
+			protected = arg2 == true and featureState2.WhitelistedBypass2 and sharedState2.Whitelisted2[arg] == true
+		end
+		return protected
+	end
+
+	api2.GetCustomVelocity2 = function(arg)
+		local now = os.clock()
+		local pos = arg.Position
+		local data = velWeakCache2[arg]
+		if not data then
+			velWeakCache2[arg] = { Position = pos, Time = now, Linear = Vector3.zero }
+			return Vector3.zero
+		end
+		local dt = now - data.Time
+		if dt < 0.001 then
+			return data.Linear
+		end
+		local raw = (pos - data.Position) / dt
+		if dt > 0.25 or raw.Magnitude > 300 then
+			data.Linear = Vector3.zero
+		else
+			data.Linear = data.Linear:Lerp(raw, 1 - math.exp(-dt * 40))
+			if data.Linear.Magnitude < 0.05 then
+				data.Linear = Vector3.zero
+			end
+		end
+		data.Position = pos
+		data.Time = now
+		return data.Linear
+	end
+
+	api2.PredictCFrame2 = function(arg, arg2)
+		local cf = arg2 or arg.CFrame
+		if not featureState2.PositionPrediction2 then
+			return cf
+		end
+		local ping = math.clamp(localPlayer:GetNetworkPing(), 0, 0.35)
+		return cf + api2.GetCustomVelocity2(arg) * ping
+	end
+
+	api2.Grab2 = function(arg, arg2)
+		local _, myRoot, myHum = api2.Char2()
+		if not myRoot or not myHum or myHum.Health == 0 or not arg or not arg.Parent or not arg:IsA("BasePart") then
+			return
+		end
+		local origin = (arg2 or myRoot.CFrame) * CFrame.new(0, 1.593, 0)
+		local targetCf = api2.PredictCFrame2(arg)
+		if not featureState2.DirectGrab2 then
+			targetCf = CFrame.new(origin.Position, targetCf.Position)
+		end
+		remotes2.SetNetworkOwner:FireServer(arg, targetCf)
+	end
+
+	api2.RNO2 = function(arg)
+		remotes2.DestroyGrabLine:FireServer(arg)
+	end
+
+	api2.FindNicePart2 = function(arg)
+		if not arg or not arg:IsA("Model") then
+			return
+		end
+		local cached = sharedState2.GrabbableParts2[arg]
+		if cached and cached:IsDescendantOf(arg) and cached.CanQuery and not cached.Anchored then
+			return cached
+		end
+		sharedState2.GrabbableParts2[arg] = nil
+		local fallback = nil
+		for _, part in ipairs(arg:QueryDescendants("BasePart")) do
+			if part.CanQuery and not part.Anchored and part.Name ~= "Button" then
+				fallback = fallback or part
+				if (part.AssemblyRootPart or part) == part then
+					sharedState2.GrabbableParts2[arg] = part
+					return part
+				end
+			end
+		end
+		sharedState2.GrabbableParts2[arg] = fallback
+		return fallback
+	end
+
+	api2.GetInventory2 = function(arg)
+		local spawned = workspace:FindFirstChild(arg.Name .. "SpawnedInToys")
+		local plotInv = nil
+		local plots = workspace:FindFirstChild("Plots")
+		local plotItems = workspace:FindFirstChild("PlotItems")
+		if plots and plotItems then
+			for _, child in pairs(plots:GetChildren()) do
+				local sign = child:FindFirstChild("PlotSign")
+				local owners = sign and sign:FindFirstChild("ThisPlotsOwners")
+				if owners then
+					for _, child2 in pairs(owners:GetChildren()) do
+						if child2:IsA("StringValue") and child2.Value == arg.Name then
+							plotInv = plotItems:FindFirstChild(child.Name)
+						end
+					end
+				end
+			end
+		end
+		return spawned, plotInv
+	end
+
+	api2.WhichPlot2 = function(arg)
+		local plots = workspace:FindFirstChild("Plots")
+		if not plots then
+			return
+		end
+		for _, child in pairs(plots:GetChildren()) do
+			local plotArea = child:FindFirstChild("PlotArea")
+			if not plotArea then
+				continue
+			end
+			for _, part in pairs(workspace:GetPartsInPart(plotArea)) do
+				if Players:GetPlayerFromCharacter(part.Parent) == arg then
+					local owned = arg:FindFirstChild("InOwnedPlot")
+					return child, owned and owned.Value
+				end
+			end
+		end
+	end
+
+	api2.DestroyToy2 = function(arg)
+		if arg and arg:IsA("Model") then
+			remotes2.DestroyToy:FireServer(arg)
+		end
+	end
+
+	api2.SpawnToy2 = function(arg, arg2, arg3, arg4)
+		if type(arg) ~= "string" or arg == "" then
+			return
+		end
+		if sharedState2.FailedToys2[arg] then
+			return
+		end
+		local prio = tonumber(arg3) or 0
+
+		if sharedState2.States2.Spawning2 or #sharedState2.SpawnQueue2 > 0 then
+			if prio <= 0 then
+				return
+			end
+			sharedState2.SpawnOrder2 += 1
+			local ticket = { Priority = prio, Order = sharedState2.SpawnOrder2 }
+			table.insert(sharedState2.SpawnQueue2, ticket)
+			table.sort(sharedState2.SpawnQueue2, function(a, b)
+				if a.Priority == b.Priority then
+					return a.Order < b.Order
+				end
+				return a.Priority > b.Priority
+			end)
+			while true do
+				task.wait()
+				if not (unloaded2 or not sharedState2.States2.Spawning2 and sharedState2.SpawnQueue2[1] == ticket) then
+					continue
+				end
+				break
+			end
+			local idx = table.find(sharedState2.SpawnQueue2, ticket)
+			if idx then
+				table.remove(sharedState2.SpawnQueue2, idx)
+			end
+			if unloaded2 then
+				return
+			end
+		end
+
+		local _, myRoot = api2.Char2()
+		if not myRoot then
+			return
+		end
+		local insideOtherPlot = inPlot.Value and not inOwnedPlot.Value
+		if insideOtherPlot and sharedState2.States2.Owning2 then
+			return
+		end
+
+		sharedState2.States2.Spawning2 = true
+		if insideOtherPlot then
+			sharedState2.States2.Owning2 = true
+		end
+
+		if localPlayer.CanSpawnToy.Value == false then
+			repeat
+				task.wait()
+			until localPlayer.CanSpawnToy.Value or unloaded2
+		end
+
+		local baseCf = insideOtherPlot and CFrame.new(0, 25, 0) or (myRoot.CFrame + Vector3.new(0, 15, 0))
+		local spawnCf = CFrame.new((arg2 or baseCf).Position) + Vector3.new(0, 0, 20)
+		local rotPart = workspace:FindFirstChild("RotateOrientPart")
+		local rotation = rotPart and rotPart.Rotation or Vector3.zero
+		local spawned = nil
+		local conn = nil
+
+		conn = toysFolder2.ChildAdded:Connect(function(child)
+			if child.Name == arg then
+				spawned = child
+				if arg4 then
+					sharedState2.ToyAuraReserved2[child] = true
+				end
+				if conn then
+					conn:Disconnect()
+				end
+			end
+		end)
+
+		local savedCf = myRoot.CFrame
+		local spoofCf = CFrame.new(0, 10, 0)
+		local hbConn = nil
+
+		if insideOtherPlot then
+			RunService:BindToRenderStep("STClient2", Enum.RenderPriority.Camera.Value - 1, function()
+				myRoot.CFrame = savedCf
+			end)
+			hbConn = RunService.Heartbeat:Connect(function()
+				savedCf = myRoot.CFrame
+				myRoot.CFrame = spoofCf
+			end)
+		end
+
+		local start = tick()
+		task.spawn(function()
+			remotes2.SpawnToy:InvokeServer(arg, spawnCf, rotation)
+		end)
+
+		while true do
+			RunService.Heartbeat:Wait()
+			if insideOtherPlot then
+				task.spawn(function()
+					remotes2.SpawnToy:InvokeServer(arg, spawnCf, rotation)
+				end)
+			end
+			if spawned or tick() - start > 1.3 or unloaded2 then
+				break
+			end
+		end
+
+		if insideOtherPlot then
+			pcall(function()
+				RunService:UnbindFromRenderStep("STClient2")
+			end)
+			if hbConn then
+				hbConn:Disconnect()
+			end
+			if myRoot and myRoot.Parent then
+				myRoot.CFrame = savedCf
+			end
+		end
+
+		if conn then
+			conn:Disconnect()
+		end
+
+		if not spawned then
+			sharedState2.FailedToys2[arg] = true
+			task.delay(2, function()
+				sharedState2.FailedToys2[arg] = nil
+			end)
+		end
+
+		sharedState2.States2.Spawning2 = false
+		if insideOtherPlot then
+			sharedState2.States2.Owning2 = false
+		end
+
+		return spawned
+	end
+
+	api2.BreakPlot2 = function(arg)
+		local targetInPlot = nil
+		if arg:IsA("Player") then
+			targetInPlot = arg:FindFirstChild("InPlot")
+			if not targetInPlot then
+				return
+			end
+			arg = api2.WhichPlot2(arg)
+			if not arg then
+				return
+			end
+		end
+		if sharedState2.BrokenPlots2[arg.Name] then
+			return true
+		end
+		local plotArea = arg:FindFirstChild("PlotArea")
+		if not plotArea then
+			return
+		end
+		local shuriken = api2.SpawnToy2("NinjaShuriken")
+		if not shuriken then
+			return
+		end
+		local stickyPart = shuriken:WaitForChild("StickyPart", 0.4)
+		local stickyWeld = stickyPart and stickyPart:WaitForChild("StickyWeld", 0.4)
+		local cf = arg.Name == "Plot5"
+			and CFrame.new(2147483648, 2147483648, 2147483648)
+			or CFrame.new(1099511627776, 1099511627776, 1099511627776)
+
+		if not stickyWeld or not api2.SNO2(stickyPart) then
+			return
+		end
+		remotes2.StickyPartEvent:FireServer(stickyPart, plotArea, cf)
+		local start = tick()
+		while true do
+			task.wait()
+			if (stickyWeld.Part1 == plotArea and (not targetInPlot or not targetInPlot.Value)) or not stickyWeld.Parent or tick() - start > 0.8 then
+				break
+			end
+		end
+		if not stickyWeld.Parent or stickyWeld.Part1 ~= plotArea or (targetInPlot and targetInPlot.Value == true) then
+			api2.DestroyToy2(shuriken)
+			return false
+		end
+		sharedState2.BrokenPlots2[arg.Name] = shuriken
+		shuriken.Destroying:Once(function()
+			sharedState2.BrokenPlots2[arg.Name] = nil
+		end)
+		return shuriken
+	end
+
+	api2.SNO2 = function(arg, arg2, arg3)
+		local myChar, myRoot, myHum = api2.Char2()
+		local head = myChar and myChar:FindFirstChild("Head")
+		local ragdolled = myHum and myHum:FindFirstChild("Ragdolled")
+		if not (head and ragdolled and myRoot and myHum and myHum.Health > 0) then
+			return false
+		end
+		if not arg or not arg:IsA("BasePart") or not arg.Parent or api2.GetMagnitude2(arg, workspace.SpawnLocation) > 10000000 then
+			return false
+		end
+		if api2.IsPartOwner2(arg) then
+			return true
+		end
+		if sharedState2.States2.Owning2 or (arg3 and not arg3()) then
+			return false
+		end
+
+		local needSpoof = (myRoot.Position - arg.Position).Magnitude >= 31
+		local savedHeadCf = CFrame.new()
+		local savedRootCf = CFrame.new()
+		local spoofCf = CFrame.new()
+		local hbConn = nil
+		local plotToy = nil
+
+		if arg.Name == "HumanoidRootPart" or arg.Name == "Torso" then
+			local targetPlr = arg.Parent and Players:FindFirstChild(arg.Parent.Name)
+			if targetPlr then
+				local _, _, targetHum = api2.Char2(targetPlr)
+				if not targetHum or targetHum.Health == 0 then
+					return false
+				end
+				local pInPlot = targetPlr:FindFirstChild("InPlot")
+				if pInPlot and pInPlot.Value == true then
+					plotToy = api2.BreakPlot2(targetPlr)
+					if not plotToy then
+						return false
+					end
+				end
+			end
+		end
+
+		sharedState2.States2.Owning2 = true
+
+		local function beginSpoof2()
+			savedRootCf = myRoot.CFrame
+			savedHeadCf = head.CFrame
+			spoofCf = myRoot.CFrame
+			RunService:BindToRenderStep("RSCClient2", Enum.RenderPriority.Camera.Value - 1, function()
+				myRoot.CFrame = savedRootCf
+				head.CFrame = savedHeadCf
+			end)
+			hbConn = RunService.Heartbeat:Connect(function()
+				savedRootCf = myRoot.CFrame
+				savedHeadCf = head.CFrame
+				myRoot.CFrame = spoofCf
+				head.CFrame = spoofCf
+			end)
+		end
+
+		local function endSpoof2()
+			RunService:UnbindFromRenderStep("RSCClient2")
+			if hbConn then
+				hbConn:Disconnect()
+				hbConn = nil
+			end
+			head.CFrame = savedHeadCf
+			myRoot.CFrame = savedRootCf
+		end
+
+		local ok, err = pcall(function()
+			if needSpoof then
+				beginSpoof2()
+			end
+			local timeout = arg2 or 0.65
+			local start = tick()
+			while not unloaded2 and arg.Parent and not api2.IsPartOwner2(arg) and myHum.Health ~= 0 and myRoot.Parent and (not arg3 or arg3()) and tick() - start < timeout do
+				if needSpoof then
+					spoofCf = api2.PredictCFrame2(arg) - Vector3.new(0, 22, 0)
+				end
+				RunService.Heartbeat:Wait()
+				api2.Grab2(arg, needSpoof and spoofCf or nil)
+			end
+		end)
+
+		if needSpoof then
+			pcall(endSpoof2)
+		end
+		if plotToy and typeof(plotToy) == "Instance" then
+			task.delay(1, api2.DestroyToy2, plotToy)
+		end
+		sharedState2.States2.Owning2 = false
+
+		if not ok then
+			warn(err)
+			return false
+		end
+		return api2.IsPartOwner2(arg)
+	end
+
+	api2.FormatPlayer2 = function(arg, arg2, arg3)
+		local plr = type(arg) ~= "string" and arg or Players:FindFirstChild(arg)
+		if plr == nil then
+			return "???"
+		end
+		if plr == localPlayer and arg3 then
+			return "You"
+		end
+		return ("%s%s (@%s)"):format(plr.DisplayName, arg2 and "\n" or "", plr.Name)
+	end
+
+	api2.Ragdoll2 = function(arg)
+		if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
+			return
+		end
+		local head = arg:FindFirstChild("Head")
+		local torso = head and arg:FindFirstChild("Torso")
+		local humanoid = torso and arg:FindFirstChild("Humanoid")
+		local ragdolled = humanoid and humanoid:FindFirstChild("Ragdolled")
+		if ragdolled and ragdolled.Value == false then
+			sharedState2.States2.Ragdolling2 = true
+			local pallet = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
+			local soundPart = pallet and pallet:WaitForChild("SoundPart", 0.5)
+			local main = soundPart and pallet:WaitForChild("Main", 0.5)
+			if not main or not api2.SNO2(soundPart) then
+				sharedState2.States2.Ragdolling2 = false
+				return api2.DestroyToy2(pallet)
+			end
+			pallet.Name = "RagdollRSC2"
+			for _, child in pairs(pallet:GetChildren()) do
+				if child:IsA("BasePart") then
+					child.CanCollide = false
+				end
+			end
+			if not main:FindFirstChild("RagdollBP2") then
+				local bp = Instance.new("BodyPosition")
+				bp.Name = "RagdollBP2"
+				bp.D = 1500
+				bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+				bp.Position = Vector3.new(0, 100000, 0)
+				bp.Parent = main
+			end
+			local start = tick()
+			while true do
+				soundPart.Position = torso.Position
+				soundPart.Velocity = Vector3.new(0, -10, 0)
+				task.wait(0.1)
+				if ragdolled.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - start > 0.5 then
+					break
+				end
+			end
+			sharedState2.States2.Ragdolling2 = false
+			return ragdolled.Value
+		end
+	end
+
+	api2.RemoveSticky2 = function(arg, arg2)
+		if not arg or not arg.Parent then
+			return
+		end
+		for _, part in pairs(arg:QueryDescendants("BasePart")) do
+			if part.Parent then
+				for _, connPart in pairs(part:GetConnectedParts()) do
+					if connPart.Name == "StickyPart" then
+						for _, child in pairs(connPart:GetChildren()) do
+							if child:IsA("TouchInterest") then
+								child:Destroy()
+							end
+						end
+						local nice = connPart.Parent and api2.FindNicePart2(connPart.Parent)
+						if nice and not nice:IsDescendantOf(workspace.PlotItems) then
+							api2.Grab2(nice)
+						end
+					end
+				end
+			end
+		end
+		if arg2 then
+			return
+		end
+		local plr = Players:GetPlayerFromCharacter(arg)
+		if not plr then
+			return
+		end
+		local inv = api2.GetInventory2(plr)
+		if not inv then
+			return
+		end
+		local hrp = arg:FindFirstChild("HumanoidRootPart") or arg:FindFirstChild("Torso")
+		if not hrp then
+			return
+		end
+		for _, item in inv:GetChildren() do
+			if item:IsA("Model") and (item:GetPivot().Position - hrp.Position).Magnitude < 10 then
+				local nice = api2.FindNicePart2(item)
+				if nice then
+					api2.ToggleCollisions2(item, false)
+					api2.Grab2(nice)
+					if not item:FindFirstChild("StickyPart") then
+						if not nice:FindFirstChild("RscBV2") then
+							local bv = Instance.new("BodyVelocity")
+							bv.Velocity = Vector3.new(0, -50000, 0)
+							bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+							bv.Name = "RscBV2"
+							bv.Parent = nice
+						end
+						api2.PivotTo2(item, CFrame.new(0, -50000, 0))
+						task.delay(1, api2.RNO2, nice)
+					end
+				end
+			end
+		end
+	end
+
+	api2.BreakHoldable2 = function(arg, arg2, arg3)
+		local myChar, _, myHum = api2.Char2()
+		local leftArm = myChar and myChar:FindFirstChild("Left Arm")
+		local leftGrip = leftArm and leftArm:FindFirstChild("LeftGripAttachment")
+		local holdPart = arg and arg:FindFirstChild("HoldPart")
+		local holdRF = holdPart and holdPart:WaitForChild("HoldItemRemoteFunction", 0.45)
+		local dropRF = holdRF and holdPart:WaitForChild("DropItemRemoteFunction", 0.45)
+		local rigid = dropRF and holdPart:WaitForChild("RigidConstraint", 0.45)
+		if not (myChar and myHum and leftGrip and holdRF and dropRF and rigid) then
+			return false
+		end
+		if arg3 then
+			rigid.Enabled = false
+		end
+		local start = tick()
+		while myChar.Parent and arg.Parent and leftGrip.Parent and rigid.Parent and rigid.Attachment1 ~= leftGrip and tick() - start < (arg2 or 0.6) do
+			task.spawn(function()
+				pcall(holdRF.InvokeServer, holdRF, arg, myChar)
+			end)
+			task.wait()
+		end
+		if rigid.Attachment1 ~= leftGrip then
+			return false
+		end
+		task.spawn(function()
+			pcall(dropRF.InvokeServer, dropRF, arg)
+		end)
+		dropRF:Destroy()
+		local start2 = tick()
+		while true do
+			RunService.Heartbeat:Wait()
+			if not rigid.Parent or rigid.Attachment1 ~= leftGrip or tick() - start2 > 0.45 then
+				break
+			end
+		end
+		for _, track in myHum:GetPlayingAnimationTracks() do
+			local id = track.Animation and track.Animation.AnimationId:match("%d+")
+			if not (id and sharedState2.AnimationWhitelist2[id]) then
+				track:Stop()
+			end
+		end
+		return rigid.Parent and rigid.Attachment1 ~= leftGrip
+	end
+
+	api2.DestroyObject2 = function(arg, arg2)
+		if not arg or not arg:IsA("Model") then
+			return
+		end
+		arg2 = arg2 or api2.FindNicePart2(arg)
+		if not arg2 or arg2.Anchored or not api2.SNO2(arg2) then
+			return
+		end
+		if toggles and toggles.DisblVoid then
+			pcall(toggles.DisblVoid.SetDisabled, toggles.DisblVoid, true)
+		end
+		workspace.FallenPartsDestroyHeight = fallenPartsDestroyHeight2
+		api2.PivotTo2(arg, CFrame.new(0, -11111, 0))
+		if configValues2.DestroyThread2 then
+			task.cancel(configValues2.DestroyThread2)
+		end
+		configValues2.DestroyThread2 = task.delay(math.clamp(localPlayer:GetNetworkPing() + 0.05, 0.08, 0.25), function()
+			workspace.FallenPartsDestroyHeight = -10000
+			task.wait()
+			workspace.FallenPartsDestroyHeight = featureState2.DestroyVoid2 and (0 / 0) or -100
+			if toggles and toggles.DisblVoid then
+				pcall(toggles.DisblVoid.SetDisabled, toggles.DisblVoid, false)
+			end
+			configValues2.DestroyThread2 = nil
+		end)
+		task.delay(0.5, api2.RNO2, arg2)
+		return true
+	end
+
+	api2.BringPlayer2 = function(arg)
+		local targetChar, targetRoot, targetHum = api2.Char2(arg)
+		local _, myRoot, myHum = api2.Char2()
+		if arg == localPlayer or api2.IsProtectedPlayer2(arg) then
+			return
+		end
+		if not (targetRoot and targetHum and targetHum.Health > 0 and myRoot and myHum and myHum.Health > 0) then
+			return
+		end
+		if not api2.IsNetworkOwner2(targetRoot) and not api2.SNO2(targetRoot) then
+			return
+		end
+		local destCf = myRoot.CFrame * CFrame.new(0, 0, -5)
+		local parts = targetChar:QueryDescendants("BasePart")
+		local cache = {}
+		for _ = 1, 3 do
+			if unloaded2 or not (targetRoot.Parent and targetChar.Parent) or targetHum.Health <= 0 then
+				break
+			end
+			api2.PivotTo2(targetChar, destCf * targetRoot.CFrame:Inverse() * targetChar:GetPivot(), parts, cache)
+			for _, p in parts do
+				api2.ResetVelocity2(p)
+			end
+			RunService.Heartbeat:Wait()
+		end
+		for _, p in parts do
+			if p.Parent then
+				api2.ResetVelocity2(p)
+			end
+		end
+		if targetRoot.Parent then
+			api2.RNO2(targetRoot)
+		end
+		return targetRoot.Parent ~= nil and targetHum.Health > 0
+	end
+
+	api2.Kill2 = function(arg)
+		local targetChar, targetRoot, targetHum = api2.Char2(arg)
+		if targetHum and targetHum.Health ~= 0 and targetRoot and api2.GetMagnitude2(workspace.SpawnLocation, targetRoot) < 15000 and not killCooldown2[targetChar] then
+			targetHum.BreakJointsOnDeath = false
+			targetHum:ChangeState(Enum.HumanoidStateType.Dead)
+			api2.DestroyObject2(targetChar, targetRoot)
+			killCooldown2[targetChar] = true
+			task.delay(1, function()
+				killCooldown2[targetChar] = nil
+			end)
+		end
+	end
+
+	api2.Void2 = function(arg)
+		local targetChar, targetRoot, targetHum = api2.Char2(arg)
+		if targetHum and targetHum.Health ~= 0 and targetRoot and api2.GetMagnitude2(workspace.SpawnLocation, targetRoot) < 15000 and api2.SNO2(targetRoot) then
+			local voidCf = CFrame.new(0, 9e9, 0)
+			api2.PivotTo2(targetChar, voidCf * targetRoot.CFrame:Inverse() * targetChar:GetPivot())
+			api2.Teleport2(targetRoot, voidCf)
+			targetRoot.Velocity = Vector3.new(0, 9e9, 0)
+			task.delay(0.35, api2.RNO2, targetRoot)
+		end
+	end
+
+	api2.ResolveDesync2 = function(arg)
+		local targetChar, targetRoot, targetHum = api2.Char2(arg)
+		if arg == localPlayer or api2.IsProtectedPlayer2(arg) then
+			return
+		end
+		if not (targetChar and targetRoot and targetHum and targetHum.Health ~= 0 and api2.GetMagnitude2(workspace.SpawnLocation, targetRoot) < 15000) then
+			return
+		end
+		if not api2.IsPartOwner2(targetRoot) and not api2.SNO2(targetRoot) then
+			return false
+		end
+		api2.ResetVelocity2(targetRoot)
+		task.delay(0.35, api2.RNO2, targetRoot)
+		return targetRoot.Parent ~= nil
+	end
+
+	api2.EatAntiInput2 = function(arg)
+		local targetChar = api2.Char2(arg)
+		local leftArm = targetChar and targetChar:FindFirstChild("Left Arm")
+		local _, _, myHum = api2.Char2()
+		if leftArm and myHum and myHum.Health ~= 0 then
+			for _, part in pairs(leftArm:GetConnectedParts()) do
+				if part.Name == "HoldPart" and not part:IsDescendantOf(toysFolder2) then
+					api2.BreakHoldable2(part.Parent, 1, true)
+				end
+			end
+		end
+	end
+
+	api2.ResetGucciSeat2 = function(arg)
+		gucciSeatCache2[arg] = nil
+	end
+
+	api2.RemoveGucci2 = function(arg)
+		local myChar, myRoot, myHum = api2.Char2()
+		local _, targetRoot, targetHum = api2.Char2(arg)
+		local inv, plotInv = api2.GetInventory2(arg)
+		local gucciToggle = toggles and toggles.GucciAntiGrab
+		local gucciOn = gucciToggle and gucciToggle.Value == true
+
+		if configValues2.PauseGucciRG2 and gucciOn and gucciToggle then
+			gucciOn = false
+			gucciToggle:SetValue(false)
+			task.delay(3, function()
+				if configValues2.PauseGucciRG2 and gucciToggle and not gucciToggle.Value then
+					gucciToggle:SetValue(true)
+				end
+			end)
+		end
+
+		if gucciOn or not (myHum and myHum.Health > 0 and myRoot and inv) then
+			return false
+		end
+
+		local function clearSeat2(seat)
+			if not (seat and seat.Parent) or gucciSeatBusy2[seat] or gucciSeatCache2[seat] then
+				return
+			end
+			if (seat:IsA("VehicleSeat") or seat:IsA("Seat")) and not seat.Occupant then
+				gucciSeatBusy2[seat] = true
+				if featureState2.RagdollInRG2 and targetRoot then
+					api2.SNO2(targetRoot, 1.5)
+				end
+				if myHum.Sit then
+					myHum.Sit = false
+					task.wait(0.1)
+				end
+				local start = tick()
+				local welded = false
+				local ctrlRemoved = false
+
+				api2.SetRuntimeConnection2(seat, myChar.ChildAdded, true, function(child)
+					if child:IsA("LocalScript") and child.Name:lower():find("control") then
+						child.Enabled = false
+						child:Destroy()
+						ctrlRemoved = true
+					end
+				end)
+
+				local conn = seat.ChildAdded:Connect(function(child)
+					if child.Name == "SeatWeld" then
+						child.Enabled = false
+						child:Destroy()
+						welded = true
+					end
+				end)
+
+				while true do
+					seat:Sit(myHum)
+					waitAtLeast2()
+					if welded or tick() - start > 0.5 or not seat.Parent or myHum.Health <= 0 or unloaded2 then
+						break
+					end
+				end
+
+				myHum.Sit = false
+				if welded then
+					local start2 = tick()
+					while not ctrlRemoved and not unloaded2 and myChar.Parent and myHum.Health > 0 and tick() - start2 < 0.5 do
+						task.wait()
+					end
+				end
+
+				api2.SetRuntimeConnection2(seat, nil, false)
+				gucciSeatBusy2[seat] = nil
+
+				if not welded then
+					myHum.Sit = true
+					task.wait(0.05)
+					myHum.Sit = false
+					conn:Disconnect()
+					return
+				end
+
+				gucciSeatCache2[seat] = true
+				conn:Disconnect()
+				local watchConn
+				watchConn = seat.ChildAdded:Connect(function(child)
+					local _, curRoot = api2.Char2()
+					if child.Name == "SeatWeld" and child.Part1 ~= curRoot then
+						gucciSeatCache2[seat] = nil
+						watchConn:Disconnect()
+					end
+				end)
+			end
+		end
+
+		local seatPart = targetHum and targetHum.SeatPart
+		if seatPart and not targetHum.Sit then
+			gucciSeatCache2[seatPart] = nil
+			return clearSeat2(seatPart)
+		end
+
+		for _, item in inv:GetChildren() do
+			if item:IsA("Model") then
+				local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
+				if seat then
+					clearSeat2(seat)
+				end
+			end
+		end
+
+		if plotInv then
+			for _, item in plotInv:GetChildren() do
+				if item:IsA("Model") then
+					local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
+					if seat then
+						clearSeat2(seat)
+					end
+				end
+			end
+		end
+	end
+
+	api2.DeleteSeatables2 = function(arg)
+		local _, myRoot, myHum = api2.Char2()
+		local inv = api2.GetInventory2(arg)
+		if not (myHum and myHum.Health > 0 and myRoot and inv) then
+			return false
+		end
+		for _, item in inv:GetChildren() do
+			if item:IsA("Model") then
+				local primary = item.PrimaryPart or api2.FindNicePart2(item)
+				if primary and primary:IsA("BasePart") and primary.Velocity.Magnitude <= 100 then
+					local seat = item:FindFirstChild("VehicleSeat")
+					if seat and not seat.Occupant then
+						api2.DestroyObject2(item)
+					end
+				end
+			end
+		end
+	end
+
+	api2.CreatePlayerDropdown2 = function(arg, arg2, arg3, arg4, arg5, arg6, arg7)
+		if not arg or not arg3 then
+			notify2("Something went wrong creating player dropdown.")
+			return
+		end
+		local addKeybind = arg5 ~= false
+		local isMulti = arg4 ~= false
+		local entry = { Dropdown = nil, Values = arg3, Selected = {}, Index = arg2, Multi = isMulti }
+
+		local dropdown = arg:AddDropdown(arg2 .. "Dropdown", {
+			SpecialType = "Player",
+			Default = nil,
+			ExcludeLocalPlayer = true,
+			Multi = isMulti,
+			AllowNull = true,
+			Searchable = true,
+			Text = arg7 or "Targets",
+			FormatListValue = api2.FormatPlayer2,
+			FormatDisplayValue = api2.FormatPlayer2,
+			EnablePlayerImages = true,
+			Callback = function(selected)
+				table.clear(arg3)
+				if isMulti then
+					for k, v in pairs(selected) do
+						if not api2.IsProtectedPlayer2(k) then
+							arg3[k] = v
+						end
+					end
+				elseif selected and not api2.IsProtectedPlayer2(selected) then
+					arg3[selected] = true
+				end
+
+				table.clear(entry.Selected)
+				if isMulti then
+					for k, v in pairs(selected) do
+						if not api2.IsProtectedPlayer2(k) then
+							entry.Selected[k] = v
+						end
+					end
+				elseif selected and not api2.IsProtectedPlayer2(selected) then
+					entry.Selected[selected] = true
+				end
+
+				if arg6 then
+					arg6(selected)
+				end
+			end,
+		})
+
+		entry.Dropdown = dropdown
+		table.insert(sharedState2.PlayerDropdowns2, entry)
+
+		local function toggleTarget2(plr)
+			if api2.IsProtectedPlayer2(plr) then
+				return notify2("This player has Resonance immunity.")
+			end
+			if not isMulti then
+				dropdown:SetValue(plr)
+				notify2(("Selected %s in %s!"):format(plr.Name, arg2))
+				return
+			end
+			local nextVal = {}
+			for k, v in pairs(dropdown.Value) do
+				if k ~= plr then
+					nextVal[k] = v
+				end
+			end
+			if not dropdown.Value[plr] then
+				nextVal[plr] = true
+				notify2(("Selected %s in %s!"):format(plr.Name, arg2))
+			else
+				notify2(("Deselected %s in %s!"):format(plr.Name, arg2))
+			end
+			dropdown:SetValue(nextVal)
+		end
+
+		if addKeybind then
+			arg:AddLabel("Add To List"):AddKeyPicker(arg2 .. "DropdownST", {
+				Text = "Add To List",
+				Mode = "Press",
+				NoUI = true,
+				Callback = function()
+					local target = mouse.Target
+					if not target or not target.Parent then
+						return
+					end
+					local plr = Players:FindFirstChild(target.Parent.Name)
+					if plr then
+						toggleTarget2(plr)
+					end
+				end,
+			})
+		end
+
+		return dropdown
+	end
+
+	api2.GetTargets2 = function(arg, arg2)
+		local list = {}
+		if arg then
+			for _, plr in ipairs(sharedState2.PlayerList2) do
+				if plr ~= localPlayer and not api2.IsProtectedPlayer2(plr, true) then
+					table.insert(list, plr)
+				end
+			end
+		else
+			for k in pairs(arg2) do
+				if k and k.Parent and not api2.IsProtectedPlayer2(k) then
+					table.insert(list, k)
+				else
+					arg2[k] = nil
+				end
+			end
+		end
+		return list
+	end
+
+	api2.RunPlayerMethod2 = function(arg, arg2, arg3, arg4, arg5)
+		if not arg2 then
+			return
+		end
+		if arg4 then
+			methodQueue2.Enqueue2(arg, arg2, arg3, arg5)
+			return
+		end
+		local ok, err = pcall(arg2, arg3)
+		if not ok then
+			warn(("[Target2] %s failed: %s"):format(tostring(arg), tostring(err)))
+		end
+	end
+
+	api2.ProcessPlayer2 = function(arg, arg2, arg3, _, arg5)
+		local function run2(name, fn)
+			api2.RunPlayerMethod2(name, fn, arg, arg2, arg5)
+		end
+
+		local methods = sharedState2.TargetMethods2
+		local _, targetRoot = api2.Char2(arg)
+
+		if methods["Remove Invisibility"] and targetRoot then
+			targetRoot.Massless = false
+		end
+		if methods["Resolve Desync"] then
+			run2("Resolve Desync2", api2.ResolveDesync2)
+		end
+		if methods.Bring then
+			run2("Bring2", api2.BringPlayer2)
+		end
+
+		local doVoidKick = methods.Kick and ((arg3 and configValues2.KickServerMethod2 == "Void") or (not arg3 and not arg2))
+		if doVoidKick then
+			run2("Kick2", api2.Void2)
+		end
+		if methods.Kill then
+			run2("Kill2", api2.Kill2)
+		end
+		if methods.Void then
+			run2("Void2", api2.Void2)
+		end
+		if methods["Remove Gucci"] then
+			run2("Remove Gucci2", api2.RemoveGucci2)
+		end
+		if methods["Break Holdable"] then
+			run2("Break Holdable2", api2.EatAntiInput2)
+		end
+		if methods["Delete Seatables"] then
+			run2("Delete Seatables2", api2.DeleteSeatables2)
+		end
+	end
+
+	api2.KickServer2 = function(arg)
+		local state = sharedState2.KickServerState2
+		if state.Running then
+			return false
+		end
+		local list = {}
+		local now = os.clock()
+		for _, plr in ipairs(api2.GetTargets2(true, sharedState2.SelectedPlayers2)) do
+			local _, root, hum = api2.Char2(plr)
+			if root and hum and hum.Health > 0 and (not arg or now - (sharedState2.KickServerCooldowns2[plr] or -math.huge) >= 15) then
+				list[#list + 1] = plr
+			end
+		end
+		if #list == 0 then
+			return false
+		end
+
+		state.Running = true
+		local roots = {}
+		local targetCfs = {}
+		local conn = nil
+
+		local ok, err = pcall(function()
+			configValues2.LagLines2 = 11
+			api2.SetRuntimeToggle2("LagServer2", true)
+
+			local _, myRoot, myHum = api2.Char2()
+			if not (myRoot and myHum and myHum.Health > 0) then
+				return
+			end
+			local originPos = myRoot.Position
+
+			conn = RunService.Heartbeat:Connect(function()
+				for k, cf in targetCfs do
+					if k.Parent then
+						k.CFrame = cf
+						api2.ResetVelocity2(k)
+					else
+						targetCfs[k] = nil
+					end
+				end
+			end)
+
+			for i, plr in ipairs(list) do
+				if unloaded2 then
+					break
+				end
+				local _, root, hum = api2.Char2(plr)
+				if root and hum and hum.Health > 0 then
+					if arg then
+						sharedState2.KickServerCooldowns2[plr] = os.clock()
+					end
+					if api2.SNO2(root) then
+						local angle = i / #list * math.pi * 2
+						local cf = CFrame.new(originPos + Vector3.new(math.cos(angle) * 15, 15, math.sin(angle) * 15))
+						roots[#roots + 1] = root
+						targetCfs[root] = cf
+						api2.Teleport2(root, cf)
+					end
+				end
+			end
+
+			for i, root in ipairs(roots) do
+				local angle = i / #roots * math.pi * 2
+				targetCfs[root] = CFrame.new(originPos + Vector3.new(math.cos(angle) * 15, 15, math.sin(angle) * 15))
+			end
+
+			RunService.Heartbeat:Wait()
+		end)
+
+		task.spawn(function()
+			local untilTime = os.clock() + 3
+			while not unloaded2 and os.clock() < untilTime do
+				RunService.Heartbeat:Wait()
+			end
+			if conn then
+				conn:Disconnect()
+				conn = nil
+			end
+		end)
+
+		task.wait(0.15)
+		for _, root in ipairs(roots) do
+			if root.Parent then
+				api2.RNO2(root)
+			end
+		end
+		for _, root in ipairs(roots) do
+			if not unloaded2 and root.Parent then
+				task.spawn(api2.RemoveSticky2, root.Parent)
+			end
+		end
+
+		task.wait(6)
+		if not unloaded2 then
+			api2.SetRuntimeToggle2("LagServer2", false)
+			task.delay(0.1, function()
+				remotes2.CreateGrabLine:FireServer()
+			end)
+		end
+
+		state.Running = false
+		if not ok then
+			warn("[Target2] KickServer2 failed: " .. tostring(err))
+		end
+		return ok and #roots > 0
+	end
+
+	api2.CreateLoopToggle2 = function(arg, arg2, arg3, arg4, arg5, arg6, arg7)
+		local labelScope = arg4 and "Server" or "Selected"
+		local tipScope = arg4 and "all" or "selected"
+		local processor = arg7 or api2.ProcessPlayer2
+		local isTargetProc = processor == api2.ProcessPlayer2
+
+		arg:AddToggle(arg2, {
+			Text = "Loop Apply Method " .. labelScope,
+			Default = false,
+			Tooltip = "Keeps applying selected methods to " .. tipScope .. " players",
+			Callback = function(enabled)
+				api2.SetRuntimeToggle2(arg3, enabled)
+				methodQueue2.LoopTokens[arg3] = (methodQueue2.LoopTokens[arg3] or 0) + 1
+				methodQueue2.Cancel2(arg3)
+				if not enabled then
+					return
+				end
+				local token = methodQueue2.LoopTokens[arg3]
+				task.spawn(function()
+					while not unloaded2 and featureState2[arg3] and methodQueue2.LoopTokens[arg3] == token do
+						if isTargetProc and not arg5 and arg4 and sharedState2.TargetMethods2.Kick and configValues2.KickServerMethod2 == "Circle + Lag" then
+							api2.KickServer2(true)
+						end
+						for _, plr in ipairs(api2.GetTargets2(arg4, arg6)) do
+							if not featureState2[arg3] or methodQueue2.LoopTokens[arg3] ~= token then
+								break
+							end
+							processor(plr, true, arg4, arg5, arg3)
+						end
+						if isTargetProc and not arg5 and arg4 and sharedState2.TargetMethods2.Kick and configValues2.KickServerMethod2 == "Circle + Lag" then
+							task.wait(10)
+						else
+							task.wait()
+						end
+					end
+				end)
+			end,
+		})
+	end
+
+	api2.CreateApplyButton2 = function(arg, arg2, arg3, arg4, arg5)
+		local labelScope = arg2 and "Server" or "Selected"
+		local processor = arg5 or api2.ProcessPlayer2
+		local isTargetProc = processor == api2.ProcessPlayer2
+
+		arg:AddButton({
+			Text = "Apply Method " .. labelScope,
+			Func = function()
+				task.spawn(function()
+					if isTargetProc and not arg3 and arg2 and sharedState2.TargetMethods2.Kick and configValues2.KickServerMethod2 == "Circle + Lag" then
+						api2.KickServer2(false)
+					end
+					for _, plr in ipairs(api2.GetTargets2(arg2, arg4)) do
+						processor(plr, false, arg2, arg3)
+					end
+				end)
+			end,
+		})
+	end
+
+	task.spawn(function()
+		local spawnLocation = workspace.SpawnLocation
+		while task.wait() do
+			if unloaded2 then
+				return
+			end
+			if not featureState2.LagServer2 and not api2.WaitForRuntimeToggle2("LagServer2") then
+				return
+			end
+			local dist = -2 ^ (20 + configValues2.LagLines2)
+			remotes2.CreateGrabLine:FireServer(spawnLocation, CFrame.new(dist, 0, dist))
+		end
+	end)
+
+	task.spawn(function()
+		local tracked = {}
+
+		local function setRepRoot2(part, val)
+			if not part or not featureState2.EKI2 then
+				return
+			end
+			return sethiddenproperty and pcall(function()
+				sethiddenproperty(part, "PhysicsRepRootPart", val)
+			end)
+		end
+
+		local function cleanupTarget2(plr)
+			if not plr then
+				return
+			end
+			local char, root, hum = api2.Char2(plr)
+			if root then
+				local ap = root:FindFirstChild("KickAP2")
+				local ao = root:FindFirstChild("KickAO2")
+				local weldHRP = root:FindFirstChild("WeldHRP")
+				if ap then
+					ap:Destroy()
+				end
+				if ao then
+					ao:Destroy()
+				end
+				if weldHRP and hum and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value then
+					weldHRP.Enabled = true
+				end
+				if api2.IsNetworkOwner2(root) then
+					setRepRoot2(root, nil)
+				end
+			end
+			if char then
+				task.spawn(api2.ToggleMotor6D2, char, true, true)
+				task.spawn(api2.ToggleCollisions2, char, true)
+			end
+		end
+
+		local function getKickPos2(myRoot, idx, total)
+			local yOff = configValues2.NKOffset2
+			if total <= 1 then
+				return myRoot.Position + Vector3.new(0, yOff, 0)
+			end
+			local angle = (math.pi * 2) / total * (idx - 1)
+			return myRoot.Position + Vector3.new(math.cos(angle) * 10, yOff, math.sin(angle) * 10)
+		end
+
+		while task.wait() do
+			if unloaded2 then
+				for k in tracked do
+					cleanupTarget2(k)
+				end
+				return
+			end
+
+			if not featureState2.LoopApplyMethodT2 then
+				for k in tracked do
+					cleanupTarget2(k)
+					tracked[k] = nil
+				end
+				if not api2.WaitForRuntimeToggle2("LoopApplyMethodT2") then
+					return
+				end
+			end
+
+			local loopOn = featureState2.LoopApplyMethodT2
+			local selected = sharedState2.SelectedPlayers2
+			local methods = sharedState2.TargetMethods2
+
+			for k in tracked do
+				if k and (not k.Parent or not methods.Kick or inPlot.Value or not loopOn or not selected[k]) then
+					cleanupTarget2(k)
+					tracked[k] = nil
+				end
+			end
+
+			if loopOn and methods.Kick and not inPlot.Value then
+				local _, myRoot, myHum = api2.Char2()
+				if myRoot and myHum and myHum.Health > 0 then
+					local list = {}
+					for k in selected do
+						if k and k.Parent and k:IsA("Player") then
+							table.insert(list, k)
+							tracked[k] = true
+						end
+					end
+
+					if #list > 0 then
+						for i, plr in ipairs(list) do
+							if myRoot and myHum and myHum.Health > 0 and not inPlot.Value then
+								local char, root, hum = api2.Char2(plr)
+								local torso = char and char:FindFirstChild("Torso")
+								if not (root and hum and torso and hum.Health > 0) then
+									cleanupTarget2(plr)
+								else
+									local kickPos = getKickPos2(myRoot, i, #list)
+									local ap = root:FindFirstChild("KickAP2")
+									local ao = root:FindFirstChild("KickAO2")
+									local weldHRP = root:FindFirstChild("WeldHRP")
+
+									if not ap or not ao then
+										if ap then
+											ap:Destroy()
+										end
+										if ao then
+											ao:Destroy()
+										end
+										ap = Instance.new("BodyPosition")
+										ap.Name = "KickAP2"
+										ap.D = 200
+										ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+										ap.Position = kickPos
+										ap.Parent = root
+
+										ao = Instance.new("BodyGyro")
+										ao.Name = "KickAO2"
+										ao.D = 200
+										ao.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+										ao.CFrame = CFrame.new()
+										ao.Parent = root
+									end
+
+									if weldHRP then
+										weldHRP.Enabled = false
+									end
+									ap.Position = kickPos
+
+									local inRange = api2.GetMagnitude2(myRoot, root) <= 33
+									local owned = inRange or api2.SNO2(root)
+
+									if owned then
+										if not inRange then
+											api2.Teleport2(root, kickPos)
+										end
+										api2.Grab2(root)
+
+										local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+										if fastMode then
+											task.delay(0.2, api2.RNO2, root)
+										elseif configValues2.NKDelayMode2 == "Normal" then
+											task.spawn(function()
+												task.wait()
+												api2.RNO2(root)
+											end)
+										end
+
+										if featureState2.RagdollInNK2 then
+											task.spawn(api2.Ragdoll2, char)
+										end
+										if featureState2.DeleteShurInNK2 then
+											task.spawn(api2.RemoveSticky2, char)
+										end
+
+										api2.ToggleCollisions2(char, false)
+										api2.RepositionLimbs2(char, true)
+
+										task.delay(0.6, function()
+											if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
+												setRepRoot2(root, root)
+											end
+										end)
+									else
+										setRepRoot2(root, nil)
+									end
+								end
+							end
+						end
+
+						if configValues2.NKDelayMode2 == "Normal" then
+							task.wait()
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+
+
+do
+	local selectedPlayers2 = sharedState2.SelectedPlayers2
+	api2.CreatePlayerDropdown2(tabPages.Target2:AddLeftGroupbox("Target 2", "circle-user-round"), "Target2", selectedPlayers2)
+end
+
+do
+	local Apply2 = tabPages.Target2:AddLeftGroupbox("Apply 2", "dock")
+	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTSel2", "LoopApplyMethodT2", false, false, sharedState2.SelectedPlayers2)
+	api2.CreateLoopToggle2(Apply2, "LoopApplyMethodTServ2", "LoopApplyMethodTServer2", true, false, sharedState2.SelectedPlayers2)
+	api2.CreateApplyButton2(Apply2, false, false, sharedState2.SelectedPlayers2)
+	api2.CreateApplyButton2(Apply2, true, false, sharedState2.SelectedPlayers2)
+end
+
+do
+	local methodBox2 = tabPages.Target2:AddRightGroupbox("Method Settings 2", "apple")
+	local syncMethodConfig2
+
+	methodBox2:AddDropdown("MethodSettingsTargets2", {
+		Values = {
+			"Kick",
+			"Void",
+			"Kill",
+			"Bring",
+			"Break Holdable",
+			"Remove Gucci",
+			"Remove Invisibility",
+			"Delete Seatables",
+			"Resolve Desync",
+		},
+		ValueImages = {
+			Kick = "footprints",
+			Void = "eye-off",
+			Kill = "skull",
+			Bring = "move",
+			["Break Holdable"] = "unlink",
+			["Remove Gucci"] = "shield-off",
+			["Remove Invisibility"] = "eye",
+			["Delete Seatables"] = "trash-2",
+			["Resolve Desync"] = "radar",
+		},
+		Multi = true,
+		AllowNull = true,
+		Text = "Methods",
+		Callback = function(targetMethods)
+			sharedState2.TargetMethods2 = targetMethods
+			if syncMethodConfig2 then
+				syncMethodConfig2()
+			end
+		end,
+	})
+
+	local methodConfigBox2 = methodBox2:AddDependencyBox()
+	methodConfigBox2:SetupDependencies({
+		{
+			options.MethodSettingsTargets2,
+			{
+				"Kick",
+				"Void",
+				"Kill",
+				"Bring",
+				"Break Holdable",
+				"Remove Gucci",
+				"Remove Invisibility",
+				"Delete Seatables",
+				"Resolve Desync",
+			},
+		},
+	})
+
+	methodConfigBox2:AddDropdown("MethodConfigDropdown2", {
+		Values = {},
+		ValueImages = {
+			Kick = "footprints",
+			Void = "eye-off",
+			Kill = "skull",
+			Bring = "move",
+			["Break Holdable"] = "unlink",
+			["Remove Gucci"] = "shield-off",
+			["Remove Invisibility"] = "eye",
+			["Delete Seatables"] = "trash-2",
+			["Resolve Desync"] = "radar",
+		},
+		Multi = false,
+		AllowNull = true,
+		Default = nil,
+		Text = "Configure",
+		Tooltip = "Choose which of the enabled methods to configure",
+	})
+
+	syncMethodConfig2 = function()
+		local methods = options.MethodSettingsTargets2.Value or {}
+		local order = {
+			"Kick",
+			"Void",
+			"Kill",
+			"Bring",
+			"Break Holdable",
+			"Remove Gucci",
+			"Remove Invisibility",
+			"Delete Seatables",
+			"Resolve Desync",
+		}
+		local vals = {}
+		for _, m in ipairs(order) do
+			if methods[m] then
+				table.insert(vals, m)
+			end
+		end
+		options.MethodConfigDropdown2:SetValues(vals)
+		local current = options.MethodConfigDropdown2.Value
+		if not (current and methods[current]) then
+			options.MethodConfigDropdown2:SetValue(vals[1])
+		end
+	end
+
+	syncMethodConfig2()
+
+	local kickDepBox2 = methodBox2:AddDependencyBox()
+	kickDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Kick" } })
+	kickDepBox2:AddDivider("Kick Settings")
+
+	kickDepBox2:AddDropdown("NKDelayConf2", {
+		Values = { "Normal", "Faster but worse" },
+		ValueImages = {
+			["Normal"] = "timer",
+			["Faster but worse"] = "zap",
+		},
+		Multi = false,
+		Default = 1,
+		Text = "Delay Mode",
+		Callback = function(nkDelayMode)
+			configValues2.NKDelayMode2 = nkDelayMode
+		end,
+	})
+
+	kickDepBox2:AddToggle("RagdollNK2", {
+		Text = "Loop Ragdoll",
+		Default = true,
+		Callback = function(ragdollInNK)
+			featureState2.RagdollInNK2 = ragdollInNK
+		end,
+	})
+
+	kickDepBox2:AddToggle("AntiKickRemoverNK2", {
+		Text = "Remove Anti-Kick",
+		Default = true,
+		Callback = function(deleteShurInNK)
+			featureState2.DeleteShurInNK2 = deleteShurInNK
+		end,
+	})
+
+	kickDepBox2:AddToggle("EKIToggle2", {
+		Text = "Experimental Kick Improvements [BETA]",
+		Risky = true,
+		Default = featureState2.EKI2,
+		Tooltip = "Improves the kick, but can get very buggy! This also doesn't work on bad executors",
+		DisabledTooltip = "Your executor does not support this feature!",
+		Disabled = typeof(sethiddenproperty) ~= "function",
+		Callback = function(eki)
+			featureState2.EKI2 = eki
+		end,
+	})
+
+	kickDepBox2:AddSlider("HeightNK2", {
+		Text = "Kick Safety",
+		Default = 15,
+		Min = 0,
+		Max = 30,
+		Compact = true,
+		Rounding = 0,
+		Callback = function(nkOffset)
+			configValues2.NKOffset2 = nkOffset
+		end,
+	})
+
+	local function tpToVoidPlatform2()
+		local _, myRoot = api2.Char2()
+		if myRoot then
+			api2.Teleport2(myRoot, part3_2.CFrame + Vector3.new(0, 10, 0))
+		end
+	end
+
+	kickDepBox2:AddButton({
+		Text = "TP To Void Platform",
+		Icon = "crosshair",
+		Tooltip = "Teleports you to a platform where victim cant spawn anti-kick shurikens, though it affects you as well [ONLY WORKS WHEN YOU HAVE RESONANCE ANTI-KICK ON AND ONLY WORKS GOOD ON CHEATERS]",
+		Func = tpToVoidPlatform2,
+	}):AddKeyPicker("VoidPlatformTPKey2", {
+		Text = "TP To Void Platform",
+		Default = nil,
+		Mode = "Press",
+		NoUI = false,
+		Callback = tpToVoidPlatform2,
+	})
+
+	kickDepBox2:AddDivider("Kick Server Settings")
+
+	kickDepBox2:AddDropdown("KickServerMethod2", {
+		Values = { "Circle + Lag", "Void" },
+		ValueImages = {
+			["Circle + Lag"] = "circle",
+			Void = "eye-off",
+		},
+		Multi = false,
+		Default = 1,
+		Text = "Kick Server Method",
+		Callback = function(kickServerMethod)
+			configValues2.KickServerMethod2 = kickServerMethod
+		end,
+	})
+
+	local rgDepBox2 = methodBox2:AddDependencyBox()
+	rgDepBox2:SetupDependencies({ { options.MethodConfigDropdown2, "Remove Gucci" } })
+	rgDepBox2:AddDivider("Remove-Gucci Settings")
+
+	rgDepBox2:AddToggle("RagdollInRG2", {
+		Text = "Break Player? [Inf Ragdoll]",
+		Default = false,
+		Tooltip = "This takes 1.5 seconds, use only if you have time!",
+		Callback = function(ragdollInRG)
+			featureState2.RagdollInRG2 = ragdollInRG
+		end,
+	})
+
+	rgDepBox2:AddToggle("PauseGucciRG2", {
+		Text = "Pause Your Gucci",
+		Default = false,
+		Tooltip = "Temporarily turns off your Gucci to remove the target's, then turns yours back on",
+		Callback = function(pauseGucciRG)
+			configValues2.PauseGucciRG2 = pauseGucciRG
+		end,
+	})
+
+	rgDepBox2:AddButton({
+		Text = "Fix Gucci Remover",
+		Tooltip = "Fixes Remove Gucci bugs if it's not working",
+		Func = function()
+			for k in sharedState2.SelectedPlayers2 do
+				local inv, plotInv = api2.GetInventory2(k)
+				if inv then
+					for _, item in inv:GetChildren() do
+						local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
+						if seat then
+							api2.ResetGucciSeat2(seat)
+						end
+					end
+					if plotInv then
+						for _, item in plotInv:GetChildren() do
+							local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
+							if seat then
+								api2.ResetGucciSeat2(seat)
+							end
+						end
+					end
+				end
+			end
+		end,
+	})
+end
+
+
 
 	do
 		local Barrier = tbl15.Toys:AddRightGroupbox("Barrier", "circle-slash")
