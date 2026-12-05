@@ -46072,266 +46072,206 @@ do
 	end
 
 	
-SpikeDelta2 = SpikeDelta2 or 25000
-SpikeVel2 = SpikeVel2 or 99999
-SpikeVoidY2 = SpikeVoidY2 or -50000
-SpikeHold2 = SpikeHold2 or 0.08
-SpikeStepCount2 = SpikeStepCount2 or 4
-
 task.spawn(function()
-	local tracked = {}
-	local spikeCooldowns2 = {}
+    local tracked = {}
+    local voidGhosts2 = {}
 
-	local function setRepRoot2(part, val)
-		if not part or not featureState2.EKI2 then
-			return
-		end
-		return sethiddenproperty and pcall(function()
-			sethiddenproperty(part, "PhysicsRepRootPart", val)
-		end)
-	end
+    local function setRepRoot2(part, val)
+        if not part or not featureState2.EKI2 then
+            return
+        end
+        return sethiddenproperty and pcall(function()
+            sethiddenproperty(part, "PhysicsRepRootPart", val)
+        end)
+    end
 
-	local function cleanupTarget2(plr)
-		if not plr then
-			return
-		end
-		spikeCooldowns2[plr] = nil
-		local char, root, hum = api2.Char2(plr)
-		if root then
-			local ap = root:FindFirstChild("KickAP2")
-			local ao = root:FindFirstChild("KickAO2")
-			local weldHRP = root:FindFirstChild("WeldHRP")
-			if ap then
-				ap:Destroy()
-			end
-			if ao then
-				ao:Destroy()
-			end
-			if weldHRP and hum and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value then
-				weldHRP.Enabled = true
-			end
-			if api2.IsNetworkOwner2(root) then
-				setRepRoot2(root, nil)
-			end
-		end
-		if char then
-			task.spawn(api2.ToggleMotor6D2, char, true, true)
-			task.spawn(api2.ToggleCollisions2, char, true)
-		end
-	end
+    local function cleanupTarget2(plr)
+        if not plr then
+            return
+        end
+        if voidGhosts2[plr] then
+            if voidGhosts2[plr].Parent then
+                voidGhosts2[plr]:Destroy()
+            end
+            voidGhosts2[plr] = nil
+        end
+        local char, root, hum = api2.Char2(plr)
+        if root then
+            local ap = root:FindFirstChild("KickAP2")
+            local ao = root:FindFirstChild("KickAO2")
+            local weldHRP = root:FindFirstChild("WeldHRP")
+            if ap then
+                ap:Destroy()
+            end
+            if ao then
+                ao:Destroy()
+            end
+            if weldHRP and hum and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value then
+                weldHRP.Enabled = true
+            end
+            if api2.IsNetworkOwner2(root) then
+                setRepRoot2(root, nil)
+            end
+        end
+        if char then
+            task.spawn(api2.ToggleMotor6D2, char, true, true)
+            task.spawn(api2.ToggleCollisions2, char, true)
+        end
+    end
 
-	local function getKickPos2(myRoot, idx, total)
-		local yOff = configValues2.NKOffset2
-		if total <= 1 then
-			return myRoot.Position + Vector3.new(0, yOff, 0)
-		end
-		local angle = (math.pi * 2) / total * (idx - 1)
-		return myRoot.Position + Vector3.new(math.cos(angle) * 10, yOff, math.sin(angle) * 10)
-	end
+    local function getKickPos2(myRoot, idx, total)
+        local yOff = configValues2.NKOffset2
+        if total <= 1 then
+            return myRoot.Position + Vector3.new(0, yOff, 0)
+        end
+        local angle = (math.pi * 2) / total * (idx - 1)
+        return myRoot.Position + Vector3.new(math.cos(angle) * 10, yOff, math.sin(angle) * 10)
+    end
 
-	-- [신규] 네트워크 소유권 유지 + 다축 하드 임계값 스파이크 + 휴머노이드 물리 상태 강제 전환
-	local function applyRobustThresholdSpike2(plr, char, root, hum, ap, ao, kickPos)
-		if not root or not root.Parent or not char or not char.Parent then
-			return
-		end
-		local now = os.clock()
-		if spikeCooldowns2[plr] and (now - spikeCooldowns2[plr]) < 0.2 then
-			return
-		end
-		spikeCooldowns2[plr] = now
+    while task.wait() do
+        if unloaded2 then
+            for k in tracked do
+                cleanupTarget2(k)
+            end
+            return
+        end
 
-		local originPos = root.Position
-		if hum and hum.Parent then
-			pcall(function()
-				hum.PlatformStand = true
-				hum:ChangeState(Enum.HumanoidStateType.Physics)
-			end)
-		end
+        if not featureState2.LoopApplyMethodT2 then
+            for k in tracked do
+                cleanupTarget2(k)
+                tracked[k] = nil
+            end
+            if not api2.WaitForRuntimeToggle2("LoopApplyMethodT2") then
+                return
+            end
+        end
 
-		for step = 1, SpikeStepCount2 do
-			if not root or not root.Parent or not featureState2.LoopApplyMethodT2 or not sharedState2.TargetMethods2.Kick then
-				break
-			end
-			if not api2.IsNetworkOwner2(root) then
-				api2.SNO2(root)
-			end
+        local loopOn = featureState2.LoopApplyMethodT2
+        local selected = sharedState2.SelectedPlayers2
+        local methods = sharedState2.TargetMethods2
 
-			local dir = (step % 2 == 1) and 1 or -1
-			local targetSpike = Vector3.new(
-				originPos.X + (SpikeDelta2 * step * dir),
-				SpikeVoidY2 - (SpikeDelta2 * (step - 1)),
-				originPos.Z - (SpikeDelta2 * step * dir)
-			)
+        for k in tracked do
+            if k and (not k.Parent or not methods.Kick or inPlot.Value or not loopOn or not selected[k]) then
+                cleanupTarget2(k)
+                tracked[k] = nil
+            end
+        end
 
-			if ap and ap.Parent then
-				ap.Position = targetSpike
-			end
-			if ao and ao.Parent then
-				ao.CFrame = CFrame.Angles(math.pi * 0.5 * step, math.pi * 0.5, math.pi * 0.25 * dir)
-			end
+        if loopOn and methods.Kick and not inPlot.Value then
+            local _, myRoot, myHum = api2.Char2()
+            if myRoot and myHum and myHum.Health > 0 then
+                local list = {}
+                for k in selected do
+                    if k and k.Parent and k:IsA("Player") then
+                        table.insert(list, k)
+                        tracked[k] = true
+                    end
+                end
 
-			api2.Teleport2(root, targetSpike)
-			pcall(function()
-				root.AssemblyLinearVelocity = Vector3.new(SpikeVel2 * dir, -SpikeVel2, -SpikeVel2 * dir)
-				root.AssemblyAngularVelocity = Vector3.new(SpikeVel2, SpikeVel2 * dir, SpikeVel2)
-			end)
+                if #list > 0 then
+                    for i, plr in ipairs(list) do
+                        if myRoot and myHum and myHum.Health > 0 and not inPlot.Value then
+                            local char, root, hum = api2.Char2(plr)
+                            local torso = char and char:FindFirstChild("Torso")
+                            if not (root and hum and torso and hum.Health > 0) then
+                                cleanupTarget2(plr)
+                            else
+                                local kickPos = getKickPos2(myRoot, i, #list)
+                                local ap = root:FindFirstChild("KickAP2")
+                                local ao = root:FindFirstChild("KickAO2")
+                                local weldHRP = root:FindFirstChild("WeldHRP")
 
-			for _, part in ipairs(char:GetChildren()) do
-				if part:IsA("BasePart") and part ~= root then
-					pcall(function()
-						part.CFrame = CFrame.new(targetSpike + Vector3.new(0, step * 50, 0))
-						part.AssemblyLinearVelocity = Vector3.new(SpikeVel2 * dir, -SpikeVel2, 0)
-					end)
-				end
-			end
+                                if not ap or not ao then
+                                    if ap then
+                                        ap:Destroy()
+                                    end
+                                    if ao then
+                                        ao:Destroy()
+                                    end
+                                    ap = Instance.new("BodyPosition")
+                                    ap.Name = "KickAP2"
+                                    ap.D = 200
+                                    ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                                    ap.Position = kickPos
+                                    ap.Parent = root
 
-			task.wait(SpikeHold2 / SpikeStepCount2)
-		end
+                                    ao = Instance.new("BodyGyro")
+                                    ao.Name = "KickAO2"
+                                    ao.D = 200
+                                    ao.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                                    ao.CFrame = CFrame.new()
+                                    ao.Parent = root
+                                end
 
-		if root and root.Parent then
-			if ap and ap.Parent then
-				ap.Position = kickPos
-			end
-			if ao and ao.Parent then
-				ao.CFrame = CFrame.new()
-			end
-			api2.Teleport2(root, kickPos)
-			api2.Grab2(root)
-		end
-	end
+                                if weldHRP then
+                                    weldHRP.Enabled = false
+                                end
+                                ap.Position = kickPos
 
-	while task.wait() do
-		if unloaded2 then
-			for k in tracked do
-				cleanupTarget2(k)
-			end
-			return
-		end
+                                local inRange = api2.GetMagnitude2(myRoot, root) <= 33
+                                local owned = inRange or api2.SNO2(root)
 
-		if not featureState2.LoopApplyMethodT2 then
-			for k in tracked do
-				cleanupTarget2(k)
-				tracked[k] = nil
-			end
-			if not api2.WaitForRuntimeToggle2("LoopApplyMethodT2") then
-				return
-			end
-		end
+                                if owned then
+                                    if not inRange then
+                                        api2.Teleport2(root, kickPos)
+                                    end
+                                    api2.Grab2(root)
 
-		local loopOn = featureState2.LoopApplyMethodT2
-		local selected = sharedState2.SelectedPlayers2
-		local methods = sharedState2.TargetMethods2
+                                    if not voidGhosts2[plr] or not voidGhosts2[plr].Parent then
+                                        voidGhosts2[plr] = Instance.new("Part")
+                                        voidGhosts2[plr].Name = "VoidGhost2"
+                                        voidGhosts2[plr].Anchored = true
+                                        voidGhosts2[plr].CanCollide = false
+                                        voidGhosts2[plr].CanQuery = false
+                                        voidGhosts2[plr].CanTouch = false
+                                        voidGhosts2[plr].Massless = true
+                                        voidGhosts2[plr].Transparency = 1
+                                        voidGhosts2[plr].Size = Vector3.new(0.05, 0.05, 0.05)
+                                        voidGhosts2[plr].Parent = root
+                                    end
+                                    voidGhosts2[plr].CFrame = CFrame.new(root.Position.X, -50000, root.Position.Z)
+                                    setRepRoot2(root, voidGhosts2[plr])
 
-		for k in tracked do
-			if k and (not k.Parent or not methods.Kick or inPlot.Value or not loopOn or not selected[k]) then
-				cleanupTarget2(k)
-				tracked[k] = nil
-			end
-		end
+                                    local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+                                    if fastMode then
+                                        task.delay(0.02, api2.RNO2, root)
+                                    elseif configValues2.NKDelayMode2 == "Normal" then
+                                        task.spawn(function()
+                                            task.wait()
+                                            api2.RNO2(root)
+                                        end)
+                                    end
 
-		if loopOn and methods.Kick and not inPlot.Value then
-			local _, myRoot, myHum = api2.Char2()
-			if myRoot and myHum and myHum.Health > 0 then
-				local list = {}
-				for k in selected do
-					if k and k.Parent and k:IsA("Player") then
-						table.insert(list, k)
-						tracked[k] = true
-					end
-				end
+                                    if featureState2.RagdollInNK2 then
+                                        task.spawn(api2.Ragdoll2, char)
+                                    end
+                                    if featureState2.DeleteShurInNK2 then
+                                        task.spawn(api2.RemoveSticky2, char)
+                                    end
 
-				if #list > 0 then
-					for i, plr in ipairs(list) do
-						if myRoot and myHum and myHum.Health > 0 and not inPlot.Value then
-							local char, root, hum = api2.Char2(plr)
-							local torso = char and char:FindFirstChild("Torso")
-							if not (root and hum and torso and hum.Health > 0) then
-								cleanupTarget2(plr)
-							else
-								local kickPos = getKickPos2(myRoot, i, #list)
-								local ap = root:FindFirstChild("KickAP2")
-								local ao = root:FindFirstChild("KickAO2")
-								local weldHRP = root:FindFirstChild("WeldHRP")
+                                    api2.ToggleCollisions2(char, false)
+                                    api2.RepositionLimbs2(char, true)
 
-								if not ap or not ao then
-									if ap then
-										ap:Destroy()
-									end
-									if ao then
-										ao:Destroy()
-									end
-									ap = Instance.new("BodyPosition")
-									ap.Name = "KickAP2"
-									ap.D = 200
-									ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-									ap.Position = kickPos
-									ap.Parent = root
+                                    task.delay(0.6, function()
+                                        if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
+                                            setRepRoot2(root, root)
+                                        end
+                                    end)
+                                else
+                                    setRepRoot2(root, nil)
+                                end
+                            end
+                        end
+                    end
 
-									ao = Instance.new("BodyGyro")
-									ao.Name = "KickAO2"
-									ao.D = 200
-									ao.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-									ao.CFrame = CFrame.new()
-									ao.Parent = root
-								end
-
-								if weldHRP then
-									weldHRP.Enabled = false
-								end
-								ap.Position = kickPos
-
-								local inRange = api2.GetMagnitude2(myRoot, root) <= 33
-								local owned = inRange or api2.SNO2(root)
-
-								if owned then
-									if not inRange then
-										api2.Teleport2(root, kickPos)
-									end
-									api2.Grab2(root)
-
-									applyRobustThresholdSpike2(plr, char, root, hum, ap, ao, kickPos)
-
-									local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
-									if fastMode then
-										task.delay(0.02, api2.RNO2, root)
-									elseif configValues2.NKDelayMode2 == "Normal" then
-										task.spawn(function()
-											task.wait()
-											api2.RNO2(root)
-										end)
-									end
-
-									if featureState2.RagdollInNK2 then
-										task.spawn(api2.Ragdoll2, char)
-									end
-									if featureState2.DeleteShurInNK2 then
-										task.spawn(api2.RemoveSticky2, char)
-									end
-
-									api2.ToggleCollisions2(char, false)
-									api2.RepositionLimbs2(char, true)
-
-									task.delay(0.6, function()
-										if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
-											setRepRoot2(root, root)
-										end
-									end)
-								else
-									setRepRoot2(root, nil)
-								end
-							end
-						end
-					end
-
-					if configValues2.NKDelayMode2 == "Normal" then
-						task.wait()
-					end
-				end
-			end
-		end
-	end
+                    if configValues2.NKDelayMode2 == "Normal" then
+                        task.wait()
+                    end
+                end
+            end
+        end
+    end
 end)
-end
 
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
