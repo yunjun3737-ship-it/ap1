@@ -46079,7 +46079,6 @@ end
 			end,
 		})
 	end
-
 task.spawn(function()
 	local tracked = {}
 
@@ -46181,16 +46180,19 @@ task.spawn(function()
 							if not (root and hum and torso and hum.Health > 0) then  
 								cleanupTarget2(plr)  
 							else  
-								local kickPos = getKickPos2(myRoot, i, #list)  
-								local anchorDir = myRoot.Position - kickPos
-								anchorDir = Vector3.new(anchorDir.X, 0, anchorDir.Z)
-								if anchorDir.Magnitude < 0.1 then
-									anchorDir = Vector3.new(0, 0, 4)
+								local kickPos = getKickPos2(myRoot, i, #list)
+								local pinY = kickPos.Y
+								local toCenter = myRoot.Position - kickPos
+								toCenter = Vector3.new(toCenter.X, 0, toCenter.Z)
+								local perp
+								if toCenter.Magnitude < 0.01 then
+									perp = Vector3.new(2.5, 0, 0)
 								else
-									anchorDir = anchorDir.Unit * 4
+									local u = toCenter.Unit
+									perp = Vector3.new(-u.Z, 0, u.X) * 2.5
 								end
-								local kickPosA = kickPos + anchorDir
-								local kickPosB = kickPos - anchorDir
+								local kickPosA = Vector3.new(kickPos.X + perp.X, pinY, kickPos.Z + perp.Z)
+								local kickPosB = Vector3.new(kickPos.X - perp.X, pinY, kickPos.Z - perp.Z)
 
 								local ap = root:FindFirstChild("KickAP2")  
 								local ap2 = root:FindFirstChild("KickAP2B")
@@ -46247,12 +46249,11 @@ task.spawn(function()
 
 									local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2  
 									if fastMode then  
-										task.delay(0.001, api2.RNO2, root)  
+										task.delay(0.005, api2.RNO2, root)  
 									elseif configValues2.NKDelayMode2 == "Normal" then  
 										task.spawn(function()  
 											task.wait()  
 											api2.RNO2(root)  
-											api2.Grab2(root)  
 										end)  
 									end  
 
@@ -46286,7 +46287,7 @@ task.spawn(function()
 		end  
 	end  
 end)
-                  
+
 end
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
