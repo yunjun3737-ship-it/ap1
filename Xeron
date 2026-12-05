@@ -21085,14 +21085,14 @@ end
 						local now3 = tick()
 
 						while true do
-							soundPart.Position = torso.Position
-							soundPart.Velocity = Vector3.new(0, -10, 0)
-							task.wait(0.1)
-							if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5) then
-								continue
-							end
-							break
-						end
+    soundPart.Position = torso.Position
+    soundPart.Velocity = Vector3.new(0, -10, 0)
+    task.wait(0.01)
+    if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.05) then
+        continue
+    end
+    break
+end
 
 						tbl7.States.Ragdolling = false
 						return humanoid.Value
@@ -46071,10 +46071,8 @@ do
 		})
 	end
 
-	
 task.spawn(function()
     local tracked = {}
-    local voidGhosts2 = {}
 
     local function setRepRoot2(part, val)
         if not part or not featureState2.EKI2 then
@@ -46089,22 +46087,24 @@ task.spawn(function()
         if not plr then
             return
         end
-        if voidGhosts2[plr] then
-            if voidGhosts2[plr].Parent then
-                voidGhosts2[plr]:Destroy()
-            end
-            voidGhosts2[plr] = nil
-        end
         local char, root, hum = api2.Char2(plr)
         if root then
             local ap = root:FindFirstChild("KickAP2")
             local ao = root:FindFirstChild("KickAO2")
+            local rot = root:FindFirstChild("KickRot")
+            local att0 = root:FindFirstChild("KickAtt0")
             local weldHRP = root:FindFirstChild("WeldHRP")
             if ap then
                 ap:Destroy()
             end
             if ao then
                 ao:Destroy()
+            end
+            if rot then
+                rot:Destroy()
+            end
+            if att0 then
+                att0:Destroy()
             end
             if weldHRP and hum and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value then
                 weldHRP.Enabled = true
@@ -46203,6 +46203,26 @@ task.spawn(function()
                                     ao.Parent = root
                                 end
 
+                                if not root:FindFirstChild("KickRot") then
+                                    local att0 = Instance.new("Attachment")
+                                    att0.Name = "KickAtt0"
+                                    att0.Parent = root
+
+                                    local alignRot = Instance.new("AlignOrientation")
+                                    alignRot.Name = "KickRot"
+                                    alignRot.Attachment0 = att0
+                                    alignRot.Mode = Enum.OrientationAlignmentMode.OneAttachment
+                                    alignRot.CFrame = CFrame.new()
+                                    alignRot.MaxTorque = math.huge
+                                    alignRot.Responsiveness = 200
+                                    alignRot.Parent = root
+                                end
+
+                                local kickRot = root:FindFirstChild("KickRot")
+                                if kickRot then
+                                    kickRot.CFrame = CFrame.new()
+                                end
+
                                 if weldHRP then
                                     weldHRP.Enabled = false
                                 end
@@ -46217,21 +46237,6 @@ task.spawn(function()
                                     end
                                     api2.Grab2(root)
 
-                                    if not voidGhosts2[plr] or not voidGhosts2[plr].Parent then
-                                        voidGhosts2[plr] = Instance.new("Part")
-                                        voidGhosts2[plr].Name = "VoidGhost2"
-                                        voidGhosts2[plr].Anchored = true
-                                        voidGhosts2[plr].CanCollide = false
-                                        voidGhosts2[plr].CanQuery = false
-                                        voidGhosts2[plr].CanTouch = false
-                                        voidGhosts2[plr].Massless = true
-                                        voidGhosts2[plr].Transparency = 1
-                                        voidGhosts2[plr].Size = Vector3.new(0.05, 0.05, 0.05)
-                                        voidGhosts2[plr].Parent = root
-                                    end
-                                    voidGhosts2[plr].CFrame = CFrame.new(root.Position.X, -50000, root.Position.Z)
-                                    setRepRoot2(root, voidGhosts2[plr])
-
                                     local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
                                     if fastMode then
                                         task.delay(0.02, api2.RNO2, root)
@@ -46242,21 +46247,21 @@ task.spawn(function()
                                         end)
                                     end
 
-                                    if featureState2.RagdollInNK2 then
-                                        task.spawn(api2.Ragdoll2, char)
-                                    end
+                                    task.spawn(function()
+                                        if featureState2.RagdollInNK2 then
+                                            tbl12.Ragdoll(char)
+                                        end
+                                        if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
+                                            setRepRoot2(root, root)
+                                        end
+                                    end)
+
                                     if featureState2.DeleteShurInNK2 then
                                         task.spawn(api2.RemoveSticky2, char)
                                     end
 
                                     api2.ToggleCollisions2(char, false)
                                     api2.RepositionLimbs2(char, true)
-
-                                    task.delay(0.6, function()
-                                        if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
-                                            setRepRoot2(root, root)
-                                        end
-                                    end)
                                 else
                                     setRepRoot2(root, nil)
                                 end
@@ -46271,7 +46276,8 @@ task.spawn(function()
             end
         end
     end
-end)
+end)	
+                                         
 end
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
