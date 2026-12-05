@@ -38456,930 +38456,6 @@ Antis:AddToggle("AntiRepRoot", {
 			end,
 		})
 
-local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
-local replicatedStorage = game:GetService("ReplicatedStorage")
-local runService = game:GetService("RunService")
-local localPlayer = Players.LocalPlayer
-
-local isHeld = localPlayer:WaitForChild("IsHeld", 5)
-
-local resonanceExtractAdapters = getgenv and getgenv().ResonanceExtractAdapters or {}
-
-local tbl17 = {}
-local tbl18 = {
-	AGType = "Normal",
-}
-local tbl19 = {
-	AntiGrab = false,
-}
-local tbl20 = {
-	States = { Owning = false, Spawning = false, Ragdolling = false, Escaping = false },
-	FailedToys = {},
-	GrabbableParts = setmetatable({}, { __mode = "k" }),
-	LimbOffsetsRL = {
-		Head = CFrame.new(0, 1.5, 0),
-		["Left Arm"] = CFrame.new(-1.5, 0, 0),
-		["Right Arm"] = CFrame.new(1.5, 0, 0),
-		["Left Leg"] = CFrame.new(-0.5, -2, 0),
-		["Right Leg"] = CFrame.new(0.5, -2, 0),
-		Torso = CFrame.new(),
-	},
-}
-local tbl21 = {}
-local tbl22 = {}
-local tbl23 = {}
-local v21 = nil
-
-local function notify(arg, arg2)
-	if _NOTIFY then
-		local v22 = _NOTIFY
-		arg2 = arg2 and arg2 .. ": " or ""
-		v22(arg2 .. tostring(arg), 3)
-	else
-		warn((arg2 and arg2 .. ": " or "") .. tostring(arg))
-	end
-end
-
-local function recoveredYield(arg)
-	local n8 = arg or 0
-	local now = tick()
-	repeat
-		runService.Heartbeat:Wait()
-	until n8 <= tick() - now
-	return true
-end
-
-locateRemoteRoot = function()
-	local function isRemoteRoot(arg)
-		return arg and arg:FindFirstChild("GrabEvents") and arg:FindFirstChild("MenuToys") and arg:FindFirstChild("CharacterEvents")
-	end
-	if isRemoteRoot(replicatedStorage) then
-		return replicatedStorage
-	end
-	for _, descendant in ipairs(replicatedStorage:GetDescendants()) do
-		if isRemoteRoot(descendant) then
-			return descendant
-		end
-	end
-	return replicatedStorage
-end
-
-refreshRemotes = function()
-	v21 = locateRemoteRoot()
-	local grabEvents2 = replicatedStorage:FindFirstChild("GrabEvents")
-	local menuToys = v21 and v21:FindFirstChild("MenuToys")
-	local characterEvents = v21 and v21:FindFirstChild("CharacterEvents")
-	local playerEvents = v21 and v21:FindFirstChild("PlayerEvents")
-	tbl23.sno = grabEvents2 and grabEvents2:FindFirstChild("SetNetworkOwner") or nil
-	tbl23.cgl = grabEvents2 and grabEvents2:FindFirstChild("CreateGrabLine") or nil
-	tbl23.dgl = grabEvents2 and grabEvents2:FindFirstChild("DestroyGrabLine") or nil
-	tbl23.Struggle = characterEvents and characterEvents:FindFirstChild("Struggle") or nil
-	tbl23.RagdollRemote = characterEvents and characterEvents:FindFirstChild("RagdollRemote") or nil
-	tbl23.spe = playerEvents and playerEvents:FindFirstChild("StickyPartEvent") or nil
-	tbl23.spawnEvent = menuToys and menuToys:FindFirstChild("SpawnToyRemoteFunction") or nil
-	tbl23.destroyToyEvent = menuToys and menuToys:FindFirstChild("DestroyToy") or nil
-	return v21
-end
-
-refreshRemotes()
-
-fireRemote = function(arg, ...)
-	if not arg then
-		return false, nil
-	end
-	local ok2, result2 = pcall(function(...)
-		if arg:IsA("RemoteFunction") then
-			return arg:InvokeServer(...)
-		end
-		arg:FireServer(...)
-		return true
-	end, ...)
-	return ok2, result2
-end
-
-tbl17.charp = function(arg)
-	local character = arg or localPlayer
-	character = character and character.Character
-	if not character then
-		return nil, nil, nil
-	end
-	return character, character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso"), (character:FindFirstChildWhichIsA("Humanoid"))
-end
-
-tbl17.getMagnitude = function(arg, arg2)
-	if not arg or not arg2 or not arg:IsA("BasePart") or not arg2:IsA("BasePart") then
-		return math.huge
-	end
-	return (arg.Position - arg2.Position).Magnitude
-end
-
-tbl17.isnetworkowner = function(arg)
-	if typeof(arg) ~= "Instance" or not arg:IsA("BasePart") then
-		return false
-	end
-	local assemblyRootPart = arg
-	if arg.Massless and arg.AssemblyRootPart then
-		assemblyRootPart = arg.AssemblyRootPart
-	end
-	if not assemblyRootPart or assemblyRootPart.Anchored then
-		return false
-	end
-	if type(isnetworkowner) == "function" then
-		local ok2, result2 = pcall(isnetworkowner, assemblyRootPart)
-		if ok2 and type(result2) == "boolean" then
-			return result2
-		end
-	end
-	local ok2, result2 = pcall(function()
-		return assemblyRootPart.ReceiveAge
-	end)
-	return ok2 and result2 == 0
-end
-
-tbl17.ispartowner = function(arg)
-	if typeof(arg) ~= "Instance" or not arg:IsA("BasePart") then
-		return false
-	end
-	if arg.Name == "HumanoidRootPart" then
-		local parent = arg.Parent
-		if parent then
-			local head_ = parent:FindFirstChild("Head")
-			if head_ then
-				local partOwner = head_:FindFirstChild("PartOwner")
-				if partOwner then
-					return partOwner.Value == localPlayer.Name
-				end
-			end
-		end
-	end
-	local partOwner = arg:FindFirstChild("PartOwner")
-	if partOwner and partOwner.Value == localPlayer.Name then
-		return true
-	end
-	local parent = arg.Parent
-	if not parent then
-		return false
-	end
-	local partOwner2 = parent:FindFirstChild("PartOwner", true)
-	if not partOwner2 then
-		return false
-	end
-	return partOwner2.Value == localPlayer.Name
-end
-
-tbl17.resetVelocity = function(arg)
-	if arg and arg:IsA("BasePart") then
-		arg.AssemblyLinearVelocity = Vector3.zero
-		arg.AssemblyAngularVelocity = Vector3.zero
-	end
-end
-
-tbl17.teleport = function(arg, arg2, arg3)
-	if not arg then
-		return false
-	end
-	if typeof(arg) == "Instance" and arg:IsA("Model") then
-		arg = arg.PrimaryPart or arg:FindFirstChildWhichIsA("BasePart", true)
-	end
-	if typeof(arg) ~= "Instance" or not arg:IsA("BasePart") then
-		return false
-	end
-	local cframe
-	if typeof(arg2) == "CFrame" then
-		cframe = arg2
-	elseif typeof(arg2) == "Vector3" then
-		cframe = CFrame.new(arg2)
-	else
-		cframe = nil
-		if typeof(arg2) == "Instance" then
-			if arg2:IsA("BasePart") then
-				cframe = arg2.CFrame
-			else
-				cframe = nil
-				if arg2:IsA("Model") then
-					cframe = arg2:GetPivot()
-				end
-			end
-		end
-	end
-	if not cframe then
-		return false
-	end
-	if typeof(arg3) == "CFrame" then
-		cframe *= arg3
-	end
-	arg.CFrame = cframe
-	tbl17.resetVelocity(arg)
-	return true
-end
-
-tbl17.findNicePart = function(arg)
-	if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-		return nil
-	end
-	local v22 = tbl20.GrabbableParts[arg]
-	if v22 then
-		if v22.Parent and v22:IsA("BasePart") and v22.CanQuery and v22.Name ~= "Button" then
-			return v22
-		end
-		tbl20.GrabbableParts[arg] = nil
-	end
-	for _, child in pairs(arg:GetChildren()) do
-		if child:IsA("BasePart") and child.CanQuery and child.Name ~= "Button" then
-			tbl20.GrabbableParts[arg] = child
-			return child
-		end
-	end
-	return nil
-end
-
-tbl17.grab = function(arg, arg2)
-	if resonanceExtractAdapters.grab then
-		return resonanceExtractAdapters.grab(arg, arg2)
-	end
-	local v22, v23, v24 = tbl17.charp()
-	if not v23 or not v24 or v24.Health == 0 then
-		return
-	end
-	if not arg or not arg.Parent or not arg:IsA("BasePart") then
-		return
-	end
-	refreshRemotes()
-	if not tbl23.sno then
-		return
-	end
-	arg2 = arg2 or v23.CFrame
-	if typeof(arg2) ~= "CFrame" then
-		return
-	end
-	local position = arg.Position
-	local cframe = CFrame.new((arg2 * CFrame.new(0, 1.593, 0)).Position, position)
-	tbl23.sno:FireServer(arg, cframe)
-end
-
-tbl17.WhichPlot = function(arg)
-	if typeof(arg) ~= "Instance" or not arg:IsA("Player") then
-		return nil, nil
-	end
-	local plots = Workspace:FindFirstChild("Plots")
-	if not plots then
-		return nil, nil
-	end
-	for _, child in pairs(plots:GetChildren()) do
-		local plotArea = child:FindFirstChild("PlotArea")
-		if plotArea and plotArea:IsA("BasePart") then
-			local ok2, result2 = pcall(function()
-				return Workspace:GetPartsInPart(plotArea)
-			end)
-			if ok2 and type(result2) == "table" then
-				for _, v22 in pairs(result2) do
-					v22 = v22 and v22.Parent
-					if (v22 and Players:GetPlayerFromCharacter(v22)) == arg then
-						local inOwnedPlot = arg:FindFirstChild("InOwnedPlot")
-						return child, inOwnedPlot and inOwnedPlot.Value
-					end
-				end
-			end
-		end
-	end
-	return nil, nil
-end
-
-removeSpawnSound = function(arg)
-	task.spawn(function()
-		local main = arg and arg:WaitForChild("Main", 0.4)
-		local itemSpawnSound = main and main:WaitForChild("ItemSpawnSound", 0.4)
-		if itemSpawnSound then
-			itemSpawnSound:Destroy()
-		end
-	end)
-end
-
-tbl17.BreakPlot = function(arg)
-	if resonanceExtractAdapters.BreakPlot then
-		return resonanceExtractAdapters.BreakPlot(arg)
-	end
-	if typeof(arg) ~= "Instance" then
-		return false
-	end
-	local v22 = arg
-	local inPlot = nil
-	if arg:IsA("Player") then
-		inPlot = arg:FindFirstChild("InPlot")
-		if not inPlot then
-			return false
-		end
-		v22 = tbl17.WhichPlot(arg)
-		if not v22 then
-			return false
-		end
-	end
-	if typeof(v22) ~= "Instance" then
-		return false
-	end
-	if tbl20.BrokenPlots and tbl20.BrokenPlots[v22.Name] then
-		return true
-	end
-	local plotArea = v22:FindFirstChild("PlotArea")
-	if not plotArea then
-		return false
-	end
-	refreshRemotes()
-	if not tbl23.spe then
-		return false
-	end
-	local NinjaShuriken = tbl17.st("NinjaShuriken")
-	if not NinjaShuriken then
-		return false
-	end
-	removeSpawnSound(NinjaShuriken)
-	NinjaShuriken.Parent = nil
-	local stickyPart = NinjaShuriken:WaitForChild("StickyPart", 0.4)
-	local stickyWeld = stickyPart and stickyPart:WaitForChild("StickyWeld", 0.4)
-	if not stickyPart or not stickyWeld then
-		tbl17.dt(NinjaShuriken)
-		return false
-	end
-	local cframe = CFrame.new(1099511627776, 1099511627776, 1099511627776)
-	if v22.Name == "Plot5" then
-		cframe = CFrame.new(2147483648, 2147483648, 2147483648)
-	end
-	if not tbl17.sno(stickyPart) then
-		tbl17.dt(NinjaShuriken)
-		return false
-	end
-	fireRemote(tbl23.spe, stickyPart, plotArea, cframe)
-	local now = tick()
-	while true do
-		if stickyWeld.Parent and tick() - now <= 0.8 then
-			if not (stickyWeld.Part1 == plotArea and (not inPlot or inPlot.Value ~= true)) then
-				task.wait()
-				continue
-			end
-		end
-		break
-	end
-	if not stickyWeld.Parent or stickyWeld.Part1 ~= plotArea or inPlot and inPlot.Value == true then
-		tbl17.dt(NinjaShuriken)
-		return false
-	end
-	tbl20.BrokenPlots = tbl20.BrokenPlots or {}
-	tbl20.BrokenPlots[v22.Name] = NinjaShuriken
-	pcall(function()
-		NinjaShuriken.Destroying:Once(function()
-			if tbl20.BrokenPlots[v22.Name] == NinjaShuriken then
-				tbl20.BrokenPlots[v22.Name] = nil
-			end
-		end)
-	end)
-	return NinjaShuriken
-end
-
-performOwnershipGrabLoop = function(arg, arg2, arg3, arg4, arg5, arg6)
-	local cframe = CFrame.new()
-	local cframe2 = CFrame.new()
-	local cframe3 = CFrame.new()
-	local connection3 = nil
-	setupHiddenMove = function()
-		cframe = arg3.CFrame
-		cframe2 = arg4.CFrame
-		cframe3 = arg3.CFrame
-		pcall(function()
-			runService:UnbindFromRenderStep("RSCClient")
-		end)
-		runService:BindToRenderStep("RSCClient", Enum.RenderPriority.Camera.Value - 1, function()
-			if arg3.Parent then
-				arg3.CFrame = cframe
-			end
-			if arg4.Parent then
-				arg4.CFrame = cframe2
-			end
-		end)
-		connection3 = runService.Heartbeat:Connect(function()
-			if not arg3.Parent or not arg4.Parent then
-				return
-			end
-			cframe = arg3.CFrame
-			cframe2 = arg4.CFrame
-			arg3.CFrame = cframe3
-			arg4.CFrame = cframe3
-		end)
-	end
-	cleanupHiddenMove = function()
-		pcall(function()
-			runService:UnbindFromRenderStep("RSCClient")
-		end)
-		if connection3 then
-			connection3:Disconnect()
-			connection3 = nil
-		end
-		if arg4.Parent then
-			arg4.CFrame = cframe2
-		end
-		if arg3.Parent then
-			arg3.CFrame = cframe
-		end
-	end
-	local n8 = tonumber(arg2) or 0.65
-	local now = tick()
-	local ok2, result2 = pcall(function()
-		if arg6 then
-			setupHiddenMove()
-		end
-		while arg.Parent and not tbl17.ispartowner(arg) and arg5.Health ~= 0 and arg3.Parent and tick() - now < n8 do
-			if arg6 then
-				cframe3 = arg.CFrame - Vector3.new(0, 22, 0)
-			end
-			runService.Heartbeat:Wait()
-			tbl17.grab(arg, arg6 and cframe3 or nil)
-		end
-	end)
-	if arg6 then
-		pcall(cleanupHiddenMove)
-	end
-	return ok2, result2
-end
-
-tbl17.sno = function(arg, arg2)
-	if resonanceExtractAdapters.sno then
-		return resonanceExtractAdapters.sno(arg, arg2)
-	end
-	if typeof(arg) ~= "Instance" or not arg:IsA("BasePart") or not arg.Parent then
-		return false
-	end
-	local v22, v23, v24 = tbl17.charp()
-	local head_ = v22 and v22:FindFirstChild("Head")
-	local ragdolled = v24 and v24:FindFirstChild("Ragdolled")
-	if not v22 or not head_ or not v23 or not v24 or not ragdolled or v24.Health <= 0 then
-		return false
-	end
-	local spawnLocation = Workspace:FindFirstChild("SpawnLocation")
-	if not spawnLocation or tbl17.getMagnitude(arg, spawnLocation) > 10000000 then
-		return false
-	end
-	if tbl17.ispartowner(arg) then
-		return true
-	end
-	local flag2 = (v23.Position - arg.Position).Magnitude >= 31
-	if flag2 and tbl20.States.Owning == true then
-		return false
-	end
-	local flag3 = arg.Name == "HumanoidRootPart" or arg.Name == "Torso"
-	local v25 = nil
-	if flag3 then
-		local parent = arg.Parent and Players:FindFirstChild(arg.Parent.Name)
-		local isPlayer = parent and parent:IsA("Player")
-		v25 = nil
-		if isPlayer then
-			local v26, v27, v28 = tbl17.charp(parent)
-			if not v28 or v28.Health == 0 then
-				return false
-			end
-			local inPlot = parent:FindFirstChild("InPlot")
-			inPlot = inPlot and inPlot.Value == true
-			v25 = nil
-			if inPlot then
-				v25 = tbl17.BreakPlot(parent)
-				if not v25 then
-					return false
-				end
-			end
-		end
-	end
-	tbl20.States.Owning = true
-	local v26, v27 = performOwnershipGrabLoop(arg, arg2, v23, head_, v24, flag2)
-	tbl20.States.Owning = false
-	if typeof(v25) == "Instance" then
-		task.delay(1, tbl17.dt, v25)
-	end
-	if not v26 then
-		warn("[ALPHA sno] " .. tostring(v27))
-		return false
-	end
-	return tbl17.ispartowner(arg)
-end
-
-tbl17.unsno = function(arg)
-	if resonanceExtractAdapters.unsno then
-		return resonanceExtractAdapters.unsno(arg)
-	end
-	if not arg then
-		return false
-	end
-	refreshRemotes()
-	if tbl23.dgl then
-		return (fireRemote(tbl23.dgl, arg))
-	end
-	return false
-end
-
-tbl17.st = function(arg, arg2)
-	if resonanceExtractAdapters.st then
-		return resonanceExtractAdapters.st(arg, arg2)
-	end
-	if type(arg) ~= "string" or tbl20.FailedToys[arg] then
-		return nil
-	end
-	local v22, v23 = tbl17.charp()
-	if not v23 or tbl20.States.Spawning then
-		return nil
-	end
-	local inPlot = localPlayer:FindFirstChild("InPlot")
-	local inOwnedPlot = localPlayer:FindFirstChild("InOwnedPlot")
-	local flag2 = inPlot ~= nil and inPlot.Value == true
-	if flag2 then
-		flag2 = not (inOwnedPlot ~= nil and inOwnedPlot.Value == true)
-	end
-	if flag2 and tbl20.States.Owning then
-		return nil
-	end
-	refreshRemotes()
-	if not tbl23.spawnEvent or not tbl23.spawnEvent:IsA("RemoteFunction") then
-		return nil
-	end
-	local v24 = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
-	if not v24 then
-		return nil
-	end
-	tbl20.States.Spawning = true
-	if flag2 then
-		tbl20.States.Owning = true
-	end
-	local connection3 = nil
-	local connection4 = nil
-	local flag3 = false
-	local cFrame = v23.CFrame
-	local v25 = nil
-	cleanup = function()
-		if flag3 then
-			pcall(function()
-				runService:UnbindFromRenderStep("STClient")
-			end)
-			flag3 = false
-		end
-		if connection4 then
-			connection4:Disconnect()
-			connection4 = nil
-		end
-		if connection3 then
-			connection3:Disconnect()
-			connection3 = nil
-		end
-		if flag2 and v23 and v23.Parent then
-			v23.CFrame = cFrame
-		end
-		tbl20.States.Spawning = false
-		if flag2 then
-			tbl20.States.Owning = false
-		end
-	end
-	local ok2, result2 = pcall(function()
-		local canSpawnToy = localPlayer:FindFirstChild("CanSpawnToy")
-		if canSpawnToy then
-			while canSpawnToy.Value == false do
-				task.wait()
-				if not v23.Parent then
-					return
-				end
-			end
-		end
-		local cframe = flag2 and CFrame.new(0, 25, 0) or v23.CFrame + Vector3.new(0, 15, 0)
-		local n8 = CFrame.new((typeof(arg2) == "CFrame" and arg2 or cframe).Position) + Vector3.new(0, 0, 20)
-		local rotateOrientPart = Workspace:FindFirstChild("RotateOrientPart")
-		local rotation = rotateOrientPart and rotateOrientPart.Rotation or Vector3.zero
-		connection3 = v24.ChildAdded:Connect(function(child)
-			if child.Name == arg then
-				v25 = child
-				if connection3 then
-					connection3:Disconnect()
-					connection3 = nil
-				end
-			end
-		end)
-		cFrame = v23.CFrame
-		if flag2 then
-			local cframe2 = CFrame.new(0, 10, 0)
-			pcall(function()
-				runService:UnbindFromRenderStep("STClient")
-			end)
-			runService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
-				if v23.Parent then
-					v23.CFrame = cFrame
-				end
-			end)
-			flag3 = true
-			connection4 = runService.Heartbeat:Connect(function()
-				if v23.Parent then
-					cFrame = v23.CFrame
-					v23.CFrame = cframe2
-				end
-			end)
-		end
-		invokeSpawn = function()
-			fireRemote(tbl23.spawnEvent, arg, n8, rotation)
-		end
-		task.spawn(invokeSpawn)
-		local now = tick()
-		while true do
-			runService.Heartbeat:Wait()
-			if flag2 then
-				task.spawn(invokeSpawn)
-			end
-			local v26 = v25
-			local flag4
-			if v25 then
-				flag4 = v26
-			else
-				flag4 = tick() - now > 1.3
-			end
-			if not flag4 then
-				continue
-			end
-			break
-		end
-	end)
-	cleanup()
-	if not ok2 then
-		warn(("[ALPHA st] %s"):format(tostring(result2)))
-		return nil
-	end
-	if not v25 then
-		tbl20.FailedToys[arg] = true
-		task.delay(2, function()
-			tbl20.FailedToys[arg] = nil
-		end)
-	end
-	return v25
-end
-
-tbl17.dt = function(arg)
-	if resonanceExtractAdapters.dt then
-		return resonanceExtractAdapters.dt(arg)
-	end
-	if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-		return false
-	end
-	refreshRemotes()
-	if not tbl23.destroyToyEvent then
-		return false
-	end
-	return fireRemote(tbl23.destroyToyEvent, arg) == true
-end
-
-tbl17.ToggleCollisions = function(arg, arg2, arg3, arg4)
-	if resonanceExtractAdapters.ToggleCollisions then
-		return resonanceExtractAdapters.ToggleCollisions(arg, arg2, arg3, arg4)
-	end
-	if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-		return
-	end
-	for _, child in pairs(arg:GetChildren()) do
-		if child:IsA("BasePart") then
-			if arg2 then
-				if child.Name == "Torso" or child.Name == "Head" then
-					child.CanCollide = true
-				end
-			else
-				child.CanCollide = false
-				if not arg3 then
-					local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
-					if ragdollLimbPart then
-						ragdollLimbPart.CanCollide = false
-					end
-				end
-			end
-			if child.Name ~= "HumanoidRootPart" then
-				local physicalProperties = nil
-				if arg4 then
-					physicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
-				end
-				child.CustomPhysicalProperties = physicalProperties
-			end
-		end
-	end
-end
-
-tbl17.RepositionLimbs = function(arg, arg2)
-	if resonanceExtractAdapters.RepositionLimbs then
-		return resonanceExtractAdapters.RepositionLimbs(arg, arg2)
-	end
-	if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-		return false
-	end
-	local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
-	if not humanoidRootPart then
-		return false
-	end
-	local weldHRP = humanoidRootPart:FindFirstChild("WeldHRP")
-	local torso_ = arg:FindFirstChild("Torso")
-	if not torso_ then
-		return false
-	end
-	local neck = torso_:FindFirstChild("Neck")
-	if neck and neck.Enabled == true then
-		return false
-	end
-	if weldHRP then
-	end
-	for k, v22 in pairs(tbl20.LimbOffsetsRL) do
-		local v23 = arg:FindFirstChild(k)
-		if v23 and v23:IsA("BasePart") then
-			v23.CFrame = humanoidRootPart.CFrame * v22
-			if arg2 then
-				tbl17.resetVelocity(v23)
-			end
-		end
-	end
-	return true
-end
-
-tbl17.ExtraEscape = function()
-	local v22, v23, v24 = tbl17.charp()
-	if not v23 or not v24 or v24.Health == 0 or tbl20.States.Escaping then
-		return
-	end
-	local inPlot = localPlayer:FindFirstChild("InPlot")
-	if not inPlot or inPlot.Value then
-		return
-	end
-	tbl20.States.Escaping = true
-	local waypoints = Workspace:FindFirstChild("Waypoints")
-	waypoints = waypoints and waypoints:FindFirstChild("TudorHouse")
-	if not waypoints then
-		tbl20.States.Escaping = false
-		return
-	end
-	local TractorGreen = tbl17.st("TractorGreen", waypoints.CFrame)
-	if not TractorGreen then
-		tbl20.States.Escaping = false
-		return
-	end
-	local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
-	if not vehicleSeat then
-		tbl20.States.Escaping = false
-		return tbl17.dt(TractorGreen)
-	end
-	local now = tick()
-	local flag2 = false
-	v24.Sit = false
-	vehicleSeat:Sit(v24)
-	local connection3 = vehicleSeat.ChildAdded:Connect(function(child)
-		if child.Name == "SeatWeld" then
-			child.Enabled = false
-			flag2 = true
-			child:Destroy()
-		end
-	end)
-	while true do
-		recoveredYield()
-		if flag2 then
-			break
-		elseif tick() - now > 0.7 then
-			break
-		end
-	end
-	connection3:Disconnect()
-	v24.Sit = false
-	tbl20.States.Escaping = false
-	return tbl17.dt(TractorGreen)
-end
-
-do
-	local connection3 = nil
-	local cFrame = nil
-
-	stopAntiGrab = function()
-		if connection3 then
-			connection3:Disconnect()
-			connection3 = nil
-		end
-		tbl20.States["Anti Grab"] = false
-		local v22, v23, v24 = tbl17.charp()
-		if v24 then
-			if tbl18.AGType == "Anti-Kill" then
-				task.delay(0.1, function()
-					if v24.Parent then
-						v24.Sit = false
-					end
-				end)
-			end
-			v24.AutoRotate = true
-		end
-	end
-
-	startAntiGrabIfNeeded = function()
-		if not tbl19.AntiGrab or not isHeld.Value or tbl20.States["Anti Grab"] then
-			return
-		end
-		refreshRemotes()
-		if tbl23.Struggle then
-			fireRemote(tbl23.Struggle)
-		end
-		local v22, v23, v24 = tbl17.charp()
-		local torso_ = v22 and v22:FindFirstChild("Torso")
-		local neck = torso_ and torso_:FindFirstChild("Neck")
-		if not v24 or not torso_ then
-			return
-		end
-		v24.RequiresNeck = false
-		tbl17.resetVelocity(v23 or torso_)
-		cFrame = torso_.CFrame
-		tbl20.States["Anti Grab"] = true
-		local flag2 = tbl18.AGType == "Escapes Anything, but buggy"
-		local sit = tbl18.AGType == "Anti-Kill"
-		local flag3 = tbl18.AGType == "No Ragdoll"
-		if flag2 then
-			task.spawn(tbl17.ExtraEscape)
-		end
-		local now = tick()
-		connection3 = runService.Heartbeat:Connect(function(deltaTime)
-			if tbl23.Struggle then
-				fireRemote(tbl23.Struggle)
-			end
-			if v23 and not flag2 and not flag3 and tbl23.RagdollRemote then
-				fireRemote(tbl23.RagdollRemote, v23, sit and 0.11 or 0)
-			end
-			if flag2 then
-				if tick() - now > 2 then
-					task.spawn(tbl17.ExtraEscape)
-					now = tick()
-				end
-			end
-			local moveDirection = v24.MoveDirection
-			local n8 = 16
-			if v24.WalkSpeed > 16 then
-				n8 = v24.WalkSpeed
-			end
-			if moveDirection.Magnitude > 0 then
-				cFrame += moveDirection.Unit * n8 * deltaTime
-				local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-				if vector.Magnitude > 0 then
-					local position = cFrame.Position
-					cFrame = cFrame:Lerp(CFrame.lookAt(position, position + vector.Unit), 0.12)
-				end
-			end
-			tbl17.resetVelocity(v23 or torso_)
-			torso_.CFrame = cFrame
-			v24.Sit = sit
-			task.spawn(tbl17.ToggleCollisions, v22, false)
-			if not neck or not neck.Enabled then
-				task.spawn(tbl17.RepositionLimbs, v22)
-			end
-			for _, v25 in ipairs(v24:GetPlayingAnimationTracks()) do
-				local animation = v25.Animation
-				if animation and animation.AnimationId == "rbxassetid://7047322890" then
-					v25:Stop()
-				end
-			end
-			if v23 then
-				local scream = v23:FindFirstChild("Scream")
-				if scream then
-					scream.Playing = false
-				end
-			end
-			if not isHeld.Value or not tbl19.AntiGrab then
-				tbl20.States["Anti Grab"] = false
-				if sit then
-					task.delay(0.1, function()
-						if v24.Parent then
-							v24.Sit = false
-						end
-					end)
-				end
-				v24.AutoRotate = true
-				if connection3 then
-					connection3:Disconnect()
-					connection3 = nil
-				end
-			end
-		end)
-	end
-end
-
-task.spawn(function()
-	while task.wait(0.03) do
-		if tbl19.AntiGrab then
-			startAntiGrabIfNeeded()
-		elseif tbl20.States["Anti Grab"] then
-			stopAntiGrab()
-		end
-	end
-end)
-
-Antis:AddToggle("AntiGrabXeron", {
-	Text = "안티그랩 [beta]",
-	Default = false,
-	Tooltip = "안티그랩 베타 근데 존나좋을거로예상",
-	Callback = function(antiGrab)
-		tbl19.AntiGrab = antiGrab
-		if antiGrab then
-			startAntiGrabIfNeeded()
-		else
-			stopAntiGrab()
-		end
-	end,
-})
 
 api = {}
 
@@ -39424,1247 +38500,581 @@ api.Char = function(arg)
         end
     end
 end
-
-	
-			
-			
-	
-						
-			
-				
-
-			 
-		
-		
-				
-				
-
-	
-	
-
-
-
-	
-		
-	
-
-do
-    local antiGrabEnabled = false
-    local antiGrabMode = "No Ragdoll"
-    local coreReady = false
-    local coreLoading = true
-
-    local E, P, WS, RS, StruggleEvent, RagdollRemote, DestroyToy
-    local Players = game:GetService("Players")
-    local ContextActionService = game:GetService("ContextActionService")
-    local AntiGrabRunService = game:GetService("RunService")
-    local SetNetOwner
-
-    
-    local function isHeld()
-        local v = P and P:FindFirstChild("IsHeld")
-        return v ~= nil and v.Value == true
-    end
-
-    local function ownerIsSet(owner)
-        if not owner or not owner:IsA("StringValue") then return false end
-        local ok, value = pcall(function() return owner.Value end)
-        return ok and type(value) == "string" and value ~= ""
-    end
-
-    local function headOwned(head)
-        local char = head and head.Parent
-        if not char then return false end
-        for _, object in ipairs(char:GetDescendants()) do
-            if object.Name == "PartOwner" and ownerIsSet(object) then return true end
-        end
-        return false
-    end
-
-    local function characterIsGrabbed(char)
-        if not char or not P or char ~= P.Character then return false end
-        return isHeld() or headOwned(char:FindFirstChild("Head"))
-    end
-
-    local function antiGrabAlive(state, token, char)
-        return state.active and state._token == token and P.Character == char and char.Parent ~= nil
-    end
-
-    local function disconnectAntiGrabConnections(state)
-        for _, connection in pairs(state.conns or {}) do
-            pcall(function() connection:Disconnect() end)
-        end
-        state.conns = {}
-    end
-
-    
-    local function disableRagdoll(char)
-        for _, v in pairs(char:GetChildren()) do
-            if v:IsA("BasePart") and v:FindFirstChild("BallSocketConstraint") and v.Name ~= "Head" then
-                pcall(function() v.BallSocketConstraint.Enabled = false end)
-                if v:FindFirstChild("RagdollLimbPart") then
-                    pcall(function() v.RagdollLimbPart.WeldConstraint.Enabled = false end)
-                end
-            end
-        end
-    end
-
-    local function enableRagdoll(char)
-        for _, v in pairs(char:GetChildren()) do
-            if v:IsA("BasePart") and v:FindFirstChild("BallSocketConstraint") and v.Name ~= "Head" then
-                pcall(function() v.BallSocketConstraint.Enabled = true end)
-                if v:FindFirstChild("RagdollLimbPart") then
-                    pcall(function() v.RagdollLimbPart.WeldConstraint.Enabled = true end)
-                end
-            end
-        end
-    end
-
-    local function restoreAntiGrabCharacter(char)
-        if not char then return end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hrp then pcall(function() hrp.Anchored = false end) end
-        if hum then
-            pcall(function()
-                hum.PlatformStand = false
-                hum.AutoRotate = true
-            end)
-        end
-        pcall(enableRagdoll, char)
-    end
-
-    local function weldOn(w)
-        if not w then return false end
-        local ok, res = pcall(function()
-            if w.Parent == nil then return false end
-            return w.Enabled
-        end)
-        return ok and res or false
-    end
-
-    local function clearGrabLines()
-        local ge = RS and RS:FindFirstChild("GrabEvents")
-        local remote = ge and ge:FindFirstChild("DestroyGrabLine")
-        if not remote then return end
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= P and player.Character then
-                local character = player.Character
-                local root = character:FindFirstChild("HumanoidRootPart")
-                local head = character:FindFirstChild("Head")
-                if root then pcall(function() remote:FireServer(root) end) end
-                if head then pcall(function() remote:FireServer(head) end) end
-                for _, object in ipairs(character:GetDescendants()) do
-                    if object.Name == "PartOwner" then
-                        pcall(function() remote:FireServer(object.Parent) end)
-                    end
-                end
-            end
-        end
-    end
-
-    
-    local function seatKind()
-        local hum = P and P.Character and P.Character:FindFirstChildOfClass("Humanoid")
-        if not (hum and hum.SeatPart) then return nil end
-        local o = hum.SeatPart
-        local seen = {}
-        while o do
-            if seen[o] then break end
-            seen[o] = true
-            if o.Name == "CreatureBlobman" then return "blob" end
-            if o.Parent and o.Parent.Name == (P.Name .. "SpawnedInToys") then return "own" end
-            o = o.Parent
-        end
-        return nil
-    end
-
-    local function onBlobSeat() return seatKind() == "blob" end
-    local function onProtectedSeat() return seatKind() ~= nil end
-
-    local xocu = { conns = {}, proc = false, active = false }
-
-    local function xocuClean()
-        xocu.active = false
-        xocu.proc = false
-        xocu._token = (xocu._token or 0) + 1
-        disconnectAntiGrabConnections(xocu)
-        if P then restoreAntiGrabCharacter(P.Character) end
-    end
-
-    local function xocuApply(char)
-        if not char then return end
-        xocu._token = (xocu._token or 0) + 1
-        local token = xocu._token
-        disconnectAntiGrabConnections(xocu)
-        xocu.active = true
-        xocu.proc = false
-
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        local head = char:FindFirstChild("Head")
-        if not (hrp and hum and head) then
-            task.spawn(function()
-                char:WaitForChild("HumanoidRootPart", 5)
-                char:WaitForChild("Humanoid", 5)
-                char:WaitForChild("Head", 5)
-                if antiGrabAlive(xocu, token, char) then xocuApply(char) end
-            end)
-            return
-        end
-
-        if onBlobSeat() then
-            pcall(enableRagdoll, char)
-        elseif not onProtectedSeat() then
-            pcall(disableRagdoll, char)
-        end
-
-        local function beginEscape()
-            if xocu.proc then return end
-            if not antiGrabAlive(xocu, token, char) then return end
-            if not characterIsGrabbed(char) then return end
-            xocu.proc = true
-            task.spawn(function()
-                pcall(function()
-                    hrp.Anchored = true
-                    while antiGrabAlive(xocu, token, char) and characterIsGrabbed(char) do
-                        pcall(function()
-                            StruggleEvent:FireServer(P)
-                            RagdollRemote:FireServer(hrp, 0)
-                            hum.PlatformStand = false
-                            hum.Sit = false
-                            hum.AutoRotate = true
-                            if hum.MoveDirection.Magnitude > 0 then
-                                hrp.CFrame = hrp.CFrame + hum.MoveDirection * (hum.WalkSpeed / 60)
-                            end
-                            if weldOn(hrp:FindFirstChild("WeldHRP")) then
-                                head.CFrame = hrp.CFrame + Vector3.new(0, 1.35, 0)
-                            end
-                        end)
-                        task.wait()
-                    end
-                end)
-                pcall(function() hrp.Anchored = false end)
-                if xocu._token == token then xocu.proc = false end
-                if P.Character == char and not characterIsGrabbed(char) then
-                    task.spawn(clearGrabLines)
-                end
-            end)
-        end
-
-        xocu.conns.Monitor = AntiGrabRunService.Heartbeat:Connect(function()
-            if not antiGrabAlive(xocu, token, char) then return end
-            local ragdolled = hum:FindFirstChild("Ragdolled")
-            if ragdolled and ragdolled.Value and not onBlobSeat() then
-                pcall(disableRagdoll, char)
-                pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
-            end
-            beginEscape()
-        end)
-
-        beginEscape()
-    end
-
-    local function xocuStart()
-        xocuClean()
-        xocuApply(P.Character)
-    end
-
-    
-    local nrd = { conns = {}, proc = false, active = false, walk = false }
-
-    local function nrdDisableLimbs(char)
-        for _, v in pairs(char:GetChildren()) do
-            if v:IsA("BasePart") and v:FindFirstChild("BallSocketConstraint") and v.Name ~= "Head" then
-                pcall(function() v.BallSocketConstraint.Enabled = false end)
-                if v:FindFirstChild("RagdollLimbPart") then
-                    pcall(function() v.RagdollLimbPart.WeldConstraint.Enabled = false end)
-                end
-            end
-        end
-    end
-
-    local function nrdClean()
-        nrd.active = false
-        nrd.proc = false
-        nrd.walk = false
-        nrd._token = (nrd._token or 0) + 1
-        disconnectAntiGrabConnections(nrd)
-        if P then restoreAntiGrabCharacter(P.Character) end
-    end
-
-    local function nrdApply(char)
-        if not char then return end
-        nrd._token = (nrd._token or 0) + 1
-        local token = nrd._token
-        disconnectAntiGrabConnections(nrd)
-        nrd.active = true
-        nrd.proc = false
-        nrd.walk = false
-
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        local head = char:FindFirstChild("Head")
-        if not (hrp and hum and head) then
-            task.spawn(function()
-                char:WaitForChild("HumanoidRootPart", 5)
-                char:WaitForChild("Humanoid", 5)
-                char:WaitForChild("Head", 5)
-                if antiGrabAlive(nrd, token, char) then nrdApply(char) end
-            end)
-            return
-        end
-
-        if not onProtectedSeat() then
-            nrdDisableLimbs(char)
-        end
-
-        local function beginEscape()
-            if nrd.proc then return end
-            if not antiGrabAlive(nrd, token, char) then return end
-            if not characterIsGrabbed(char) then return end
-            nrd.proc = true
-            task.spawn(function()
-                pcall(function()
-                    hrp.Anchored = false
-                    while antiGrabAlive(nrd, token, char) and characterIsGrabbed(char) do
-                        pcall(function()
-                            StruggleEvent:FireServer(P)
-                            RagdollRemote:FireServer(hrp, 0)
-                            hum.Sit = false
-                            hum.AutoRotate = true
-                            if hum.MoveDirection.Magnitude > 0 then
-                                hrp.CFrame = hrp.CFrame + hum.MoveDirection * 0.43
-                            end
-                            if weldOn(hrp:FindFirstChild("WeldHRP")) then
-                                head.CFrame = hrp.CFrame + Vector3.new(0, 1.35, 0)
-                            end
-                            local ragdolled = hum:FindFirstChild("Ragdolled")
-                            if ragdolled and ragdolled.Value and not onBlobSeat() then
-                                nrdDisableLimbs(char)
-                            end
-                        end)
-                        task.wait()
-                    end
-                end)
-                pcall(function() hrp.Anchored = false end)
-                if nrd._token == token then nrd.proc = false end
-                if P.Character == char and not characterIsGrabbed(char) then
-                    task.spawn(clearGrabLines)
-                end
-            end)
-        end
-
-        nrd.conns.Monitor = AntiGrabRunService.Heartbeat:Connect(function()
-            if not antiGrabAlive(nrd, token, char) then return end
-            local ragdolled = hum:FindFirstChild("Ragdolled")
-            if ragdolled and ragdolled.Value and not onBlobSeat() then
-                nrdDisableLimbs(char)
-            end
-            beginEscape()
-        end)
-
-        beginEscape()
-    end
-
-    local function nrdStart()
-        nrdClean()
-        nrdApply(P.Character)
-    end
-
-    
-    local ACGE = false
-    local cheekyThread = nil
-
-    local function checkgrab(obj)
-        if obj:FindFirstAncestor('Plots') or obj:FindFirstAncestor('Slots') or obj:FindFirstAncestor('Map') then
-            return
-        end
-        local prt = obj:FindFirstChild('SoundPart') or obj:FindFirstChild('HumanoidRootPart')
-            or obj:FindFirstChild('Main') or obj:FindFirstChild('Balloon')
-        if obj:FindFirstChild('Humanoid') then
-            if not obj.Humanoid.SeatPart then
-                if prt and prt.ReceiveAge ~= 0 then return false end
-            elseif obj.Humanoid.SeatPart.Parent then
-                return checkgrab(obj.Humanoid.SeatPart.Parent)
-            end
-        elseif prt and prt.ReceiveAge ~= 0 then
-            return false
-        end
-        return true
-    end
-
-    local function cheekyAntiGrab()
-        local model
-        while ACGE do
-            local char = P.Character
-            if char and char:FindFirstChild('Humanoid') then
-                for _, track in ipairs(char.Humanoid:GetPlayingAnimationTracks()) do
-                    if track.Animation.AnimationId == 'rbxassetid://7047322890' then
-                        track:Stop()
-                    end
-                end
-            end
-
-            local toyFolder = WS:FindFirstChild(P.Name .. 'SpawnedInToys')
-            if toyFolder then
-                model = toyFolder:FindFirstChild('FoodMayonnaise')
-            end
-
-            if char and not checkgrab(char) then
-                local hum = char:FindFirstChild('Humanoid')
-                local ragdolled = hum and hum:FindFirstChild('Ragdolled') and hum.Ragdolled.Value
-
-                if ragdolled or not model then
-                    pcall(function() StruggleEvent:FireServer(P) end)
-                    if hum then
-                        for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-                            if track.Animation.AnimationId == 'rbxassetid://7047322890' then
-                                track:Stop()
-                            end
-                        end
-                    end
-                else
-                    if model and model:FindFirstChild('HoldPart') then
-                        local hold = model.HoldPart
-                        if hold:FindFirstChild('HoldItemRemoteFunction') then
-                            task.spawn(function()
-                                pcall(function()
-                                    hold.HoldItemRemoteFunction:InvokeServer(model, char)
-                                end)
-                            end)
-                            pcall(function() DestroyToy:FireServer(model) end)
-                            if hum then
-                                hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-                                hum.AutoRotate = true
-                                hum.Sit = false
-                            end
-                            pcall(function()
-                                ContextActionService:UnbindAction('Escape')
-                                ContextActionService:UnbindAction('JumpRemover')
-                            end)
-                        end
-                    end
-                end
-            end
-
-            task.wait()
-        end
-    end
-
-    local function cheekyCleanup()
-        local toyFolder = WS and WS:FindFirstChild(P.Name .. 'SpawnedInToys')
-        if toyFolder then
-            local model = toyFolder:FindFirstChild('FoodMayonnaise')
-            if model then pcall(function() DestroyToy:FireServer(model) end) end
-        end
-        local char = P and P.Character
-        if char then
-            local hum = char:FindFirstChildOfClass('Humanoid')
-            if hum then
-                pcall(function() hum.Sit = false end)
-                pcall(function() hum.PlatformStand = false end)
-            end
-        end
-    end
-
-    local function cheekyStart()
-        ACGE = true
-        if cheekyThread then task.cancel(cheekyThread) end
-        cheekyThread = task.spawn(cheekyAntiGrab)
-    end
-
-    local function cheekyStop()
-        ACGE = false
-        if cheekyThread then
-            task.cancel(cheekyThread)
-            cheekyThread = nil
-        end
-        cheekyCleanup()
-    end
-
-    
-    local function stopAll()
-        xocuClean()
-        nrdClean()
-        cheekyStop()
-    end
-
-    local function startMode(m)
-        if not P then return end
-        if m == "No Ragdoll" then
-            xocuStart()
-        elseif m == "Ragdoll" then
-            nrdStart()
-        else
-            cheekyStart()
-        end
-    end
-
-    local HOSTILE_CONSTRAINT_TYPES = {
-        WeldConstraint = true, Weld = true, RopeConstraint = true, SpringConstraint = true,
-        RodConstraint = true, BallSocketConstraint = true, HingeConstraint = true,
-        AlignPosition = true, AlignOrientation = true, LinearVelocity = true,
-        AngularVelocity = true, BodyVelocity = true, BodyAngularVelocity = true,
-        BodyPosition = true, BodyGyro = true, BodyForce = true, VectorForce = true, Torque = true,
-    }
-
-    local universalShieldConn = nil
-    local universalShieldFrame = 0
-
-    local function isPartFromOtherPlayer(part)
-        if not part or not part:IsA("BasePart") then return false end
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= P and p.Character and part:IsDescendantOf(p.Character) then
-                return true
-            end
-        end
-        return false
-    end
-
-    local function sweepConstraints(character)
-        for _, desc in ipairs(character:GetDescendants()) do
-            if HOSTILE_CONSTRAINT_TYPES[desc.ClassName] then
-                local shouldNuke = false
-                pcall(function()
-                    if desc:IsA("WeldConstraint") or desc:IsA("Weld") then
-                        shouldNuke = isPartFromOtherPlayer(desc.Part0) or isPartFromOtherPlayer(desc.Part1)
-                    elseif desc.ClassName == "RopeConstraint"
-                        or desc.ClassName == "SpringConstraint"
-                        or desc.ClassName == "RodConstraint"
-                        or desc.ClassName == "BallSocketConstraint"
-                        or desc.ClassName == "HingeConstraint" then
-                        local a0 = desc.Attachment0 and desc.Attachment0.Parent
-                        local a1 = desc.Attachment1 and desc.Attachment1.Parent
-                        shouldNuke = isPartFromOtherPlayer(a0) or isPartFromOtherPlayer(a1)
-                    else
-                        if antiGrabMode == "No Ragdoll" then
-                            shouldNuke = not desc.Parent:IsDescendantOf(character)
-                        else
-                            shouldNuke = isPartFromOtherPlayer(desc.Parent)
-                        end
-                    end
-                end)
-                if shouldNuke then
-                    pcall(function() desc:Destroy() end)
-                end
-            end
-        end
-    end
-
-    local function startUniversalShield()
-        if universalShieldConn then return end
-        universalShieldConn = AntiGrabRunService.Heartbeat:Connect(function()
-            if not antiGrabEnabled or not P then return end
-            local character = P.Character
-            if not character then return end
-
-            sweepConstraints(character)
-
-            if antiGrabMode == "No Ragdoll" then
-                local hum = character:FindFirstChildOfClass("Humanoid")
-                local hrp = character:FindFirstChild("HumanoidRootPart")
-                if hum then
-                    if hum.PlatformStand then hum.PlatformStand = false end
-                    if hum.Sit then hum.Sit = false end
-                end
-                if hrp and hrp.AssemblyLinearVelocity.Magnitude > 220 then
-                    pcall(function() hrp.AssemblyLinearVelocity = Vector3.zero end)
-                end
-            end
-
-            universalShieldFrame = universalShieldFrame + 1
-            if universalShieldFrame >= 60 then
-                universalShieldFrame = 0
-                local hrp = character:FindFirstChild("HumanoidRootPart")
-                if hrp and SetNetOwner then
-                    pcall(function() SetNetOwner:FireServer(hrp, hrp.CFrame) end)
-                end
-            end
-        end)
-    end
-
-    local function stopUniversalShield()
-        if universalShieldConn then
-            pcall(function() universalShieldConn:Disconnect() end)
-            universalShieldConn = nil
-        end
-        universalShieldFrame = 0
-    end
-
-    
-    task.spawn(function()
-        repeat task.wait(0.1) until _G._EchoDefence and _G._EchoDefence.P
-        E = _G._EchoDefence
-        P = E.P
-        WS = E.WS
-        RS = E.RS
-        StruggleEvent = E.StruggleEvent
-        RagdollRemote = E.RagdollRemote
-        DestroyToy = E.DestroyToy
-        SetNetOwner = RS:FindFirstChild("GrabEvents") and RS.GrabEvents:FindFirstChild("SetNetworkOwner")
-
-        P.CharacterAdded:Connect(function()
-            task.wait(0.5)
-            if not antiGrabEnabled then return end
-            if antiGrabMode == "No Ragdoll" then
-                xocuClean()
-                xocuApply(P.Character)
-            elseif antiGrabMode == "Ragdoll" then
-                nrdClean()
-                nrdApply(P.Character)
-            else
-                cheekyStart()
-            end
-            stopUniversalShield()
-            startUniversalShield()
-        end)
-
-        coreReady = true
-        coreLoading = false
-    end)
-
-    pcall(function()
-        if Library and Library.OnUnload then
-            Library:OnUnload(function()
-                antiGrabEnabled = false
-                stopAll()
-                stopUniversalShield()
-            end)
-        end
-    end)
-
-    
-    function SetAntiGrabEnabled(v)
-        task.spawn(function()
-            repeat task.wait(0.1) until coreReady
-            antiGrabEnabled = v
-            stopAll()
-            if v then
-                startMode(antiGrabMode)
-                startUniversalShield()
-            else
-                stopUniversalShield()
-            end
-        end)
-    end
-
-    function SetAntiGrabMode(m)
-        task.spawn(function()
-            repeat task.wait(0.1) until coreReady
-            antiGrabMode = m
-            if antiGrabEnabled then
-                stopAll()
-                startMode(m)
-            end
-        end)
-    end
-end
-Antis:AddToggle("AntiGrabMaster2", {
-    Text = "안티 그랩 [pro]",
-    Default = false,
-    Tooltip = "안티 그랩 마스터(모드설정류)",
-    Callback = function(Value)
-        if SetAntiGrabEnabled then SetAntiGrabEnabled(Value) end
-    end,
-})
-end
-AgExEnabled = false
-AgExType = "Normal"
-AgExTpCFrame = nil
-
-if Antis and Antis.AddToggle then
-	Antis:AddToggle("AgExToggle", {
-		Text = "안티 그랩",
-		Default = false,
-		Tooltip = "The most default anti-grab",
-		Callback = function(Value)
-			AgExEnabled = Value
-			if AgExRun then
-				AgExRun()
-			end
-		end,
-	})
-else
-	warn("[AgEx] Antis 그룹박스를 찾을 수 없습니다.")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local localPlayer = Players.LocalPlayer
+local currentCamera = workspace.CurrentCamera
+local toysFolder = workspace:WaitForChild(localPlayer.Name .. "SpawnedInToys")
+local isHeld = localPlayer:WaitForChild("IsHeld")
+local inPlot = localPlayer:WaitForChild("InPlot")
+local inOwnedPlot = localPlayer:WaitForChild("InOwnedPlot")
+
+local unloaded = false
+local value22 = nil
+
+local featureState = {
+	AntiGrab = false,
+	WalkSpeed = false,
+}
+
+local configValues = {
+	AGType = "Normal",
+	WalkSpeed = 16,
+}
+
+local sharedState = {
+	States = {},
+	FailedToys = {},
+	SpawnQueue = {},
+	SpawnOrder = 0,
+	ToyAuraReserved = setmetatable({}, { __mode = "k" }),
+	LimbOffsetsRL = {
+		Head = CFrame.new(0, 1.5, 0),
+		["Left Arm"] = CFrame.new(-1.5, 0, 0),
+		["Right Arm"] = CFrame.new(1.5, 0, 0),
+		["Left Leg"] = CFrame.new(-0.5, -2, 0),
+		["Right Leg"] = CFrame.new(0.5, -2, 0),
+		Torso = CFrame.new(),
+	},
+}
+
+local function getRemote(arg, arg2, arg3)
+	local text = arg3 and "" or "Events"
+	local folder = ReplicatedStorage:WaitForChild(arg .. text, 0.5)
+	return folder and folder:WaitForChild(arg2, 0.5)
 end
 
-if Antis and Antis.AddDropdown then
-	Antis:AddDropdown("AgExTypeDropdown", {
-		Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-		Default = 1,
-		Multi = false,
-		Text = "안티 그랩 타입",
-		Tooltip = "Type of default Anti-Grab",
-		Callback = function(Value)
-			AgExType = Value
-		end,
-	})
-else
-	warn("[AgEx] Config 그룹박스를 찾을 수 없습니다.")
+local remotes = {
+	SpawnToy = getRemote("MenuToys", "SpawnToyRemoteFunction", true),
+	DestroyToy = getRemote("MenuToys", "DestroyToy", true),
+	Struggle = getRemote("Character", "Struggle"),
+	RagdollRemote = getRemote("Character", "RagdollRemote"),
+}
+
+local api = {}
+local weakCache = setmetatable({}, { __mode = "k" })
+
+local function waitAtLeast(arg)
+	local num36 = arg or 0
+	local heartbeat2 = RunService.Heartbeat
+	local now3 = tick()
+
+	repeat
+		heartbeat2:Wait()
+	until num36 <= tick() - now3
+
+	return true
 end
 
-task.spawn(function()
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local ReplicatedStorage = game:GetService("ReplicatedStorage")
-	local Workspace = game:GetService("Workspace")
-
-	local lp = Players.LocalPlayer
-	local cam = Workspace.CurrentCamera
-	local cache = setmetatable({}, { __mode = "k" })
-
-	local state = {
-		FailedToys = {},
-		States = {},
-		SpawnQueue = {},
-		SpawnOrder = 0,
-		ToyAuraReserved = {},
-		LimbOffsetsRL = (typeof(sharedState) == "table" and sharedState.LimbOffsetsRL) or {
-			["Left Arm"] = CFrame.new(-1.5, 0, 0),
-			["Right Arm"] = CFrame.new(1.5, 0, 0),
-			["Left Leg"] = CFrame.new(-0.5, -2, 0),
-			["Right Leg"] = CFrame.new(0.5, -2, 0),
-			["Head"] = CFrame.new(0, 1.5, 0),
-		},
-	}
-
-	local heldVal = (typeof(isHeld) == "Instance" and isHeld) or lp:FindFirstChild("IsHeld", true)
-	local plotVal = (typeof(inPlot) == "Instance" and inPlot) or lp:FindFirstChild("InPlot", true)
-	local ownedPlotVal = (typeof(inOwnedPlot) == "Instance" and inOwnedPlot) or lp:FindFirstChild("InOwnedPlot", true)
-	local toysDir = (typeof(toysFolder) == "Instance" and toysFolder)
-		or Workspace:FindFirstChild(lp.Name .. "SpawnedInToys")
-		or Workspace:FindFirstChild("SpawnedInToys")
-		or Workspace
-
-	local charEvents = ReplicatedStorage:FindFirstChild("CharacterEvents")
-	local menuToys = ReplicatedStorage:FindFirstChild("MenuToys")
-
-	local rmt = {
-		Struggle = (typeof(remotes) == "table" and remotes.Struggle)
-			or (charEvents and charEvents:FindFirstChild("Struggle"))
-			or ReplicatedStorage:FindFirstChild("Struggle", true),
-		RagdollRemote = (typeof(remotes) == "table" and remotes.RagdollRemote)
-			or (charEvents and charEvents:FindFirstChild("Ragdoll"))
-			or ReplicatedStorage:FindFirstChild("RagdollRemote", true)
-			or ReplicatedStorage:FindFirstChild("Ragdoll", true),
-		SpawnToy = (typeof(remotes) == "table" and remotes.SpawnToy)
-			or (menuToys and menuToys:FindFirstChild("SpawnToyRemoteFunction"))
-			or ReplicatedStorage:FindFirstChild("SpawnToyRemoteFunction", true)
-			or ReplicatedStorage:FindFirstChild("SpawnToy", true),
-		DestroyToy = (typeof(remotes) == "table" and remotes.DestroyToy)
-			or (menuToys and menuToys:FindFirstChild("DestroyToy"))
-			or ReplicatedStorage:FindFirstChild("DestroyToy", true),
-	}
-
-	AgExWait = function(arg)
-		local num36 = arg or 0
-		local heartbeat2 = RunService.Heartbeat
-		local now3 = tick()
-
-		repeat
-			heartbeat2:Wait()
-		until num36 <= tick() - now3
-
-		return true
+api.Char = function(arg)
+	if arg == nil then
+		arg = localPlayer
 	end
 
-	AgExChar = function(arg)
-		if arg == nil then
-			arg = lp
+	if arg then
+		if weakCache[arg] then
+			local character = weakCache[arg].Character
+			local rootPart = weakCache[arg].RootPart
+			local humanoid = weakCache[arg].Humanoid
+			if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
+				return character, rootPart, humanoid
+			end
+			weakCache[arg] = nil
 		end
 
-		if arg then
-			if cache[arg] then
-				local character = cache[arg].Character
-				local rootPart = cache[arg].RootPart
-				local humanoid = cache[arg].Humanoid
-				if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
-					return character, rootPart, humanoid
-				end
-				cache[arg] = nil
-			end
+		local character = arg.Character
 
-			local character = arg.Character
-
-			if character then
-				local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
-				local humanoid = character:FindFirstChild("Humanoid")
-				cache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
-				return character, realHrp, humanoid
-			end
+		if character then
+			local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character:FindFirstChild("Humanoid")
+			weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
+			return character, realHrp, humanoid
 		end
 	end
+end
 
-	AgExResetVel = function(arg)
-		if not arg or not arg:IsA("BasePart") then
-			return false
-		end
-
-		if arg.AssemblyAngularVelocity ~= Vector3.zero then
-			arg.AssemblyAngularVelocity = Vector3.zero
-		end
-
-		if arg.AssemblyLinearVelocity ~= Vector3.zero then
-			arg.AssemblyLinearVelocity = Vector3.zero
-		end
-
-		return true
+api.ResetVelocity = function(arg)
+	if not arg or not arg:IsA("BasePart") then
+		return false
 	end
 
-	AgExCollisions = function(arg, canCollide, arg2, arg3)
-		if canCollide == nil then
-			canCollide = false
-		end
-
-		local lightPhysicalProperties
-
-		if arg3 then
-			lightPhysicalProperties = LightPhysicalProperties
-		else
-			lightPhysicalProperties = nil
-		end
-
-		for _, child in pairs(arg:GetChildren()) do
-			if child:IsA("BasePart") then
-				local state12
-
-				if canCollide then
-					state12 = child.Name == "Torso" or child.Name == "Head"
-				else
-					state12 = canCollide
-				end
-
-				if state12 then
-					if child.CanCollide ~= canCollide then
-						child.CanCollide = canCollide
-					end
-				elseif not canCollide then
-					if child.CanCollide ~= canCollide then
-						child.CanCollide = canCollide
-					end
-
-					if not arg2 then
-						local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
-
-						if ragdollLimbPart and ragdollLimbPart.CanCollide then
-							ragdollLimbPart.CanCollide = false
-						end
-					end
-				end
-
-				if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= lightPhysicalProperties then
-					child.CustomPhysicalProperties = lightPhysicalProperties
-				end
-			end
-		end
+	if arg.AssemblyAngularVelocity ~= Vector3.zero then
+		arg.AssemblyAngularVelocity = Vector3.zero
 	end
 
-	AgExReposition = function(arg, arg2)
-		local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
-		local torso = arg:FindFirstChild("Torso")
-		if not humanoidRootPart or not torso then
-			return
-		end
-		local neck = torso:FindFirstChild("Neck")
-		if neck and neck.Enabled then
-			return
-		end
-		local lookVector = humanoidRootPart.CFrame.LookVector
-		local vector = Vector3.new(lookVector.X, 0, lookVector.Z)
-		if vector.Magnitude < 0.001 then
-			return
-		end
-		local cframe = CFrame.lookAt(humanoidRootPart.Position, humanoidRootPart.Position + vector.Unit)
-
-		for k, value24 in pairs(state.LimbOffsetsRL) do
-			local value25 = arg:FindFirstChild(k)
-
-			if value25 and value25:IsA("BasePart") then
-				local cFrame2 = cframe * value24
-
-				if value25.CFrame ~= cFrame2 then
-					value25.CFrame = cFrame2
-				end
-
-				if arg2 then
-					AgExResetVel(value25)
-				end
-			end
-		end
+	if arg.AssemblyLinearVelocity ~= Vector3.zero then
+		arg.AssemblyLinearVelocity = Vector3.zero
 	end
 
-	AgExDestroyToy = function(arg)
-		if arg and arg:IsA("Model") and rmt.DestroyToy then
-			rmt.DestroyToy:FireServer(arg)
-		end
+	return true
+end
+
+api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
+
+api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
+	if canCollide == nil then
+		canCollide = false
 	end
 
-	AgExSpawnToy = function(arg, arg2, arg3, arg4)
-		if type(arg) ~= "string" or arg == "" or not rmt.SpawnToy then
-			return
-		end
+	local lightPhysicalProperties
 
-		if state.FailedToys[arg] then
-			return
-		end
-		local num37 = tonumber(arg3) or 0
-
-		if state.States.Spawning or #state.SpawnQueue > 0 then
-			if num37 <= 0 then
-				return
-			end
-			state.SpawnOrder = state.SpawnOrder + 1
-			local table17 = { Priority = num37, Order = state.SpawnOrder }
-			table.insert(state.SpawnQueue, table17)
-
-			table.sort(state.SpawnQueue, function(arg5, arg6)
-				local state12
-
-				if arg5.Priority == arg6.Priority then
-					state12 = arg5.Order < arg6.Order
-				else
-					state12 = arg5.Priority > arg6.Priority
-				end
-
-				return state12
-			end)
-
-			while true do
-				task.wait()
-				if not (unloaded or not state.States.Spawning and state.SpawnQueue[1] == table17) then
-					continue
-				end
-				break
-			end
-
-			table.remove(state.SpawnQueue, table.find(state.SpawnQueue, table17))
-			if unloaded then
-				return
-			end
-		end
-
-		local _, value23 = AgExChar()
-		if not value23 then
-			return
-		end
-		local state12 = (plotVal and plotVal.Value or false) and not (ownedPlotVal and ownedPlotVal.Value or false)
-		if state12 and state.States.Owning then
-			return
-		end
-		state.States.Spawning = true
-
-		if state12 then
-			state.States.Owning = true
-		end
-
-		local canSpawnToy = lp:FindFirstChild("CanSpawnToy")
-		if canSpawnToy and canSpawnToy.Value == false then
-			repeat
-				task.wait()
-			until canSpawnToy.Value
-		end
-
-		local cframe
-
-		if state12 then
-			cframe = CFrame.new(0, 25, 0)
-		else
-			cframe = value23.CFrame + Vector3.new(0, 15, 0)
-		end
-
-		local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
-		local rotation
-
-		if Workspace:FindFirstChild("RotateOrientPart") then
-			rotation = Workspace.RotateOrientPart.Rotation
-		else
-			rotation = Vector3.zero
-		end
-
-		local value24 = rotation
-		local value25 = nil
-		local connection = nil
-
-		connection = toysDir.ChildAdded:Connect(function(child)
-			if child.Name == arg then
-				value25 = child
-
-				if arg4 then
-					state.ToyAuraReserved[child] = true
-				end
-
-				if connection then
-					connection:Disconnect()
-				end
-			end
-		end)
-
-		local cFrame2 = value23.CFrame
-		local cframe2 = CFrame.new(0, 10, 0)
-		local connection2 = nil
-
-		if state12 then
-			RunService:BindToRenderStep("STClientAgEx", Enum.RenderPriority.Camera.Value - 1, function()
-				value23.CFrame = cFrame2
-			end)
-
-			connection2 = RunService.Heartbeat:Connect(function()
-				cFrame2 = value23.CFrame
-				value23.CFrame = cframe2
-			end)
-		end
-
-		local now3 = tick()
-
-		task.spawn(function()
-			rmt.SpawnToy:InvokeServer(arg, num38, value24)
-		end)
-
-		while true do
-			RunService.Heartbeat:Wait()
-
-			if state12 then
-				task.spawn(function()
-					rmt.SpawnToy:InvokeServer(arg, num38, value24)
-				end)
-			end
-
-			if not (value25 or tick() - now3 > 1.3) then
-				continue
-			end
-			break
-		end
-
-		if state12 then
-			RunService:UnbindFromRenderStep("STClientAgEx")
-
-			if connection2 then
-				connection2:Disconnect()
-			end
-
-			if value23 then
-				value23.CFrame = cFrame2
-			end
-		end
-
-		if connection then
-			connection:Disconnect()
-		end
-
-		if not value25 then
-			state.FailedToys[arg] = true
-
-			task.delay(2, function()
-				state.FailedToys[arg] = nil
-			end)
-		end
-
-		state.States.Spawning = false
-
-		if state12 then
-			state.States.Owning = false
-		end
-
-		return value25
-	end
-
-	AgExExtraEscape = function()
-		local _, value23, value24 = AgExChar()
-		local inPlotNow = (plotVal and plotVal.Value) or (lp:FindFirstChild("InPlot") and lp.InPlot.Value) or false
-		if not value23 or not value24 or value24.Health == 0 or state.States.Escaping or inPlotNow then
-			return
-		end
-		local waypoints = Workspace:FindFirstChild("Waypoints")
-		local tudorHouse = waypoints and waypoints:FindFirstChild("TudorHouse")
-		if not tudorHouse then
-			return
-		end
-		state.States.Escaping = true
-		local TractorGreen = AgExSpawnToy("TractorGreen", tudorHouse.CFrame)
-		if not TractorGreen then
-			state.States.Escaping = false
-			return
-		end
-		local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
-		if not vehicleSeat then
-			state.States.Escaping = false
-			return AgExDestroyToy(TractorGreen)
-		end
-		local now3 = tick()
-		local state12 = false
-		value24.Sit = false
-		vehicleSeat:Sit(value24)
-
-		local connection = vehicleSeat.ChildAdded:Connect(function(child)
-			if child.Name == "SeatWeld" then
-				child.Enabled = false
-				state12 = true
-				child:Destroy()
-			end
-		end)
-
-		while true do
-			AgExWait()
-			if not (state12 or tick() - now3 > 0.7) then
-				continue
-			end
-			break
-		end
-
-		connection:Disconnect()
-		value24.Sit = false
-		state.States.Escaping = false
-		return AgExDestroyToy(TractorGreen)
-	end
-
-	AgExRun = function()
-		if unloaded or not heldVal then
-			return
-		end
-
-		if heldVal.Value and AgExEnabled and not state.States["Anti Grab"] then
-			if rmt.Struggle then
-				rmt.Struggle:FireServer()
-			end
-			local value23, value24, value25 = AgExChar()
-			local torso = value23 and value23:FindFirstChild("Torso")
-			local neck = torso and torso:FindFirstChild("Neck")
-			if not (value25 and torso) then
-				return
-			end
-			value25.RequiresNeck = false
-			value25.AutoRotate = false
-			AgExResetVel(value24 or torso)
-			local position = torso.Position
-			local lookVector = torso.CFrame.LookVector
-			local flatLook = Vector3.new(lookVector.X, 0, lookVector.Z)
-			local unit = flatLook.Magnitude > 0.001 and flatLook.Unit or Vector3.new(0, 0, -1)
-			state.States["Anti Grab"] = true
-			local state12 = AgExType == "Escapes Anything, but buggy"
-			local sit = AgExType == "Anti-Kill"
-			local state13 = AgExType == "No Ragdoll"
-
-			if state12 then
-				task.spawn(AgExExtraEscape)
-			end
-
-			local now3 = tick()
-			local connection = nil
-			local num36 = tick() + 0.033333333333333333
-			local num37 = 0
-
-			connection = RunService.RenderStepped:Connect(function(deltaTime)
-				local now4 = tick()
-
-				if now4 >= num36 then
-					if rmt.Struggle then
-						rmt.Struggle:FireServer()
-					end
-					num36 = now4 + 0.033333333333333333
-				end
-
-				if value24 and not state12 and not state13 and now4 >= num37 and rmt.RagdollRemote then
-					local ragdollRemote = rmt.RagdollRemote
-					local fireServer = ragdollRemote.FireServer
-					local num38
-
-					if sit then
-						num38 = 0.11
-					else
-						num38 = 0
-					end
-
-					fireServer(ragdollRemote, value24, num38)
-					num37 = now4 + 0.033333333333333333
-				end
-
-				if state12 and tick() - now3 > 2 then
-					task.spawn(AgExExtraEscape)
-					now3 = tick()
-				end
-
-				local moveDirection = value25.MoveDirection
-				local walkSpeed = 16
-
-				if typeof(featureState) == "table" and featureState.WalkSpeed and typeof(configValues) == "table" and (configValues.WalkSpeed or 16) > 16 then
-					walkSpeed = configValues.WalkSpeed
-				end
-
-				if moveDirection.Magnitude > 0 then
-					position += moveDirection * walkSpeed * deltaTime
-				end
-
-				if (cam.CFrame.Position - cam.Focus.Position).Magnitude < 1 then
-					moveDirection = cam.CFrame.LookVector
-				end
-
-				local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-
-				if vector.Magnitude > 0 then
-					unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
-				end
-
-				AgExResetVel(value24 or torso)
-
-				if AgExTpCFrame then
-					local value26 = torso
-					local value27 = AgExTpCFrame
-					position = AgExTpCFrame.Position
-					value26.CFrame = value27
-					AgExTpCFrame = nil
-				else
-					torso.CFrame = CFrame.lookAt(position, position + unit)
-				end
-
-				value25.Sit = sit
-
-				if not neck or not neck.Enabled then
-					AgExCollisions(value23, false)
-					AgExReposition(value23, true)
-				end
-
-				for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
-					if value26.Animation.AnimationId == "rbxassetid://7047322890" then
-						value26:Stop()
-					end
-				end
-
-				if value24 and value24:FindFirstChild("Scream") then
-					value24.Scream.Playing = false
-				end
-
-				if not heldVal.Value or not AgExEnabled then
-					state.States["Anti Grab"] = false
-
-					if sit then
-						task.delay(0.1, function()
-							if not value25.SeatPart then
-								value25.Sit = false
-								value25:ChangeState(Enum.HumanoidStateType.Running)
-							end
-						end)
-					end
-
-					value25.AutoRotate = true
-					connection:Disconnect()
-				end
-			end)
-		end
-	end
-
-	if heldVal then
-		heldVal:GetPropertyChangedSignal("Value"):Connect(AgExRun)
+	if arg3 then
+		lightPhysicalProperties = api.LightPhysicalProperties
 	else
-		lp.DescendantAdded:Connect(function(obj)
-			if not heldVal and obj.Name == "IsHeld" and obj:IsA("BoolValue") then
-				heldVal = obj
-				heldVal:GetPropertyChangedSignal("Value"):Connect(AgExRun)
+		lightPhysicalProperties = nil
+	end
+
+	for _, child in pairs(arg:GetChildren()) do
+		if child:IsA("BasePart") then
+			local state12
+
+			if canCollide then
+				state12 = child.Name == "Torso" or child.Name == "Head"
+			else
+				state12 = canCollide
+			end
+
+			if state12 then
+				if child.CanCollide ~= canCollide then
+					child.CanCollide = canCollide
+				end
+			elseif not canCollide then
+				if child.CanCollide ~= canCollide then
+					child.CanCollide = canCollide
+				end
+
+				if not arg2 then
+					local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
+
+					if ragdollLimbPart and ragdollLimbPart.CanCollide then
+						ragdollLimbPart.CanCollide = false
+					end
+				end
+			end
+
+			if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= lightPhysicalProperties then
+				child.CustomPhysicalProperties = lightPhysicalProperties
+			end
+		end
+	end
+end
+
+api.RepositionLimbs = function(arg, arg2)
+	local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
+	local torso = arg:FindFirstChild("Torso")
+	if not humanoidRootPart or not torso then
+		return
+	end
+	local neck = torso:FindFirstChild("Neck")
+	if neck and neck.Enabled then
+		return
+	end
+	local lookVector = humanoidRootPart.CFrame.LookVector
+	local vector = Vector3.new(lookVector.X, 0, lookVector.Z)
+	if vector.Magnitude < 0.001 then
+		return
+	end
+	local cframe = CFrame.lookAt(humanoidRootPart.Position, humanoidRootPart.Position + vector.Unit)
+
+	for k, value24 in pairs(sharedState.LimbOffsetsRL) do
+		local value25 = arg:FindFirstChild(k)
+
+		if value25 and value25:IsA("BasePart") then
+			local cFrame2 = cframe * value24
+
+			if value25.CFrame ~= cFrame2 then
+				value25.CFrame = cFrame2
+			end
+
+			if arg2 then
+				api.ResetVelocity(value25)
+			end
+		end
+	end
+end
+
+api.SpawnToy = function(arg, arg2, arg3, arg4)
+	if type(arg) ~= "string" or arg == "" then
+		return
+	end
+
+	if sharedState.FailedToys[arg] then
+		return
+	end
+	local num37 = tonumber(arg3) or 0
+
+	if sharedState.States.Spawning or #sharedState.SpawnQueue > 0 then
+		if num37 <= 0 then
+			return
+		end
+		sharedState.SpawnOrder = sharedState.SpawnOrder + 1
+		local table17 = { Priority = num37, Order = sharedState.SpawnOrder }
+		table.insert(sharedState.SpawnQueue, table17)
+
+		table.sort(sharedState.SpawnQueue, function(arg5, arg6)
+			local state12
+
+			if arg5.Priority == arg6.Priority then
+				state12 = arg5.Order < arg6.Order
+			else
+				state12 = arg5.Priority > arg6.Priority
+			end
+
+			return state12
+		end)
+
+		while true do
+			task.wait()
+			if not (unloaded or not sharedState.States.Spawning and sharedState.SpawnQueue[1] == table17) then
+				continue
+			end
+			break
+		end
+
+		table.remove(sharedState.SpawnQueue, table.find(sharedState.SpawnQueue, table17))
+		if unloaded then
+			return
+		end
+	end
+
+	local value22_, value23 = api.Char()
+	if not value23 then
+		return
+	end
+	local state12 = inPlot.Value and not inOwnedPlot.Value
+	if state12 and sharedState.States.Owning then
+		return
+	end
+	sharedState.States.Spawning = true
+
+	if state12 then
+		sharedState.States.Owning = true
+	end
+
+	if localPlayer.CanSpawnToy.Value == false then
+		repeat
+			task.wait()
+		until localPlayer.CanSpawnToy.Value
+	end
+
+	local cframe
+
+	if state12 then
+		cframe = CFrame.new(0, 25, 0)
+	else
+		cframe = value23.CFrame + Vector3.new(0, 15, 0)
+	end
+
+	local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
+	local rotation
+
+	if workspace:FindFirstChild("RotateOrientPart") then
+		rotation = workspace.RotateOrientPart.Rotation
+	else
+		rotation = Vector3.zero
+	end
+
+	local value24 = rotation
+	local value25 = nil
+	local connection = nil
+
+	connection = toysFolder.ChildAdded:Connect(function(child)
+		if child.Name == arg then
+			value25 = child
+
+			if arg4 then
+				sharedState.ToyAuraReserved[child] = true
+			end
+
+			if connection then
+				connection:Disconnect()
+			end
+		end
+	end)
+
+	local cFrame2 = value23.CFrame
+	local cframe2 = CFrame.new(0, 10, 0)
+	local connection2 = nil
+
+	if state12 then
+		RunService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
+			value23.CFrame = cFrame2
+		end)
+
+		connection2 = RunService.Heartbeat:Connect(function()
+			cFrame2 = value23.CFrame
+			value23.CFrame = cframe2
+		end)
+	end
+
+	local now3 = tick()
+
+	task.spawn(function()
+		remotes.SpawnToy:InvokeServer(arg, num38, value24)
+	end)
+
+	while true do
+		RunService.Heartbeat:Wait()
+
+		if state12 then
+			task.spawn(function()
+				remotes.SpawnToy:InvokeServer(arg, num38, value24)
+			end)
+		end
+
+		if not (value25 or tick() - now3 > 1.3) then
+			continue
+		end
+		break
+	end
+
+	if state12 then
+		RunService:UnbindFromRenderStep("STClient")
+
+		if connection2 then
+			connection2:Disconnect()
+		end
+
+		if value23 then
+			value23.CFrame = cFrame2
+		end
+	end
+
+	if connection then
+		connection:Disconnect()
+	end
+
+	if not value25 then
+		sharedState.FailedToys[arg] = true
+
+		task.delay(2, function()
+			sharedState.FailedToys[arg] = nil
+		end)
+	end
+
+	sharedState.States.Spawning = false
+
+	if state12 then
+		sharedState.States.Owning = false
+	end
+
+	return value25
+end
+
+api.DestroyToy = function(arg)
+	if arg and arg:IsA("Model") then
+		remotes.DestroyToy:FireServer(arg)
+	end
+end
+
+api.ExtraEscape = function()
+	local value22_, value23, value24 = api.Char()
+	if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
+		return
+	end
+	sharedState.States.Escaping = true
+	local TractorGreen = api.SpawnToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
+	if not TractorGreen then
+		sharedState.States.Escaping = false
+		return
+	end
+	local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
+	if not vehicleSeat then
+		sharedState.States.Escaping = false
+		return api.DestroyToy(TractorGreen)
+	end
+	local now3 = tick()
+	local state12 = false
+	value24.Sit = false
+	vehicleSeat:Sit(value24)
+
+	local connection = vehicleSeat.ChildAdded:Connect(function(child)
+		if child.Name == "SeatWeld" then
+			child.Enabled = false
+			state12 = true
+			child:Destroy()
+		end
+	end)
+
+	while true do
+		waitAtLeast()
+		if not (state12 or tick() - now3 > 0.7) then
+			continue
+		end
+		break
+	end
+
+	connection:Disconnect()
+	value24.Sit = false
+	sharedState.States.Escaping = false
+	return api.DestroyToy(TractorGreen)
+end
+
+api.AntiGrab = function()
+	if unloaded then
+		return
+	end
+
+	if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
+		remotes.Struggle:FireServer()
+		local value23, value24, value25 = api.Char()
+		local torso = value23 and value23:FindFirstChild("Torso")
+		local neck = torso and torso:FindFirstChild("Neck")
+		if not (value25 and torso) then
+			return
+		end
+		value25.RequiresNeck = false
+		value25.AutoRotate = false
+		api.ResetVelocity(value24 or torso)
+		local position = torso.Position
+		local lookVector = torso.CFrame.LookVector
+		local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
+		sharedState.States["Anti Grab"] = true
+		local state12 = configValues.AGType == "Escapes Anything, but buggy"
+		local sit = configValues.AGType == "Anti-Kill"
+		local state13 = configValues.AGType == "No Ragdoll"
+
+		if state12 then
+			task.spawn(api.ExtraEscape)
+		end
+
+		local now3 = tick()
+		local connection = nil
+		local num36 = tick() + 0.033333333333333333
+		local num37 = 0
+
+		connection = RunService.RenderStepped:Connect(function(deltaTime)
+			local now4 = tick()
+
+			if now4 >= num36 then
+				remotes.Struggle:FireServer()
+				num36 = now4 + 0.033333333333333333
+			end
+
+			if value24 and not state12 and not state13 and now4 >= num37 then
+				local ragdollRemote = remotes.RagdollRemote
+				local fireServer = ragdollRemote.FireServer
+				local num38
+
+				if sit then
+					num38 = 0.11
+				else
+					num38 = 0
+				end
+
+				fireServer(ragdollRemote, value24, num38)
+				num37 = now4 + 0.033333333333333333
+			end
+
+			if state12 and tick() - now3 > 2 then
+				task.spawn(api.ExtraEscape)
+				now3 = tick()
+			end
+
+			local moveDirection = value25.MoveDirection
+			local walkSpeed
+
+			if featureState.WalkSpeed and configValues.WalkSpeed > 16 then
+				walkSpeed = configValues.WalkSpeed
+			else
+				walkSpeed = 16
+			end
+
+			if moveDirection.Magnitude > 0 then
+				position += moveDirection * walkSpeed * deltaTime
+			end
+
+			if (currentCamera.CFrame.Position - currentCamera.Focus.Position).Magnitude < 1 then
+				moveDirection = currentCamera.CFrame.LookVector
+			end
+
+			local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
+
+			if vector.Magnitude > 0 then
+				unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
+			end
+
+			api.ResetVelocity(value24 or torso)
+
+			if value22 then
+				local value26 = torso
+				local value27 = value22
+				position = value22.Position
+				value26.CFrame = value27
+				value22 = nil
+			else
+				torso.CFrame = CFrame.lookAt(position, position + unit)
+			end
+
+			value25.Sit = sit
+
+			if not neck or not neck.Enabled then
+				api.ToggleCollisions(value23, false)
+				api.RepositionLimbs(value23, true)
+			end
+
+			for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
+				if value26.Animation.AnimationId == "rbxassetid://7047322890" then
+					value26:Stop()
+				end
+			end
+
+			if value24 and value24:FindFirstChild("Scream") then
+				value24.Scream.Playing = false
+			end
+
+			if not isHeld.Value or not featureState.AntiGrab then
+				sharedState.States["Anti Grab"] = false
+
+				if sit then
+					task.delay(0.1, function()
+						if not value25.SeatPart then
+							value25.Sit = false
+							value25:ChangeState(Enum.HumanoidStateType.Running)
+						end
+					end)
+				end
+
+				value25.AutoRotate = true
+				connection:Disconnect()
 			end
 		end)
 	end
-end)
+end
 
+isHeld:GetPropertyChangedSignal("Value"):Connect(api.AntiGrab)
+
+Antis:AddToggle("AntiGrab", {
+	Text = "Anti Grab",
+	Default = false,
+	Tooltip = "The most default anti-grab",
+	Callback = function(antiGrab)
+		featureState.AntiGrab = antiGrab
+		api.AntiGrab()
+	end,
+})
+
+Antis:AddDropdown("AGTDropdown", {
+	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
+	ValueImages = {
+		["Normal"] = "shield",
+		["No Ragdoll"] = "person-standing",
+		["Anti-Kill"] = "heart",
+		["Escapes Anything, but buggy"] = "wand-sparkles",
+	},
+	Default = 1,
+	Multi = false,
+	Text = "Anti-Grab Type",
+	Tooltip = "Type of default Anti-Grab",
+	Callback = function(agType)
+		configValues.AGType = agType
+	end,
+})
+	
+	
+	 
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
@@ -40774,621 +39184,12 @@ do
 end
 
 			
-do
-    local n56 = nil;
 
-    local Players_ = game:GetService("Players")
-    local RunService_ = game:GetService("RunService")
-    local Workspace = game:GetService("Workspace")
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-    local localPlayer = Players_.LocalPlayer
-    local flag = false
-    local str = "Normal"
-    local isHeld = localPlayer:FindFirstChild("IsHeld")
-
-    task.spawn(function()
-        if not isHeld then
-            isHeld = localPlayer:WaitForChild("IsHeld", 15)
-        end
-    end)
-
-    local tbl = { AntiGrabKill = false }
-    local connection = nil
-    local cFrame = nil
-
-    local tbl2 = {
-        Head = CFrame.new(0, 1.5, 0),
-        ["Left Arm"] = CFrame.new(-1.5, 0, 0),
-        ["Right Arm"] = CFrame.new(1.5, 0, 0),
-        ["Left Leg"] = CFrame.new(-0.5, -2, 0),
-        ["Right Leg"] = CFrame.new(0.5, -2, 0),
-        Torso = CFrame.new(),
-    }
-
-    local function fn()
-        local character_ = localPlayer.Character
-        if localPlayer.Character then
-            return localPlayer.Character, localPlayer.Character:FindFirstChild("HumanoidRootPart") or character_:FindFirstChild("Torso"), character_:FindFirstChildWhichIsA("Humanoid")
-        end
-        return nil, nil, nil
-    end
-
-    local function fn2(arg)
-        if arg and arg:IsA("BasePart") then
-            arg.AssemblyLinearVelocity = Vector3.zero
-            arg.AssemblyAngularVelocity = Vector3.zero
-        end
-    end
-
-    local function fn5(...)
-        local v2 = ...
-
-        if not v2 then
-            return false
-        end
-
-        local ok, result_ = pcall(function(...)
-            if v2:IsA("RemoteFunction") then
-                return v2:InvokeServer(...)
-            end
-
-            v2:FireServer(...)
-            return true
-        end, ...)
-
-        return ok and result_
-    end
-
-    local connection2 = nil
-    local tbl3 = {}
-
-    local function fn6()
-        if connection2 then
-            connection2:Disconnect()
-            connection2 = nil
-        end
-
-        local character_ = localPlayer.Character
-        local humanoidRootPart_ = localPlayer.Character and (localPlayer.Character:FindFirstChild("HumanoidRootPart") or character_:FindFirstChild("Torso"))
-        local humanoid_ = character_ and character_:FindFirstChildWhichIsA("Humanoid")
-
-        if humanoidRootPart_ then
-            humanoidRootPart_.Anchored = false
-            fn2(humanoidRootPart_)
-        end
-
-        if humanoid_ then
-            humanoid_:ChangeState(Enum.HumanoidStateType.Running)
-        end
-
-        for k, v2 in pairs(tbl3) do
-            if k and k.Parent then
-                k.CanCollide = v2
-            end
-        end
-
-        table.clear(tbl3)
-    end
-
-    local function fn7()
-        fn6()
-
-        task.spawn(function()
-            local n72 = 0
-
-            while not isHeld and n72 < 50 do
-                task.wait(0.1)
-                isHeld = localPlayer:FindFirstChild("IsHeld")
-                n72 += 1
-            end
-
-            if isHeld then
-                local function fn8()
-                    if not flag or str ~= "Normal" or not isHeld.Value then
-                        return
-                    end
-                    local character_ = localPlayer.Character
-
-                    local humanoidRootPart_ = localPlayer.Character and (localPlayer.Character:FindFirstChild("HumanoidRootPart") or character_:FindFirstChild("Torso"))
-
-                    local humanoid_ = character_ and character_:FindFirstChildWhichIsA("Humanoid")
-
-                    if character_ then
-                        local struggle_ = ReplicatedStorage:FindFirstChild("Struggle") or ReplicatedStorage:FindFirstChild("CharacterEvents") and ReplicatedStorage.CharacterEvents:FindFirstChild("Struggle")
-                        table.clear(tbl3)
-
-                        for _, descendant in ipairs(character_:GetDescendants()) do
-                            if descendant:IsA("BasePart") then
-                                tbl3[descendant] = descendant.CanCollide
-                                descendant.CanCollide = false
-                            end
-                        end
-
-                        task.spawn(function()
-                            while flag and str == "Normal" and isHeld and isHeld.Value do
-                                pcall(function()
-                                    if struggle_ then
-                                        struggle_:FireServer(localPlayer)
-                                    end
-
-                                    local characterEvents = ReplicatedStorage:FindFirstChild("CharacterEvents")
-
-                                    if characterEvents and characterEvents:FindFirstChild("RagdollRemote") and humanoidRootPart_ then
-                                        characterEvents.RagdollRemote:FireServer(humanoidRootPart_, 0)
-                                    end
-
-                                    local gameCorrectionEvents = ReplicatedStorage:FindFirstChild("GameCorrectionEvents")
-
-                                    if gameCorrectionEvents and gameCorrectionEvents:FindFirstChild("StopAllVelocity") then
-                                        gameCorrectionEvents.StopAllVelocity:FireServer()
-                                    end
-                                end)
-
-                                task.wait()
-                            end
-                        end)
-
-                        task.spawn(function()
-                            while flag and str == "Normal" and isHeld and isHeld.Value do
-                                pcall(function()
-                                    if humanoid_ then
-                                        humanoid_.Sit = false
-                                        humanoid_:ChangeState(Enum.HumanoidStateType.GettingUp)
-                                        humanoid_:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-                                    end
-
-                                    if humanoidRootPart_ then
-                                        humanoidRootPart_.Anchored = true
-                                        fn2(humanoidRootPart_)
-                                    end
-                                end)
-
-                                task.wait()
-                            end
-
-                            if humanoidRootPart_ then
-                                humanoidRootPart_.Anchored = false
-                            end
-                        end)
-
-                        return
-                    end
-                end
-
-                connection2 = isHeld:GetPropertyChangedSignal("Value"):Connect(fn8)
-
-                if isHeld.Value then
-                    fn8()
-                end
-
-                return
-            end
-        end)
-    end
-
-    local function fn8()
-        if connection then
-            connection:Disconnect()
-            connection = nil
-        end
-
-        tbl.AntiGrabKill = false
-
-        local v2, v4 = fn()
-
-        if v4 then
-            task.delay(0.1, function()
-
-            end)
-        end
-    end
-
-    local function fn9()
-        fn8()
-
-        task.spawn(function()
-            local n70 = 0;
-
-            while not isHeld and n70 < 50 do
-                task.wait(0.1)
-                isHeld = localPlayer:FindFirstChild("IsHeld")
-                n70 += 1
-            end
-
-            if isHeld then
-                local function fn10()
-                    if not flag or str ~= "Kill" or not isHeld.Value or tbl.AntiGrabKill then
-                        return
-                    end
-                    local characterEvents = ReplicatedStorage:FindFirstChild("CharacterEvents")
-                    local struggle_ = characterEvents and characterEvents:FindFirstChild("Struggle")
-
-                    local ragdollRemote = characterEvents and characterEvents:FindFirstChild("RagdollRemote")
-
-                    if struggle_ then
-                        fn5(struggle_)
-                    end
-
-                    local v2, v3, v4 = fn()
-                    local torso = v2 and v2:FindFirstChild("Torso")
-                    local neck = torso and torso:FindFirstChild("Neck")
-
-                    if not v4 or not torso then
-                        return
-                    end
-
-                    fn2(v3 or torso)
-                    cFrame = torso.CFrame
-                    tbl.AntiGrabKill = true
-
-                    connection = RunService_.Heartbeat:Connect(function(deltaTime)
-                        if not flag or str ~= "Kill" or not isHeld.Value then
-                            fn8()
-                            return
-                        end
-
-                        if struggle_ then
-                            fn5(struggle_)
-                        end
-
-                        if v3 and ragdollRemote then
-                            fn5(ragdollRemote, v3, 0.11)
-                        end
-
-                        local moveDirection = v4.MoveDirection
-                        local n80 = 16
-
-                        if v4.WalkSpeed > 16 then
-                            n80 = v4.WalkSpeed
-                        end
-
-                        if moveDirection.Magnitude > 0 then
-                            cFrame += moveDirection.Unit * n80 * deltaTime
-                            local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-
-                            if vector.Magnitude > 0 then
-                                cFrame = cFrame:Lerp(CFrame.lookAt(cFrame.Position, cFrame.Position + vector.Unit), 0.12)
-                            end
-                        end
-
-                        fn2(v3 or torso)
-                        torso.CFrame = cFrame
-
-                        task.spawn(function(arg, arg2)
-                            if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-                                return
-                            end
-
-                            for _, child in pairs(arg:GetChildren()) do
-                                if child:IsA("BasePart") then
-                                    if not arg2 then
-                                        child.CanCollide = false
-                                        local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
-
-                                        if ragdollLimbPart then
-                                            ragdollLimbPart.CanCollide = false
-                                        end
-                                    elseif child.Name == "Torso" or child.Name == "Head" then
-                                        child.CanCollide = true
-                                    end
-                                end
-                            end
-                        end, v2, false)
-
-                        if not neck or not neck.Enabled then
-                            task.spawn(function(arg)
-                                if typeof(arg) ~= "Instance" or not arg:IsA("Model") then
-                                    return false
-                                end
-                                local humanoidRootPart_ = arg:FindFirstChild("HumanoidRootPart")
-
-                                if not humanoidRootPart_ then
-                                    return false
-                                end
-
-                                local torso = arg:FindFirstChild("Torso")
-
-                                if not torso then
-                                    return false
-                                end
-
-                                local neck = torso:FindFirstChild("Neck")
-
-                                if neck and neck.Enabled == true then
-                                    return false
-                                end
-
-                                for k, v2 in pairs(tbl2) do
-                                    local v3 = arg:FindFirstChild(k)
-
-                                    if v3 and v3:IsA("BasePart") then
-                                        v3.CFrame = humanoidRootPart_.CFrame * v2
-                                        fn2(v3)
-                                    end
-                                end
-
-                                return true
-                            end, v2)
-                        end
-
-                        for _, v5 in ipairs(v4:GetPlayingAnimationTracks()) do
-                            if v5.Animation and v5.Animation.AnimationId == "rbxassetid://7047322890" then
-                                v5:Stop()
-                            end
-                        end
-
-                        if v3 then
-                            local scream = v3:FindFirstChild("Scream")
-
-                            if scream then
-                                scream.Playing = false
-                            end
-                        end
-
-                        if not isHeld.Value or not flag or str ~= "Kill" then
-                            fn8()
-                        end
-                    end)
-                end
-
-                local connection3 = isHeld:GetPropertyChangedSignal("Value"):Connect(fn10)
-
-                if isHeld.Value then
-                    fn10()
-                end
-
-                task.spawn(function()
-                    while flag and str == "Kill" do
-                        task.wait(0.1)
-                    end
-
-                    if connection3 then
-                        connection3:Disconnect()
-                    end
-                end)
-
-                return
-            end
-        end)
-    end
-
-    local flag2 = false
-    local connection3 = nil
-    local tbl4 = {}
-
-    local function fn10(arg, arg2)
-        if tbl4[arg] then
-            return nil
-        end
-
-        local humanoidRootPart_ = localPlayer.Character and (localPlayer.Character:FindFirstChild("HumanoidRootPart") or localPlayer.Character:FindFirstChild("Torso"))
-
-        if not humanoidRootPart_ then
-            return nil
-        end
-
-        local spawnToyRemoteFunction = ReplicatedStorage:FindFirstChild("MenuToys") and ReplicatedStorage.MenuToys:FindFirstChild("SpawnToyRemoteFunction")
-        local v2 = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
-        if not spawnToyRemoteFunction or not v2 then
-            return nil
-        end
-
-        local canSpawnToy = localPlayer:FindFirstChild("CanSpawnToy")
-
-        if canSpawnToy then
-            local now = tick()
-
-            while canSpawnToy.Value == false do
-                task.wait()
-                if tick() - now <= 2 then
-                    continue
-                end
-                break
-            end
-        end
-
-        local v3 = nil
-        local connection4 = nil
-
-        connection4 = v2.ChildAdded:Connect(function(child)
-            if child.Name == arg then
-                v3 = child
-                connection4:Disconnect()
-            end
-        end)
-
-        local n69 = arg2 or humanoidRootPart_.CFrame + Vector3.new(0, 15, 0)
-
-        task.spawn(function()
-            fn5(spawnToyRemoteFunction, arg, n69, Vector3.zero)
-        end)
-
-        local now = tick()
-
-        repeat
-            RunService_.Heartbeat:Wait()
-        until v3 or tick() - now > 1.3
-
-        if connection4 then
-            connection4:Disconnect()
-        end
-
-        if not v3 then
-            tbl4[arg] = true
-
-            task.delay(2, function()
-                tbl4[arg] = nil
-            end)
-        end
-
-        return v3
-    end
-
-    local function fn11(arg)
-        if not arg or not arg:IsA("Model") then
-            return false
-        end
-        local destroyToy = ReplicatedStorage:FindFirstChild("MenuToys") and ReplicatedStorage.MenuToys:FindFirstChild("DestroyToy")
-
-        if destroyToy then
-            return fn5(destroyToy, arg) == true
-        end
-
-        return false
-    end
-
-    local function fn13()
-        if connection3 then
-            connection3:Disconnect()
-            connection3 = nil
-        end
-
-        flag2 = false
-    end
-
-    local function fn14()
-        fn13()
-        local n69 = 0;
-
-        connection3 = RunService_.Heartbeat:Connect(function()
-            if not flag or str ~= "Escape" then
-                return
-            end
-            local struggle_ = ReplicatedStorage:FindFirstChild("Struggle") or ReplicatedStorage:FindFirstChild("CharacterEvents") and ReplicatedStorage.CharacterEvents:FindFirstChild("Struggle")
-
-            if isHeld and isHeld.Value then
-                if struggle_ then
-                    fn5(struggle_, localPlayer)
-                end
-
-                local now = tick()
-
-                if now - n69 > 1.5 then
-                    n69 = now
-                    task.spawn(function()
-                        local character_ = localPlayer.Character
-
-                        local humanoidRootPart_ = localPlayer.Character and (localPlayer.Character:FindFirstChild("HumanoidRootPart") or character_:FindFirstChild("Torso"))
-                        local humanoid_ = character_ and character_:FindFirstChildWhichIsA("Humanoid")
-                        if not humanoidRootPart_ or not humanoid_ or humanoid_.Health <= 0 or flag2 then
-                            return
-                        end
-                        local inPlot_ = localPlayer:FindFirstChild("InPlot")
-
-                        if not inPlot_ or not inPlot_.Value then
-                            flag2 = true
-                            local cFrame2 = humanoidRootPart_.CFrame
-                            local waypoints = Workspace:FindFirstChild("Waypoints")
-                            local tudorHouse = waypoints and waypoints:FindFirstChild("TudorHouse")
-
-                            if not tudorHouse then
-                                flag2 = false
-                                return
-                            end
-
-                            local TractorGreen = fn10("TractorGreen", tudorHouse.CFrame)
-
-                            if not TractorGreen then
-                                flag2 = false
-                                return
-                            end
-
-                            local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
-
-                            if not vehicleSeat then
-                                flag2 = false
-                                fn11(TractorGreen)
-                                return
-                            end
-
-                            local flag3 = false
-                            humanoid_.Sit = false
-                            vehicleSeat:Sit(humanoid_)
-
-                            local connection4 = vehicleSeat.ChildAdded:Connect(function(child)
-                                if child.Name == "SeatWeld" then
-                                    child.Enabled = false
-                                    flag3 = true
-                                    child:Destroy()
-                                end
-                            end)
-
-                            local now = tick()
-
-                            while not flag3 and tick() - now <= 0.7 do
-                                RunService_.Heartbeat:Wait()
-                            end
-
-                            if connection4 then
-                                connection4:Disconnect()
-                            end
-
-                            humanoid_.Sit = false
-                            flag2 = false
-                            fn11(TractorGreen)
-
-                            if cFrame2 and humanoidRootPart_.Parent then
-                                task.wait(0.05)
-                                humanoidRootPart_.CFrame = cFrame2
-                                fn2(humanoidRootPart_)
-                            end
-
-                            return
-                        end
-                    end)
-                end
-            end
-        end)
-    end
-
-    local function fn15()
-        if flag then
-            if str ~= "Normal" then
-                if str ~= "Kill" then
-                    if str == "Escape" then
-                        fn6()
-                        fn8()
-                        fn14()
-                    end
-                else
-                    fn6()
-                    fn13()
-                    fn9()
-                end
-            else
-                fn8()
-                fn13()
-                fn7()
-            end
-
-            return
-        end
-
-        fn6()
-        fn8()
-        fn13()
-    end
-
-    localPlayer.CharacterAdded:Connect(function()
-        task.wait(0.2)
-
-        if flag then
-            fn15()
-        end
-    end)
-
-    Antis:AddToggle("AntiGrabMaster52", {
-        Text = "Anti Grab (TOP)",
-        Risky = false,
-        Default = false,
-        Callback = function(arg)
-            flag = arg
-            fn15()
-        end,
-    })
-
-    
-end
+                                    
+            
+                        
+              
+        
 do
     local Players = game:GetService("Players")
     local LocalPlayer = Players.LocalPlayer
@@ -45104,51 +42905,8 @@ TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
 
 	do
   local Config2 = tbl15.Invincibility:AddRightGroupbox("Anti grab Type", "settings")
-     Config2:AddDivider("안티 그랩 (BETA)")
-
-	
-
-Config2:AddDropdown("AGTDropdown", {
-	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-	Default = 1,
-	Multi = false,
-	Text = "안티 그랩 종류",
-	Callback = function(arg)
-		if arg == "Normal" then
-			tbl9.AGType = "Normal"
-		elseif arg == "No Ragdoll" then
-			tbl9.AGType = "No Ragdoll"
-		elseif arg == "Anti-Kill" then
-			tbl9.AGType = "Anti-Kill"
-		elseif arg == "Escapes Anything, but buggy" then
-			tbl9.AGType = "Escapes Anything, but buggy"
-		end
-	end,
-})
-Config2:AddDivider("안티 그랩 (pro)")
-Config2:AddDropdown("AntiGrabMode", {
-    Text = "안티 그랩 모드",
-    Values = { "No Ragdoll", "Ragdoll", "Escape Everything" },
-    Default = "No Ragdoll",
-    Multi = false,
-    Tooltip = "안티 그랩 모드 pro설정",
-    Callback = function(m)
-        if SetAntiGrabMode then SetAntiGrabMode(m) end
-    end,
-})
-Config2:AddDivider("안티그랩 [TOP]")
-Config2:AddDropdown("AntiGrabType", {
-        Text = "안티그랩 설정 [Top]",
-        Values = { "Normal", "Kill", "Escape" },
-        Default = "Normal",
-        Callback = function(arg)
-            str = type(arg) == "table" and arg[1] or arg
-            if flag then
-                fn15()
-            end
-        end,
-    })
-Config2:AddDivider("안티 인 플롯 모드")
+     
+Config:AddDivider("안티 인플롯")
 
 
 Config2:AddDropdown("AntiInPlotsType", {
