@@ -45563,12 +45563,13 @@ end
 	end
 
     api2.RagdollKill2 = function(arg)
-     	local char, root, hum = api2.Char2(arg)
-    	if root and hum and hum.Health > 0 and api2.SNO2(root) then
-		   api2.Ragdoll2(char)
-		   api2.Kill2(arg)
-	   end
-   end
+	local char, root, hum = api2.Char2(arg)
+	if root and hum and hum.Health > 0 and api2.SNO2(root) then
+		api2.Ragdoll2(char)
+		api2.Kill2(arg)
+	end
+end
+
  
 	api2.Void2 = function(arg)
 		local targetChar, targetRoot, targetHum = api2.Char2(arg)
@@ -45907,9 +45908,11 @@ end
 		if doVoidKick then
 			run2("Kick2", api2.Void2)
 		end
-		if methods.Kill then
-			run2("Kill2", api2.Kill2)
-		end
+		
+        if methods.Kill then
+	run2("Kill2", featureState2.UnbypassableKill2 and api2.RagdollKill2 or api2.Kill2)
+end
+
 		if methods.Void then
 			run2("Void2", api2.Void2)
 		end
@@ -46321,6 +46324,19 @@ do
 			sharedState2.TargetMethods2 = targetMethods
 		end,
 	})
+    local killDepBox2 = methodBox2:AddDependencyGroupbox()
+    killDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Kill" } })
+    killDepBox2:AddDivider("Kill Settings")
+
+    killDepBox2:AddToggle("UnbypassableKill2", {
+    	Text = "우회 불가능한 킬",
+     	Default = false,
+    	Tooltip = "자동으로 판자가 소환되며 일반적인 안티그랩으로는 우회가 불가능합니다.",
+	    Callback = function(state)
+	      	featureState2.UnbypassableKill2 = state
+      	end,
+    })
+
 
 	local kickDepBox2 = methodBox2:AddDependencyGroupbox()
 	kickDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Kick" } })
@@ -46616,44 +46632,8 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 		end,
 	})
 
-	local ragdollKillBox2 = tbl15.Target2:AddLeftGroupbox("우회불가능한 킬", "skull")
-	local rkToken2 = 0
-
-	ragdollKillBox2:AddToggle("LoopRagdollKill2", {
-		Text = "래그돌 킬 (nan bypass)",
-		Default = false,
-		Callback = function(state)
-			featureState2.RagdollKill2 = state
-			rkToken2 += 1
-			if not state then
-				return
-			end
-			local token = rkToken2
-			task.spawn(function()
-				while featureState2.RagdollKill2 and rkToken2 == token do
-					for _, plr in ipairs(api2.GetTargets2(false, sharedState2.SelectedPlayers2)) do
-						if not featureState2.RagdollKill2 or rkToken2 ~= token then
-							break
-						end
-						pcall(api2.RagdollKill2, plr)
-					end
-					task.wait()
-				end
-			end)
-		end,
-	})
-
-	ragdollKillBox2:AddButton({
-		Text = "래그돌 킬 (단일)",
-		Func = function()
-			task.spawn(function()
-				for _, plr in ipairs(api2.GetTargets2(false, sharedState2.SelectedPlayers2)) do
-					pcall(api2.RagdollKill2, plr)
-				end
-			end)
-		end,
-	})
-
+	
+	
 end
 
 
