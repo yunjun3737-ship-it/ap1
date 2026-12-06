@@ -45561,6 +45561,13 @@ end
 			end)
 		end
 	end
+api2.RagdollKill2 = function(arg)
+	local char, root, hum = api2.Char2(arg)
+	if root and hum and hum.Health > 0 and api2.SNO2(root) then
+		api2.Ragdoll2(char)
+		api2.Kill2(arg)
+	end
+end
 
 	api2.Void2 = function(arg)
 		local targetChar, targetRoot, targetHum = api2.Char2(arg)
@@ -46633,6 +46640,45 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 			end
 		end,
 	})
+
+	local ragdollKillBox2 = Tbl15.Target2:AddLeftGroupbox("Ragdoll Kill 2", "skull")
+	local rkToken2 = 0
+
+	ragdollKillBox2:AddToggle("LoopRagdollKill2", {
+		Text = "래그돌킬",
+		Default = false,
+		Callback = function(state)
+			featureState2.RagdollKill2 = state
+			rkToken2 += 1
+			if not state then
+				return
+			end
+			local token = rkToken2
+			task.spawn(function()
+				while featureState2.RagdollKill2 and rkToken2 == token do
+					for _, plr in ipairs(api2.GetTargets2(false, sharedState2.SelectedPlayers2)) do
+						if not featureState2.RagdollKill2 or rkToken2 ~= token then
+							break
+						end
+						pcall(api2.RagdollKill2, plr)
+					end
+					task.wait()
+				end
+			end)
+		end,
+	})
+
+	ragdollKillBox2:AddButton({
+		Text = "래그돌 킬 (단일)",
+		Func = function()
+			task.spawn(function()
+				for _, plr in ipairs(api2.GetTargets2(false, sharedState2.SelectedPlayers2)) do
+					pcall(api2.RagdollKill2, plr)
+				end
+			end)
+		end,
+	})
+
 end
 
 
