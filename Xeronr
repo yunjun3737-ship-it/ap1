@@ -45337,8 +45337,8 @@ end
 		return ("%s%s (@%s)"):format(plr.DisplayName, arg2 and "\n" or "", plr.Name)
 	end
 
-	api.Ragdoll = function(arg)
-	if not arg or not arg.Parent or sharedState.States.Ragdolling then
+	api2.Ragdoll2 = function(arg)
+	if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
 		return
 	end
 	local head = arg:FindFirstChild("Head")
@@ -45347,15 +45347,15 @@ end
 	humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
 
 	if humanoid and humanoid.Value == false then
-		sharedState.States.Ragdolling = true
-		local ragdollRSC = toysFolder:FindFirstChild("RagdollRSC") or api.SpawnToy("PalletLightBrown")
+		sharedState2.States2.Ragdolling2 = true
+		local ragdollRSC = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
 		local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
 		local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
-		if not main or not api.SNO(soundPart) then
-			sharedState.States.Ragdolling = false
-			return api.DestroyToy(ragdollRSC)
+		if not main or not api2.SNO2(soundPart) then
+			sharedState2.States2.Ragdolling2 = false
+			return api2.DestroyToy2(ragdollRSC)
 		end
-		ragdollRSC.Name = "RagdollRSC"
+		ragdollRSC.Name = "RagdollRSC2"
 
 		for _, child in pairs(ragdollRSC:GetChildren()) do
 			if child:IsA("BasePart") then
@@ -45364,16 +45364,16 @@ end
 			end
 		end
 
-		if not main:FindFirstChild("RagdollBP") then
+		if not main:FindFirstChild("RagdollBP2") then
 			local bodyPosition = Instance.new("BodyPosition")
-			bodyPosition.Name = "RagdollBP"
+			bodyPosition.Name = "RagdollBP2"
 			bodyPosition.D = 1500
 			bodyPosition.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 			bodyPosition.Position = Vector3.new(0, 100000, 0)
 			bodyPosition.Parent = main
 		end
 
-		local ragdollBP = main:FindFirstChild("RagdollBP")
+		local ragdollBP = main:FindFirstChild("RagdollBP2")
 		if ragdollBP then
 			ragdollBP.MaxForce = Vector3.zero
 		end
@@ -45389,7 +45389,7 @@ end
 					break
 				end
 				toggle = -toggle
-				local targetCf = api.PredictCFrame and api.PredictCFrame(torso) or torso.CFrame
+				local targetCf = api2.PredictCFrame2 and api2.PredictCFrame2(torso) or torso.CFrame
 				soundPart.CFrame = targetCf * CFrame.new(0, toggle * 0.35, 0)
 				soundPart.AssemblyLinearVelocity = Vector3.new(0, -250, 0)
 				soundPart.AssemblyAngularVelocity = Vector3.new(toggle * 120, 0, toggle * 120)
@@ -45412,7 +45412,7 @@ end
 			ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
 		end
 
-		sharedState.States.Ragdolling = false
+		sharedState2.States2.Ragdolling2 = false
 		return humanoid.Value
 	end
 end
