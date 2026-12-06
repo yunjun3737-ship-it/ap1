@@ -45337,50 +45337,86 @@ end
 		return ("%s%s (@%s)"):format(plr.DisplayName, arg2 and "\n" or "", plr.Name)
 	end
 
-	api2.Ragdoll2 = function(arg)
-	if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
+	api.Ragdoll = function(arg)
+	if not arg or not arg.Parent or sharedState.States.Ragdolling then
 		return
 	end
 	local head = arg:FindFirstChild("Head")
 	local torso = head and arg:FindFirstChild("Torso")
 	local humanoid = torso and arg:FindFirstChild("Humanoid")
-	local ragdolled = humanoid and humanoid:FindFirstChild("Ragdolled")
-	if ragdolled and ragdolled.Value == false then
-		sharedState2.States2.Ragdolling2 = true
-		local pallet = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
-		local soundPart = pallet and pallet:WaitForChild("SoundPart", 0.5)
-		local main = soundPart and pallet:WaitForChild("Main", 0.5)
-		if not main or not api2.SNO2(soundPart) then
-			sharedState2.States2.Ragdolling2 = false
-			return api2.DestroyToy2(pallet)
+	humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
+
+	if humanoid and humanoid.Value == false then
+		sharedState.States.Ragdolling = true
+		local ragdollRSC = toysFolder:FindFirstChild("RagdollRSC") or api.SpawnToy("PalletLightBrown")
+		local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
+		local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
+		if not main or not api.SNO(soundPart) then
+			sharedState.States.Ragdolling = false
+			return api.DestroyToy(ragdollRSC)
 		end
-		pallet.Name = "RagdollRSC2"
-		for _, child in pairs(pallet:GetChildren()) do
+		ragdollRSC.Name = "RagdollRSC"
+
+		for _, child in pairs(ragdollRSC:GetChildren()) do
 			if child:IsA("BasePart") then
 				child.CanCollide = false
+				child.CanTouch = true
 			end
 		end
-		if not main:FindFirstChild("RagdollBP2") then
-			local bp = Instance.new("BodyPosition")
-			bp.Name = "RagdollBP2"
-			bp.D = 1500
-			bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-			bp.Position = Vector3.new(0, 100000, 0)
-			bp.Parent = main
+
+		if not main:FindFirstChild("RagdollBP") then
+			local bodyPosition = Instance.new("BodyPosition")
+			bodyPosition.Name = "RagdollBP"
+			bodyPosition.D = 1500
+			bodyPosition.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+			bodyPosition.Position = Vector3.new(0, 100000, 0)
+			bodyPosition.Parent = main
 		end
-		local start = tick()
+
+		local ragdollBP = main:FindFirstChild("RagdollBP")
+		if ragdollBP then
+			ragdollBP.MaxForce = Vector3.zero
+		end
+
+		local now3 = tick()
+		local toggle = 1
+
 		while true do
 			soundPart.Position = torso.Position
 			soundPart.Velocity = Vector3.new(0, -10, 0)
-			if ragdolled.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - start > 0.03 then
+			for _ = 1, 6 do
+				if humanoid.Value or not main.Parent or not soundPart.Parent or not arg.Parent or not torso.Parent or not head:FindFirstChild("PartOwner") then
+					break
+				end
+				toggle = -toggle
+				local targetCf = api.PredictCFrame and api.PredictCFrame(torso) or torso.CFrame
+				soundPart.CFrame = targetCf * CFrame.new(0, toggle * 0.35, 0)
+				soundPart.AssemblyLinearVelocity = Vector3.new(0, -250, 0)
+				soundPart.AssemblyAngularVelocity = Vector3.new(toggle * 120, 0, toggle * 120)
+				RunService.Heartbeat:Wait()
+			end
+			if humanoid.Value then
 				break
 			end
-			RunService.Heartbeat:Wait()
+			task.wait(0.1)
+			if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5) then
+				continue
+			end
+			break
 		end
-		sharedState2.States2.Ragdolling2 = false
-		return ragdolled.Value
+
+		if ragdollBP and ragdollBP.Parent and soundPart and soundPart.Parent then
+			soundPart.AssemblyLinearVelocity = Vector3.zero
+			soundPart.AssemblyAngularVelocity = Vector3.zero
+			ragdollBP.Position = Vector3.new(0, 100000, 0)
+			ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		end
+
+		sharedState.States.Ragdolling = false
+		return humanoid.Value
 	end
 end
+
 
 	api2.RemoveSticky2 = function(arg, arg2)
 		if not arg or not arg.Parent then
@@ -45567,6 +45603,81 @@ end
 	if root and hum and hum.Health > 0 and api2.SNO2(root) then
 		api2.Ragdoll2(char)
 		api2.Kill2(arg)
+	end
+end
+
+featureState2.CustomKillOption2 = false
+
+api2.CreateSkyVelocity2 = function(part)
+	if not part or not part.Parent then
+		return
+	end
+	local old = part:FindFirstChild("SkyVel2")
+	if old then
+		old:Destroy()
+	end
+	local bv = Instance.new("BodyVelocity")
+	bv.Name = "SkyVel2"
+	bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+	bv.Velocity = Vector3.new(0, 9e9, 0)
+	bv.Parent = part
+	task.delay(0.5, function()
+		if bv and bv.Parent then
+			bv:Destroy()
+		end
+	end)
+end
+
+api2.CustomKillExtra2 = function(plr)
+	local _, myRoot, myHum = api2.Char2()
+	local char, root, hum = api2.Char2(plr)
+	local head = char and char:FindFirstChild("Head")
+	if not (myRoot and myHum and myHum.Health > 0 and root and head and hum and hum.Health > 0) then
+		return
+	end
+	local savedCf = myRoot.CFrame
+	for _ = 0, 35 do
+		if not root.Parent or not myRoot.Parent or hum.Health <= 0 then
+			break
+		end
+		api2.Grab2(root)
+		if api2.IsPartOwner2(root) or api2.IsNetworkOwner2(root) then
+			api2.RNO2(root)
+			task.wait()
+			api2.CreateSkyVelocity2(root)
+			break
+		else
+			local offset = root.Position.Y <= -12 and Vector3.new(0, 5, -15) or Vector3.new(0, -10, -10)
+			api2.Teleport2(myRoot, CFrame.new(root.Position + offset))
+			task.wait()
+		end
+	end
+	if myRoot and myRoot.Parent then
+		api2.Teleport2(myRoot, savedCf)
+	end
+	for _ = 0, 25 do
+		if not hum.Parent or hum.Health <= 0 then
+			break
+		end
+		if blobApi and blobApi.Kill and blobApi.Kill(plr) then
+			task.wait(0.025)
+		else
+			if api2.SNO2(root, 0.25) then
+				api2.Kill2(plr)
+			end
+			task.wait(0.025)
+		end
+	end
+end
+
+api2.RunKill2 = function(plr)
+	if featureState2.UnbypassableKill2 then
+		api2.RagdollKill2(plr)
+	else
+		api2.Kill2(plr)
+	end
+	if featureState2.CustomKillOption2 then
+		api2.CustomKillExtra2(plr)
 	end
 end
 
@@ -45910,8 +46021,9 @@ end
 		end
 		
         if methods.Kill then
-	run2("Kill2", featureState2.UnbypassableKill2 and api2.RagdollKill2 or api2.Kill2)
+	run2("Kill2", api2.RunKill2)
 end
+
 
 		if methods.Void then
 			run2("Void2", api2.Void2)
@@ -46336,6 +46448,13 @@ do
 	      	featureState2.UnbypassableKill2 = state
       	end,
     })
+killDepBox2:AddToggle("CustomKillOption2", {
+	Text = "블츠형킬로 변환",
+	Default = false,
+	Callback = function(state)
+		featureState2.CustomKillOption2 = state
+	end,
+})
 
 
 	local kickDepBox2 = methodBox2:AddDependencyGroupbox()
