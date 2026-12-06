@@ -45561,14 +45561,15 @@ end
 			end)
 		end
 	end
-api2.RagdollKill2 = function(arg)
-	local char, root, hum = api2.Char2(arg)
-	if root and hum and hum.Health > 0 and api2.SNO2(root) then
-		api2.Ragdoll2(char)
-		api2.Kill2(arg)
-	end
-end
 
+    api2.RagdollKill2 = function(arg)
+     	local char, root, hum = api2.Char2(arg)
+    	if root and hum and hum.Health > 0 and api2.SNO2(root) then
+		   api2.Ragdoll2(char)
+		   api2.Kill2(arg)
+	   end
+   end
+ 
 	api2.Void2 = function(arg)
 		local targetChar, targetRoot, targetHum = api2.Char2(arg)
 		if targetHum and targetHum.Health ~= 0 and targetRoot and api2.GetMagnitude2(workspace.SpawnLocation, targetRoot) < 15000 and api2.SNO2(targetRoot) then
@@ -46090,10 +46091,12 @@ end
 			end,
 		})
 	end
-task.spawn(function()
-	local tracked = {}
+			
 
-	local function setRepRoot2(part, val)  
+task.spawn(function()
+local tracked = {}
+
+local function setRepRoot2(part, val)  
 		if not part or not featureState2.EKI2 then  
 			return  
 		end  
@@ -46109,14 +46112,10 @@ task.spawn(function()
 		local char, root, hum = api2.Char2(plr)  
 		if root then  
 			local ap = root:FindFirstChild("KickAP2")  
-			local ap2 = root:FindFirstChild("KickAP2B")  
 			local ao = root:FindFirstChild("KickAO2")  
 			local weldHRP = root:FindFirstChild("WeldHRP")  
 			if ap then  
 				ap:Destroy()  
-			end  
-			if ap2 then  
-				ap2:Destroy()  
 			end  
 			if ao then  
 				ao:Destroy()  
@@ -46191,31 +46190,14 @@ task.spawn(function()
 							if not (root and hum and torso and hum.Health > 0) then  
 								cleanupTarget2(plr)  
 							else  
-								local kickPos = getKickPos2(myRoot, i, #list)
-								local pinY = kickPos.Y
-								local toCenter = myRoot.Position - kickPos
-								toCenter = Vector3.new(toCenter.X, 0, toCenter.Z)
-								local perp
-								if toCenter.Magnitude < 0.01 then
-									perp = Vector3.new(2.5, 0, 0)
-								else
-									local u = toCenter.Unit
-									perp = Vector3.new(-u.Z, 0, u.X) * 2.5
-								end
-								local kickPosA = Vector3.new(kickPos.X + perp.X, pinY, kickPos.Z + perp.Z)
-								local kickPosB = Vector3.new(kickPos.X - perp.X, pinY, kickPos.Z - perp.Z)
-
+								local kickPos = getKickPos2(myRoot, i, #list)  
 								local ap = root:FindFirstChild("KickAP2")  
-								local ap2 = root:FindFirstChild("KickAP2B")
 								local ao = root:FindFirstChild("KickAO2")  
 								local weldHRP = root:FindFirstChild("WeldHRP")  
 
-								if not ap or not ao or not ap2 then  
+								if not ap or not ao then  
 									if ap then  
 										ap:Destroy()  
-									end  
-									if ap2 then  
-										ap2:Destroy()  
 									end  
 									if ao then  
 										ao:Destroy()  
@@ -46224,15 +46206,8 @@ task.spawn(function()
 									ap.Name = "KickAP2"  
 									ap.D = 200  
 									ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)  
-									ap.Position = kickPosA
+									ap.Position = kickPos  
 									ap.Parent = root  
-
-									ap2 = Instance.new("BodyPosition")
-									ap2.Name = "KickAP2B"
-									ap2.D = 200
-									ap2.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-									ap2.Position = kickPosB
-									ap2.Parent = root
 
 									ao = Instance.new("BodyGyro")  
 									ao.Name = "KickAO2"  
@@ -46245,8 +46220,7 @@ task.spawn(function()
 								if weldHRP then  
 									weldHRP.Enabled = false  
 								end  
-								ap.Position = kickPosA
-								ap2.Position = kickPosB
+								ap.Position = kickPos  
 
 								local inRange = api2.GetMagnitude2(myRoot, root) <= 33  
 								local owned = inRange or api2.SNO2(root)  
@@ -46256,11 +46230,10 @@ task.spawn(function()
 										api2.Teleport2(root, kickPos)  
 									end  
 									api2.Grab2(root)  
-									api2.Grab2(root)
 
 									local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2  
 									if fastMode then  
-										task.delay(0.005, api2.RNO2, root)  
+										task.delay(0.008, api2.RNO2, root)  
 									elseif configValues2.NKDelayMode2 == "Normal" then  
 										task.spawn(function()  
 											task.wait()  
@@ -46300,6 +46273,8 @@ task.spawn(function()
 end)
 
 end
+
+
 do
 	local selectedPlayers2 = sharedState2.SelectedPlayers2
 	api2.CreatePlayerDropdown2(tbl15.Target2:AddLeftGroupbox("블롭 없는", "circle-user-round"), "Target2", selectedPlayers2)
