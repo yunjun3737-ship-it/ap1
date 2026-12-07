@@ -47120,13 +47120,6 @@ api2.IsPartOwner2 = function(arg)
 	return false
 end
 
-api2.IsProtectedPlayer2 = function(arg, arg2)
-	local protected = sharedState2.AdminImmune2[arg] == true
-	if not protected then
-		protected = arg2 == true and featureState2.WhitelistedBypass2 and sharedState2.Whitelisted2[arg] == true
-	end
-	return protected
-end
 
 api2.GetCustomVelocity2 = function(arg)
 	local now = os.clock()
@@ -47141,11 +47134,11 @@ api2.GetCustomVelocity2 = function(arg)
 		return data.Linear
 	end
 	local raw = (pos - data.Position) / dt
-	if dt > 0.3 or raw.Magnitude > 450 then
+	if dt > 0.25 or raw.Magnitude > 300 then
 		data.Linear = Vector3.zero
 	else
-		data.Linear = data.Linear:Lerp(raw, 1 - math.exp(-dt * 70))
-		if data.Linear.Magnitude < 0.02 then
+		data.Linear = data.Linear:Lerp(raw, 1 - math.exp(-dt * 40))
+		if data.Linear.Magnitude < 0.05 then
 			data.Linear = Vector3.zero
 		end
 	end
@@ -47159,8 +47152,8 @@ api2.PredictCFrame2 = function(arg, arg2)
 	if not featureState2.PositionPrediction2 then
 		return cf
 	end
-	local ping = math.clamp(localPlayer:GetNetworkPing(), 0, 0.42)
-	return cf + api2.GetCustomVelocity2(arg) * (ping * 1.1)
+	local ping = math.clamp(localPlayer:GetNetworkPing(), 0, 0.35)
+	return cf + api2.GetCustomVelocity2(arg) * ping
 end
 
 api2.Grab2 = function(arg, arg2)
@@ -47202,6 +47195,7 @@ api2.FindNicePart2 = function(arg)
 	sharedState2.GrabbableParts2[arg] = fallback
 	return fallback
 end
+
 	api2.GetInventory2 = function(arg)
 		local spawned = workspace:FindFirstChild(arg.Name .. "SpawnedInToys")
 		local plotInv = nil
