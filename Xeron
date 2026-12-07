@@ -48064,6 +48064,169 @@ end
 			end
 		end
 	end
+featureState2.SeatVoidGucciRG2 = false
+sharedState2.SeatVoidBusy2 = setmetatable({}, { __mode = "k" })
+
+api2.SitOnVS2 = function(seat, ejectOccupant)
+	if not seat or typeof(seat) ~= "Instance" or not seat.Parent then
+		return
+	end
+	if not (seat:IsA("VehicleSeat") or seat:IsA("Seat")) then
+		return
+	end
+	local _, myRoot, myHum = api2.Char2()
+	if not (myRoot and myHum and myHum.Parent and myHum.Health > 0) then
+		return
+	end
+	if seat.Occupant and seat.Occupant ~= myHum then
+		local occChar = seat.Occupant.Parent
+		local occRoot = occChar and occChar:FindFirstChild("HumanoidRootPart")
+		if occRoot and ejectOccupant then
+			api2.Teleport2(myRoot, CFrame.new(occRoot.CFrame.Position + Vector3.new(0, 5, 0)))
+			task.wait(0.1)
+			api2.Grab2(occRoot)
+		end
+		return
+	end
+	if replicatesignal and seat:FindFirstChild("RemoteCreateSeatWeld") then
+		pcall(replicatesignal, seat.RemoteCreateSeatWeld, myHum)
+	else
+		seat:Sit(myHum)
+	end
+end
+
+api2.GetPlayerToyModels2 = function(plr)
+	local list = {}
+	if not plr or not plr:IsA("Player") then
+		return list
+	end
+	local seen = {}
+	local function collect2(folder)
+		if not folder then
+			return
+		end
+		for _, child in ipairs(folder:GetChildren()) do
+			if child:IsA("Model") and not seen[child] then
+				local pv = child:FindFirstChild("PlayerValue")
+				if (pv and pv.Value == plr) or folder.Name == (plr.Name .. "SpawnedInToys") then
+					seen[child] = true
+					table.insert(list, child)
+				end
+			end
+		end
+	end
+	collect2(workspace:FindFirstChild(plr.Name .. "SpawnedInToys"))
+	local plotItems = workspace:FindFirstChild("PlotItems")
+	if plotItems then
+		for i = 1, 5 do
+			collect2(plotItems:FindFirstChild("Plot" .. i))
+		end
+	end
+	local inv, plotInv = api2.GetInventory2(plr)
+	collect2(inv)
+	collect2(plotInv)
+	return list
+end
+
+api2.StealVoidGucci2 = function(arg)
+	if not arg or arg == localPlayer or api2.IsProtectedPlayer2(arg) then
+		return false
+	end
+	local _, myRoot, myHum = api2.Char2()
+	if not (myRoot and myHum and myHum.Parent and myHum.Health > 0) then
+		return false
+	end
+
+	local gucciToggle = toggles and toggles.GucciAntiGrab
+	local gucciOn = gucciToggle and gucciToggle.Value == true
+	if configValues2.PauseGucciRG2 and gucciOn and gucciToggle then
+		gucciOn = false
+		gucciToggle:SetValue(false)
+		task.delay(3, function()
+			if configValues2.PauseGucciRG2 and gucciToggle and not gucciToggle.Value then
+				gucciToggle:SetValue(true)
+			end
+		end)
+	end
+	if gucciOn then
+		return false
+	end
+
+	local toys = api2.GetPlayerToyModels2(arg)
+	local didAny = false
+
+	for _, model in ipairs(toys) do
+		if unloaded2 or not myRoot.Parent or myHum.Health <= 0 then
+			break
+		end
+		if model and model.Parent and not model:GetAttribute("StealOwnership2") and not sharedState2.SeatVoidBusy2[model] then
+			local seat = model:FindFirstChildOfClass("VehicleSeat")
+			if seat and seat.Parent then
+				sharedState2.SeatVoidBusy2[model] = true
+				local savedCf = myRoot.CFrame
+				local seated = false
+
+				for _ = 0, 60 do
+					if unloaded2 or not model.Parent or not seat.Parent or model:GetAttribute("StealOwnership2") or myHum.Health <= 0 then
+						break
+					end
+					api2.SitOnVS2(seat, true)
+					if seat.Occupant == myHum then
+						seated = true
+						break
+					end
+					task.wait(0.001)
+				end
+
+				if seated then
+					didAny = true
+					while not unloaded2 and model.Parent and seat.Parent and not model:GetAttribute("StealOwnership2") and myHum.Health > 0 do
+						workspace.FallenPartsDestroyHeight = -500
+						api2.Teleport2(myRoot, CFrame.new(0, -490, 0))
+						model:PivotTo(CFrame.new(0, -490, 0))
+						task.wait()
+						myHum:ChangeState(Enum.HumanoidStateType.Jumping)
+
+						local reSeated = false
+						for _ = 1, 60 do
+							task.wait(0.001)
+							if unloaded2 or not model.Parent or not seat.Parent or model:GetAttribute("StealOwnership2") or myHum.Health <= 0 then
+								break
+							end
+							api2.SitOnVS2(seat, true)
+							if seat.Occupant == myHum then
+								reSeated = true
+								break
+							end
+						end
+
+						if not reSeated then
+							break
+						end
+					end
+					workspace.FallenPartsDestroyHeight = featureState2.DestroyVoid2 and (0 / 0) or -100
+				end
+
+				for _ = 0, 5 do
+					if myHum and myHum.Parent and myHum.SeatPart then
+						myHum:ChangeState(Enum.HumanoidStateType.Jumping)
+					end
+					if myRoot and myRoot.Parent then
+						api2.Teleport2(myRoot, savedCf)
+					end
+					task.wait(0.002)
+				end
+
+				if model and model.Parent then
+					model:SetAttribute("StealOwnership2", true)
+				end
+				sharedState2.SeatVoidBusy2[model] = nil
+			end
+		end
+	end
+
+	return didAny
+end
 
 	api2.DeleteSeatables2 = function(arg)
 		local _, myRoot, myHum = api2.Char2()
@@ -48247,8 +48410,12 @@ end
 			run2("Void2", api2.Void2)
 		end
 		if methods["Remove Gucci"] then
-			run2("Remove Gucci2", api2.RemoveGucci2)
-		end
+	run2("Remove Gucci2", api2.RemoveGucci2)
+	if featureState2.SeatVoidGucciRG2 then
+		run2("Steal Void Gucci2", api2.StealVoidGucci2)
+	end
+end
+
 		if methods["Break Holdable"] then
 			run2("Break Holdable2", api2.EatAntiInput2)
 		end
@@ -48666,6 +48833,7 @@ do
 	      	featureState2.UnbypassableKill2 = state
       	end,
     })
+
 killDepBox2:AddToggle("CustomKillOption2", {
 	Text = "블츠형킬로 변환",
 	Default = false,
@@ -48924,7 +49092,27 @@ kickDepBox2:AddToggle("InvisibleTeleportation", {
 	local rgDepBox2 = methodBox2:AddDependencyGroupbox()
 	rgDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Remove Gucci" } })
 	rgDepBox2:AddDivider("리무브 구찌 타입")
-
+rgDepBox2:AddToggle("SeatVoidGucciRG2", {
+	Text = "구찌 파괴(어떤경우에도)",
+	Default = false,
+	Tooltip = "타겟의 블롭맨·트랙터 등 VehicleSeat에 강제 탑승해 보이드로 떨어뜨립니다",
+	Callback = function(state)
+		featureState2.SeatVoidGucciRG2 = state
+	end,
+})
+--[[
+rgDepBox2:AddButton({
+	Text = "구찌 좌석 보이드 즉시 제거",
+	Tooltip = "Target 2에서 선택된 플레이어의 구찌 좌석을 즉시 탑승 후 보이드로 제거합니다",
+	Func = function()
+		task.spawn(function()
+			for _, plr in ipairs(api2.GetTargets2(false, sharedState2.SelectedPlayers2)) do
+				pcall(api2.StealVoidGucci2, plr)
+			end
+		end)
+	end,
+})
+]]
 	rgDepBox2:AddToggle("RagdollInRG2", {
 		Text = "플레이어 브래이커 [무한 래그돌]",
 		Default = false,
@@ -52139,6 +52327,545 @@ SpiderLegsDetailBox:AddSlider("SpiderLegsStepHeight", {
 	Tooltip = "걸을 때 발이 지면에서 들어 올려지는 높이를 설정합니다.",
 	Callback = function(p644)
 		SpiderLegs.stepHeight = p644
+	end,
+})
+PS = game:GetService("Players")
+W = game:GetService("Workspace")
+RS = game:GetService("ReplicatedStorage")
+
+LocalPlayer = PS.LocalPlayer
+
+_G.MaxBombs = 1
+_G.DynamicSpeedEnabled = false
+_G.ManualMissileSpeed = 100
+_G.TargetBFollow = ""
+_G.MissilT = false
+
+SafeGetC = function(p35, p36, p37)
+	if not p35 then
+		return nil
+	end
+
+	return p35:WaitForChild(p36, p37 or 3)
+end
+
+SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
+InPlotValue = SafeGetC(LocalPlayer, "InPlot")
+ToysLimitCap = SafeGetC(LocalPlayer, "ToysLimitCap")
+UsedToyPoints = SafeGetC(LocalPlayer, "UsedToyPoints")
+BombEvents = SafeGetC(RS, "BombEvents")
+GrabEventsFolder = SafeGetC(RS, "GrabEvents")
+SetNetworkOwnerRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "SetNetworkOwner")
+MenuToysF = SafeGetC(RS, "MenuToys")
+SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
+DeleteToyRE = MenuToysF and SafeGetC(MenuToysF, "DestroyToy")
+
+setupRocketCharacter = function()
+	local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
+	local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+	_G.UniversalPlayerRoot = HumanoidRootPart
+	_G.UniversalPlayerHumanoid = Humanoid
+	_G.UniverChar = Character
+end
+
+task.spawn(setupRocketCharacter)
+LocalPlayer.CharacterAdded:Connect(setupRocketCharacter)
+
+task.spawn(function()
+	W.Plots.DescendantAdded:Connect(function(descendant)
+		if descendant.Name == "Value" and tostring(descendant.Parent) == "ThisPlotsOwners" and descendant.Value == LocalPlayer.Name then
+			_G.PlotPlayerIsOwner = descendant.Parent.Parent.Parent
+
+			local plotName = tostring(_G.PlotPlayerIsOwner)
+
+			SpawnedInToysFolder = W.PlotItems[plotName]
+
+			local connection = InPlotValue.Changed:Connect(function(inPlot)
+				if inPlot then
+					if descendant.Parent then
+						SpawnedInToysFolder = W.PlotItems[plotName]
+					end
+				else
+					SpawnedInToysFolder = W[LocalPlayer.Name .. "SpawnedInToys"]
+				end
+			end)
+
+			descendant:GetPropertyChangedSignal("Parent"):Connect(function()
+				if not descendant.Parent then
+					connection:Disconnect()
+					SpawnedInToysFolder = W[LocalPlayer.Name .. "SpawnedInToys"]
+					_G.PlotPlayerIsOwner = nil
+				end
+			end)
+		end
+	end)
+end)
+
+lookAt = function(p106, p107)
+	local Unit = (p107 - p106).Unit
+	local vector3 = Vector3.new(0, 1, 0)
+	local v334 = Unit:Cross(vector3)
+	local v335 = v334:Cross(Unit)
+
+	return CFrame.fromMatrix(p106, v334, v335)
+end
+
+CheckNetworkOwnerShipOnPart = function(p128, p129)
+	if typeof(p128) == "Instance" then
+		if p128:FindFirstChild("PartOwner") and p128.PartOwner.Value == LocalPlayer.Name then
+			if p129 then
+				return p128.PartOwner
+			end
+
+			return true
+		end
+	end
+end
+
+SNOWshipOnce = function(p134)
+	if typeof(p134) ~= "Instance" then
+		return
+	end
+
+	local v384 = LocalPlayer:DistanceFromCharacter(p134.Position)
+
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if CheckNetworkOwnerShipOnPart(p134) then
+				return true
+			end
+
+			if v384 <= 30 and SetNetworkOwnerRE then
+				SetNetworkOwnerRE:FireServer(p134, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p134.Position))
+			end
+		end
+	end
+end
+
+ToyFirstSeen = ToyFirstSeen or setmetatable({}, {
+	__mode = "k"
+})
+LastToyDeleteRequest = LastToyDeleteRequest or setmetatable({}, {
+	__mode = "k"
+})
+
+RequestDeleteToy = function(p72)
+	local now = os.clock()
+
+	if LastToyDeleteRequest[p72] and now - LastToyDeleteRequest[p72] < 1 then
+		return
+	end
+
+	LastToyDeleteRequest[p72] = now
+
+	if DeleteToyRE then
+		DeleteToyRE:FireServer(p72)
+	end
+end
+
+CheckToyLimit = function(p73, p74, p75)
+	if not UsedToyPoints or not ToysLimitCap then
+		return false
+	end
+
+	local v145 = p73 or 0
+	local v146 = (UsedToyPoints.Value + v145) / ToysLimitCap.Value > 1
+
+	if v146 and p74 then
+		if typeof(p75) == "table" and SpawnedInToysFolder then
+			local now = os.clock()
+
+			for _, child in pairs(SpawnedInToysFolder:GetChildren()) do
+				if child:IsA("Model") and not (table.find(p75, child.Name) or child:GetAttribute("Connected2")) then
+					ToyFirstSeen[child] = ToyFirstSeen[child] or now
+
+					if now - ToyFirstSeen[child] >= 1 and (UsedToyPoints.Value + v145) / ToysLimitCap.Value > 1 then
+						RequestDeleteToy(child)
+					end
+				end
+			end
+		end
+	end
+
+	return v146
+end
+
+DoesPlayerHasThisToy = function(p78)
+	if LocalPlayer:FindFirstChild("PlayerGui") then
+		if LocalPlayer.PlayerGui:FindFirstChild("MenuGui") then
+			if LocalPlayer.PlayerGui.MenuGui:FindFirstChild("Menu") then
+				if LocalPlayer.PlayerGui.MenuGui.Menu:FindFirstChild("TabContents") then
+					if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents:FindFirstChild("Toys") then
+						if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys:FindFirstChild("Contents") then
+							return LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys.Contents:FindFirstChild(p78)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+ToysQueue = ToysQueue or {}
+ToysQueueTime = ToysQueueTime or setmetatable({}, {
+	__mode = "k"
+})
+
+RemoveToyFromQueueList = function(p76)
+	local Name = typeof(p76) == "Instance" and p76.Name or typeof(p76) == "string" and p76 or nil
+
+	if Name then
+		for i = #ToysQueue, 1, -1 do
+			if ToysQueue[i][1] == Name then
+				table.remove(ToysQueue, i)
+			end
+		end
+	end
+end
+
+PruneToysQueue = function(p77)
+	local now = os.clock()
+
+	for i = #ToysQueue, 1, -1 do
+		local v155 = ToysQueueTime[ToysQueue[i]]
+
+		if v155 and p77 < now - v155 then
+			table.remove(ToysQueue, i)
+		end
+	end
+end
+
+if SpawnedInToysFolder then
+	SpawnedInToysFolder.ChildAdded:Connect(RemoveToyFromQueueList)
+end
+
+SpawnToyCooldown = os.clock()
+
+SpawnToy = function(p94)
+	local v288 = p94[1]
+	local v289 = false
+
+	if InPlotValue and InPlotValue.Value then
+		if _G.PlotPlayerIsOwner then
+			local PlotArea = W.Plots[tostring(_G.PlotPlayerIsOwner)]:FindFirstChild("PlotArea")
+			local partsInPart = W:GetPartsInPart(PlotArea)
+
+			for _, v in pairs(partsInPart) do
+				if v:IsA("BasePart") and v.Parent then
+					if v.Parent:FindFirstChildOfClass("Humanoid") then
+						if PS:GetPlayerFromCharacter(v.Parent) == LocalPlayer then
+							v289 = true
+
+							break
+						end
+					end
+				end
+			end
+		end
+
+		if not v289 then
+			return
+		end
+	end
+
+	if not DoesPlayerHasThisToy(v288) then
+		return
+	end
+
+	local function v297(p95)
+		for k, v in pairs(ToysQueue) do
+			if v[1] == p95 then
+				ToysQueue[k] = p94
+				ToysQueueTime[p94] = os.clock()
+
+				return k
+			end
+		end
+	end
+
+	PruneToysQueue(5)
+
+	local v300 = v297(v288)
+
+	if v300 then
+		if v300 == #ToysQueue then
+			v289 = true
+		else
+			p94 = ToysQueue[#ToysQueue]
+			v289 = true
+		end
+	else
+		table.insert(ToysQueue, 1, p94)
+		ToysQueueTime[p94] = os.clock()
+	end
+
+	if os.clock() - SpawnToyCooldown < 0.15 then
+		return
+	end
+
+	if v289 then
+		if typeof(p94) == "table" and SpawnToyRF then
+			task.spawn(function()
+				SpawnToyRF:InvokeServer(unpack(p94))
+			end)
+		end
+
+		SpawnToyCooldown = os.clock()
+	end
+end
+
+RocketTrajectoryBox = tbl15.Spider:AddLeftGroupbox("로켓 궤적 추적 (Rocket Trajectory)")
+
+RocketTrajectoryBox:AddDropdown("RocketTarget", {
+	SpecialType = "Player",
+	ExcludeLocalPlayer = true,
+	Text = "타겟 플레이어 (Target)",
+	Tooltip = "미사일이 추적할 대상 플레이어를 선택합니다.",
+	Callback = function(targetPlayer)
+		if typeof(targetPlayer) == "Instance" then
+			_G.TargetBFollow = targetPlayer.Name
+		else
+			_G.TargetBFollow = tostring(targetPlayer or "")
+		end
+	end,
+})
+
+RocketTrajectoryBox:AddToggle("RocketTrajectory", {
+	Text = "로켓 궤적 추적 (Let's go Crazy!)",
+	Default = false,
+	Tooltip = "미사일(BombMissile)을 소환해 타겟을 공중에서 선회 추적하며 폭격합니다.",
+	Callback = function(p324)
+		_G.MissilT = p324
+
+		if p324 then
+			task.spawn(function()
+				local n18 = 0
+				local t50 = {}
+				local t51 = {}
+				local BombExplode = BombEvents and BombEvents:FindFirstChild("BombExplode")
+
+				while _G.MissilT do
+					task.wait(0.015)
+
+					local UniversalPlayerRoot = _G.UniversalPlayerRoot
+					local _GTargetBFollow = PS:FindFirstChild(_G.TargetBFollow)
+					local HumanoidRootPart = _GTargetBFollow and _GTargetBFollow.Character and _GTargetBFollow.Character:FindFirstChild("HumanoidRootPart")
+
+					table.clear(t50)
+
+					if SpawnedInToysFolder then
+						for _, child in ipairs(SpawnedInToysFolder:GetChildren()) do
+							if child.Name == "BombMissile" then
+								table.insert(t50, child)
+
+								if not t51[child] then
+									t51[child] = {}
+								end
+							end
+						end
+					end
+
+					for k in pairs(t51) do
+						if not k or not k.Parent then
+							t51[k] = nil
+						end
+					end
+
+					if _G.MaxBombs > #t50 and UniversalPlayerRoot and tick() - n18 > 0.3 then
+						n18 = tick()
+
+						if not CheckToyLimit(10) then
+							SpawnToy({
+								"BombMissile",
+								UniversalPlayerRoot.CFrame * CFrame.new(math.random(-15, 15), math.random(0, 10), 20),
+								(Vector3.new(0, -145.14599609375, 0))
+							}, true)
+						end
+					end
+
+					for _, v in ipairs(t50) do
+						local v1256 = t51[v]
+
+						if not v1256.Cached then
+							local Body = v:FindFirstChild("Body")
+							local PrimaryPart = v.PrimaryPart
+							local Thruster = v:FindFirstChild("Thruster")
+							local PartHitDetector = v:FindFirstChild("PartHitDetector")
+
+							if not Body or not PrimaryPart then
+								continue
+							end
+
+							if not Thruster or not PartHitDetector then
+								continue
+							end
+
+							v1256.Body = Body
+							v1256.PrimaryPart = PrimaryPart
+							v1256.Thruster = Thruster
+							v1256.HitDetector = PartHitDetector
+							v1256.SwaySpeed = math.random(15, 40) / 10
+							v1256.SwayX = math.random(-40, 40)
+							v1256.SwayY = math.random(-10, 30)
+							v1256.SwayZ = math.random(-40, 40)
+							v1256.CurrentSpeed = _G.ManualMissileSpeed
+
+							local LookPart = v:FindFirstChild("LookPart")
+
+							if LookPart then
+								v1256.LookPart = LookPart
+								v1256.AlignO = LookPart:FindFirstChild("AlignO")
+								v1256.AlignP = LookPart:FindFirstChild("AlignP")
+							end
+
+							v1256.Cached = true
+						end
+
+						local Body = v1256.Body
+						local PrimaryPart = v1256.PrimaryPart
+						local Thruster = v1256.Thruster
+						local HitDetector = v1256.HitDetector
+						local LookPart = v1256.LookPart
+
+						if not LookPart then
+							LookPart = Instance.new("Part")
+							LookPart.Name = "LookPart"
+							LookPart.Size = Vector3.zero
+							LookPart.CFrame = PrimaryPart.CFrame * CFrame.new(0, 2, 0) * CFrame.Angles(math.rad(90), 0, 0)
+							LookPart.Transparency = 1
+							LookPart.CanCollide = false
+							LookPart.CanQuery = false
+							LookPart.Parent = v
+
+							local WeldConstraint = Instance.new("WeldConstraint")
+
+							WeldConstraint.Part0 = PrimaryPart
+							WeldConstraint.Part1 = LookPart
+							WeldConstraint.Parent = LookPart
+
+							local Attachment = Instance.new("Attachment", LookPart)
+							local AlignOrientation = Instance.new("AlignOrientation")
+
+							AlignOrientation.Name = "AlignO"
+							AlignOrientation.Attachment0 = Attachment
+							AlignOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
+							AlignOrientation.RigidityEnabled = true
+							AlignOrientation.Parent = LookPart
+
+							local AlignPosition = Instance.new("AlignPosition")
+
+							AlignPosition.Name = "AlignP"
+							AlignPosition.Attachment0 = Attachment
+							AlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
+							AlignPosition.MaxForce = 100000
+							AlignPosition.MaxVelocity = v1256.CurrentSpeed
+							AlignPosition.Responsiveness = 60
+							AlignPosition.Parent = LookPart
+							v1256.LookPart = LookPart
+							v1256.AlignO = AlignOrientation
+							v1256.AlignP = AlignPosition
+						end
+
+						if Body and PrimaryPart and LookPart and UniversalPlayerRoot then
+							if CheckNetworkOwnerShipOnPart(Body) then
+								local AlignO = v1256.AlignO
+								local AlignP = v1256.AlignP
+
+								if not v1256.Teleported then
+									HitDetector.CanTouch = false
+
+									for _, child in ipairs(v:GetChildren()) do
+										if child:IsA("BasePart") then
+											child.CanCollide = false
+										end
+									end
+
+									v1256.Teleported = true
+									PrimaryPart.CFrame += Vector3.new(0, math.random(140, 160), 0)
+									Body.AssemblyLinearVelocity = Vector3.zero
+									Body.AssemblyAngularVelocity = Vector3.zero
+								end
+
+								if AlignO and HumanoidRootPart then
+									local Position = LookPart.Position
+									local Position2 = HumanoidRootPart.Position
+									local Magnitude = (Position - Position2).Magnitude
+
+									if not (Magnitude <= 3.5) or v1256.Exploded then
+										if _G.DynamicSpeedEnabled then
+											v1256.CurrentSpeed += 0.05 + math.clamp(Magnitude / 500, 0, 1)
+										else
+											v1256.CurrentSpeed = _G.ManualMissileSpeed
+										end
+
+										AlignP.MaxVelocity = v1256.CurrentSpeed
+
+										local v1278 = math.clamp(Magnitude / 60, 0, 1)
+										local v1279 = tick() * v1256.SwaySpeed
+										local position = Position2 + Vector3.new(math.sin(v1279) * v1256.SwayX * v1278, math.cos(v1279) * v1256.SwayY * v1278, math.sin(v1279 + 1.5) * v1256.SwayZ * v1278)
+
+										AlignO.CFrame = CFrame.lookAt(Position, position)
+										AlignP.Position = position
+										Thruster.VectorForce.Enabled = false
+									else
+										v1256.Exploded = true
+
+										if BombExplode then
+											BombExplode:FireServer({
+												Model = v,
+												Hitbox = HitDetector,
+												PositionPart = Body
+											}, Position)
+										end
+									end
+								end
+							elseif (UniversalPlayerRoot.Position - Body.Position).Magnitude > 31 then
+								if DeleteToyRE then
+									DeleteToyRE:FireServer(v)
+								end
+							else
+								SNOWshipOnce(Body)
+							end
+						end
+					end
+				end
+			end)
+		end
+	end,
+})
+
+RocketTrajectoryBox:AddSlider("RocketAmount", {
+	Text = "미사일 개수",
+	Default = 1,
+	Min = 1,
+	Max = 15,
+	Rounding = 0,
+	Tooltip = "동시에 유지할 최대 미사일 개수를 설정합니다.",
+	Callback = function(p325)
+		_G.MaxBombs = p325
+	end,
+})
+
+RocketTrajectoryBox:AddToggle("RocketDynamicSpeed", {
+	Text = "가속 모드",
+	Default = false,
+	Tooltip = "타겟과의 거리에 따라 미사일 속도가 점점 빨라집니다.",
+	Callback = function(p326)
+		_G.DynamicSpeedEnabled = p326
+	end,
+})
+
+RocketTrajectoryBox:AddSlider("RocketMissileSpeed", {
+	Text = "미사일 속도",
+	Default = 100,
+	Min = 10,
+	Max = 500,
+	Rounding = 0,
+	Tooltip = "미사일의 기본 비행 속도를 설정합니다.",
+	Callback = function(p327)
+		_G.ManualMissileSpeed = p327
 	end,
 })
 
