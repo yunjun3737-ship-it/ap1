@@ -47938,107 +47938,120 @@ end
 		gucciSeatCache2[arg] = nil
 	end
 
-	api2.RemoveGucci2 = function(arg)
-		local myChar, myRoot, myHum = api2.Char2()
-		local _, targetRoot, targetHum = api2.Char2(arg)
-		local inv, plotInv = api2.GetInventory2(arg)
-		local gucciToggle = toggles and toggles.GucciAntiGrab
-		local gucciOn = gucciToggle and gucciToggle.Value == true
+	
+				
 
-		if configValues2.PauseGucciRG2 and gucciOn and gucciToggle then
-			gucciOn = false
-			gucciToggle:SetValue(false)
-			task.delay(3, function()
-				if configValues2.PauseGucciRG2 and gucciToggle and not gucciToggle.Value then
-					gucciToggle:SetValue(true)
+		api2.RemoveGucci2 = function(arg)
+	local myChar, myRoot, myHum = api2.Char2()
+	local _, targetRoot, targetHum = api2.Char2(arg)
+	local inv, plotInv = api2.GetInventory2(arg)
+	local gucciToggle = toggles and toggles.GucciAntiGrab
+	local gucciOn = gucciToggle and gucciToggle.Value == true
+
+	if configValues2.PauseGucciRG2 and gucciOn and gucciToggle then
+		gucciOn = false
+		gucciToggle:SetValue(false)
+		task.delay(3, function()
+			if configValues2.PauseGucciRG2 and gucciToggle and not gucciToggle.Value then
+				gucciToggle:SetValue(true)
+			end
+		end)
+	end
+
+	if gucciOn or not (myHum and myHum.Health > 0 and myRoot and inv) then
+		return false
+	end
+
+	local function clearSeat2(seat)
+		if not (seat and seat.Parent) or gucciSeatBusy2[seat] or gucciSeatCache2[seat] then
+			return
+		end
+		if (seat:IsA("VehicleSeat") or seat:IsA("Seat")) and not seat.Occupant then
+			gucciSeatBusy2[seat] = true
+			if featureState2.RagdollInRG2 and targetRoot then
+				api2.SNO2(targetRoot, 1.5)
+			end
+			if myHum.Sit then
+				myHum.Sit = false
+				task.wait(0.1)
+			end
+			local start = tick()
+			local welded = false
+			local ctrlRemoved = false
+
+			api2.SetRuntimeConnection2(seat, myChar.ChildAdded, true, function(child)
+				if child:IsA("LocalScript") and child.Name:lower():find("control") then
+					child.Enabled = false
+					child:Destroy()
+					ctrlRemoved = true
+				end
+			end)
+
+			local conn = seat.ChildAdded:Connect(function(child)
+				if child.Name == "SeatWeld" then
+					child.Enabled = false
+					child:Destroy()
+					welded = true
+				end
+			end)
+
+			while true do
+				seat:Sit(myHum)
+				waitAtLeast2()
+				if welded or tick() - start > 0.5 or not seat.Parent or myHum.Health <= 0 or unloaded2 then
+					break
+				end
+			end
+
+			myHum.Sit = false
+			if welded then
+				local start2 = tick()
+				while not ctrlRemoved and not unloaded2 and myChar.Parent and myHum.Health > 0 and tick() - start2 < 0.5 do
+					task.wait()
+				end
+			end
+
+			api2.SetRuntimeConnection2(seat, nil, false)
+			gucciSeatBusy2[seat] = nil
+
+			if not welded then
+				myHum.Sit = true
+				task.wait(0.05)
+				myHum.Sit = false
+				conn:Disconnect()
+				return
+			end
+
+			gucciSeatCache2[seat] = true
+			conn:Disconnect()
+			local watchConn
+			watchConn = seat.ChildAdded:Connect(function(child)
+				local _, curRoot = api2.Char2()
+				if child.Name == "SeatWeld" and child.Part1 ~= curRoot then
+					gucciSeatCache2[seat] = nil
+					watchConn:Disconnect()
 				end
 			end)
 		end
+	end
 
-		if gucciOn or not (myHum and myHum.Health > 0 and myRoot and inv) then
-			return false
-		end
+	local seatPart = targetHum and targetHum.SeatPart
+	if seatPart and not targetHum.Sit then
+		gucciSeatCache2[seatPart] = nil
+		return clearSeat2(seatPart)
+	end
 
-		local function clearSeat2(seat)
-			if not (seat and seat.Parent) or gucciSeatBusy2[seat] or gucciSeatCache2[seat] then
-				return
-			end
-			if (seat:IsA("VehicleSeat") or seat:IsA("Seat")) and not seat.Occupant then
-				gucciSeatBusy2[seat] = true
-				if featureState2.RagdollInRG2 and targetRoot then
-					api2.SNO2(targetRoot, 1.5)
-				end
-				if myHum.Sit then
-					myHum.Sit = false
-					task.wait(0.1)
-				end
-				local start = tick()
-				local welded = false
-				local ctrlRemoved = false
-
-				api2.SetRuntimeConnection2(seat, myChar.ChildAdded, true, function(child)
-					if child:IsA("LocalScript") and child.Name:lower():find("control") then
-						child.Enabled = false
-						child:Destroy()
-						ctrlRemoved = true
-					end
-				end)
-
-				local conn = seat.ChildAdded:Connect(function(child)
-					if child.Name == "SeatWeld" then
-						child.Enabled = false
-						child:Destroy()
-						welded = true
-					end
-				end)
-
-				while true do
-					seat:Sit(myHum)
-					waitAtLeast2()
-					if welded or tick() - start > 0.5 or not seat.Parent or myHum.Health <= 0 or unloaded2 then
-						break
-					end
-				end
-
-				myHum.Sit = false
-				if welded then
-					local start2 = tick()
-					while not ctrlRemoved and not unloaded2 and myChar.Parent and myHum.Health > 0 and tick() - start2 < 0.5 do
-						task.wait()
-					end
-				end
-
-				api2.SetRuntimeConnection2(seat, nil, false)
-				gucciSeatBusy2[seat] = nil
-
-				if not welded then
-					myHum.Sit = true
-					task.wait(0.05)
-					myHum.Sit = false
-					conn:Disconnect()
-					return
-				end
-
-				gucciSeatCache2[seat] = true
-				conn:Disconnect()
-				local watchConn
-				watchConn = seat.ChildAdded:Connect(function(child)
-					local _, curRoot = api2.Char2()
-					if child.Name == "SeatWeld" and child.Part1 ~= curRoot then
-						gucciSeatCache2[seat] = nil
-						watchConn:Disconnect()
-					end
-				end)
+	for _, item in inv:GetChildren() do
+		if item:IsA("Model") then
+			local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
+			if seat then
+				clearSeat2(seat)
 			end
 		end
+	end
 
-		local seatPart = targetHum and targetHum.SeatPart
-		if seatPart and not targetHum.Sit then
-			gucciSeatCache2[seatPart] = nil
-			return clearSeat2(seatPart)
-		end
-
-		for _, item in inv:GetChildren() do
+	if plotInv then
+		for _, item in plotInv:GetChildren() do
 			if item:IsA("Model") then
 				local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
 				if seat then
@@ -48046,18 +48059,9 @@ end
 				end
 			end
 		end
-
-		if plotInv then
-			for _, item in plotInv:GetChildren() do
-				if item:IsA("Model") then
-					local seat = item:FindFirstChildWhichIsA("VehicleSeat") or item:FindFirstChildWhichIsA("Seat")
-					if seat then
-						clearSeat2(seat)
-					end
-				end
-			end
-		end
 	end
+end
+
 featureState2.SeatVoidGucciRG2 = false
 sharedState2.SeatVoidBusy2 = setmetatable({}, { __mode = "k" })
 
