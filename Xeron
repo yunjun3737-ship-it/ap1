@@ -39036,7 +39036,425 @@ Antis:AddDropdown("AGTDropdown", {
 		configValues.AGType = agType
 	end,
 })
-	
+
+
+do
+PS = game:GetService("Players")
+RS = game:GetService("ReplicatedStorage")
+CAS = game:GetService("ContextActionService")
+R = game:GetService("RunService")
+
+LocalPlayer = PS.LocalPlayer
+
+_G.AntiGrab = false
+_G.AntiGrabWF = false
+PlayerWhoIsHolding = nil
+AntiGrabC = nil
+
+DisconnectAll = function(p34)
+	if typeof(p34) == "table" then
+		for _, v in pairs(p34) do
+			if typeof(v) == "RBXScriptConnection" then
+				v:Disconnect()
+			end
+		end
+
+		table.clear(p34)
+	end
+end
+
+SafeGetC = function(p35, p36, p37)
+	if not p35 then
+		warn("SafeGet: parent é nil ao procurar '" .. p36 .. "'")
+
+		return nil
+	end
+
+	local v55 = p35:WaitForChild(p36, p37 or 3)
+
+	if not v55 then
+		warn("SafeGet: '" .. p36 .. "' não foi encontrado após " .. (p37 or 3) .. " segundos.")
+	end
+
+	return v55
+end
+
+IsNetworkOwner = function(p27)
+	if p27 and p27.AssemblyRootPart then
+		return not p27:IsGrounded() and p27.AssemblyRootPart.ReceiveAge == 0
+	end
+
+	return false
+end
+
+FriendWhitelistTable = {}
+
+IsFriend = function(p117)
+	if table.find(FriendWhitelistTable, p117) then
+		return true
+	end
+end
+
+syncFriend = function(player)
+	if player == LocalPlayer then
+		return
+	end
+
+	local ok, isFr = pcall(function()
+		return player:IsFriendsWith(LocalPlayer.UserId)
+	end)
+
+	if ok and isFr and not table.find(FriendWhitelistTable, player.Name) then
+		table.insert(FriendWhitelistTable, player.Name)
+	end
+end
+
+task.spawn(function()
+	for _, player in ipairs(PS:GetPlayers()) do
+		syncFriend(player)
+	end
+end)
+
+PS.PlayerAdded:Connect(syncFriend)
+PS.PlayerRemoving:Connect(function(player)
+	local idx = table.find(FriendWhitelistTable, player.Name)
+
+	if idx then
+		table.remove(FriendWhitelistTable, idx)
+	end
+end)
+
+AdminStatesTable = {}
+ValidAdminStates = {
+	AntiGrab = true,
+	Protection = true
+}
+
+SetAdminState = function(p211, p212, p213)
+	if not p211 or not p212 then
+		return
+	end
+
+	if not ValidAdminStates[p212] then
+		return
+	end
+
+	if not AdminStatesTable[p211] then
+		AdminStatesTable[p211] = {
+			AntiGrab = false,
+			Protection = false
+		}
+	end
+
+	AdminStatesTable[p211][p212] = p213
+end
+
+GetAdminState = function(p214, p215)
+	if p214 and p215 then
+		local v705 = AdminStatesTable[p214]
+
+		if type(v705) == "table" then
+			return v705[p215]
+		end
+
+		return false
+	end
+
+	return false
+end
+
+GetRank = function(p96, p97)
+	if not (typeof(p96) == "Instance" and p96.Parent) then
+		return
+	end
+
+	local now = os.clock()
+	local attribute = p96:GetAttribute("LastTimeRankUpdate") or 0
+
+	if now - attribute < 300 then
+		local now2 = os.clock()
+
+		while true do
+			if p96:GetAttribute("Rank") == nil and p96.Parent then
+				if os.clock() - now2 < 5 then
+					task.wait()
+
+					continue
+				end
+
+				break
+			end
+
+			break
+		end
+
+		return p96:GetAttribute("Rank")
+	end
+
+	p96:SetAttribute("LastTimeRankUpdate", now)
+
+	local n4 = 0
+	local s2 = "Common"
+	local ok, result2 = pcall(function()
+		return p96:GetRankInGroup(p97)
+	end)
+
+	if ok then
+		n4 = result2
+	end
+
+	local ok3, result3 = pcall(function()
+		return p96:GetRoleInGroup(p97)
+	end)
+
+	if ok3 then
+		s2 = result3
+	end
+
+	local s3 = "Common"
+
+	if n4 == 255 then
+		s3 = "Leader"
+	elseif n4 == 4 then
+		if s2 == "High Rank Admin" then
+			s3 = "High Rank Admin"
+		end
+	elseif n4 == 3 then
+		s3 = "Low Rank Admin"
+	elseif n4 == 2 then
+		s3 = "Goon"
+	end
+
+	p96:SetAttribute("Rank", s3)
+
+	return s3
+end
+
+verifyDev = function(p98)
+	local playerFromCharacter
+	local v314, v315
+
+	if typeof(p98) ~= "Instance" then
+		v314 = false
+
+		if playerFromCharacter then
+			v315 = GetRank(playerFromCharacter, 16168861)
+
+			if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
+				v314 = true
+
+				if not GetAdminState(playerFromCharacter.Name, "Protection") then
+					v314 = false
+				end
+			end
+
+			return v314
+		end
+
+		return
+	end
+
+	local ok = not (not not p98:IsA("Model") and not not p98:FindFirstChildOfClass("Humanoid"))
+
+	if not ok then
+		ok = not PS:GetPlayerFromCharacter(p98)
+	end
+
+	if ok then
+		if not p98:IsA("Player") then
+			return
+		end
+
+		playerFromCharacter = p98
+		v314 = false
+
+		if playerFromCharacter then
+			v315 = GetRank(playerFromCharacter, 16168861)
+
+			if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
+				v314 = true
+
+				if not GetAdminState(playerFromCharacter.Name, "Protection") then
+					v314 = false
+				end
+			end
+
+			return v314
+		end
+
+		return
+	end
+
+	playerFromCharacter = PS:GetPlayerFromCharacter(p98)
+	v314 = false
+
+	if playerFromCharacter then
+		v315 = GetRank(playerFromCharacter, 16168861)
+
+		if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
+			v314 = true
+
+			if not GetAdminState(playerFromCharacter.Name, "Protection") then
+				v314 = false
+			end
+		end
+
+		return v314
+	end
+end
+
+InjectBasicCommands = function(p235)
+	if p235 ~= LocalPlayer and verifyDev(p235) then
+		SetAdminState(p235.Name, "AntiGrab", false)
+		SetAdminState(p235.Name, "Protection", true)
+	end
+end
+
+for _, player in ipairs(PS:GetPlayers()) do
+	task.spawn(GetRank, player, 16168861)
+end
+
+PS.PlayerAdded:Connect(function(player)
+	task.spawn(GetRank, player, 16168861)
+end)
+
+task.spawn(function()
+	for _, player in pairs(PS:GetPlayers()) do
+		task.wait(0.5)
+		InjectBasicCommands(player)
+	end
+
+	PS.PlayerAdded:Connect(InjectBasicCommands)
+end)
+
+CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
+RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
+StruggleEvent = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "Struggle")
+BeingHeld = SafeGetC(LocalPlayer, "IsHeld")
+
+antiGrabCharConns = {}
+
+setupAntiGrabCharacter = function()
+	DisconnectAll(antiGrabCharConns)
+
+	local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
+	local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+	_G.UniversalPlayerRoot = HumanoidRootPart
+	_G.UniversalPlayerHumanoid = Humanoid
+	_G.UniverChar = Character
+
+	antiGrabCharConns[#antiGrabCharConns + 1] = Character.DescendantAdded:Connect(function(descendant)
+		if descendant.Name == "PartOwner" then
+			PlayerWhoIsHolding = tostring(descendant.Value)
+		end
+	end)
+
+	antiGrabCharConns[#antiGrabCharConns + 1] = Humanoid.Changed:Connect(function(p1008)
+		if p1008 == "Sit" and Humanoid.Sit == true then
+			if Humanoid.SeatPart == nil and _G.AntiGrab and BeingHeld and BeingHeld.Value then
+				Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+				Humanoid.Sit = false
+			end
+		end
+	end)
+end
+
+task.spawn(setupAntiGrabCharacter)
+LocalPlayer.CharacterAdded:Connect(setupAntiGrabCharacter)
+
+if BeingHeld then
+	BeingHeld.Changed:Connect(function(p1000)
+		if p1000 == true and _G.AntiGrab then
+			local v3938 = PS:FindFirstChild(PlayerWhoIsHolding)
+
+			if not v3938 then
+				return
+			end
+
+			if _G.AntiGrabWF and IsFriend(v3938.Name) then
+				return
+			end
+
+			if verifyDev(v3938) then
+				return
+			end
+
+			local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+			local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart", 5)
+			local Humanoid = Character:WaitForChild("Humanoid", 5)
+			local Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
+
+			if not HumanoidRootPart or not Humanoid or not Ragdolled then
+				return
+			end
+
+			if BeingHeld.Value then
+				if typeof(AntiGrabC) == "RBXScriptConnection" then
+					return
+				end
+
+				local n62 = 0
+				local connection2 = R.RenderStepped:Connect(function(dt)
+					local MoveDirection = Humanoid.MoveDirection
+
+					if MoveDirection.Magnitude > 0 then
+						HumanoidRootPart.CFrame += MoveDirection * 16 * dt
+					end
+				end)
+
+				AntiGrabC = R.Heartbeat:Connect(function()
+					if BeingHeld.Value then
+						HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+						HumanoidRootPart.Anchored = true
+						Humanoid.Sit = false
+						Humanoid.AutoRotate = true
+						Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+						Ragdolled.Value = false
+						CAS:UnbindAction("JumpRemover")
+
+						if math.clamp(LocalPlayer:GetNetworkPing() * 2, 0, 0.1) <= os.clock() - n62 then
+							if StruggleEvent then
+								StruggleEvent:FireServer(LocalPlayer)
+							end
+
+							if RagdollRemote then
+								RagdollRemote:FireServer(HumanoidRootPart, 0)
+							end
+
+							n62 = os.clock()
+						end
+					else
+						HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+						HumanoidRootPart.Anchored = false
+						AntiGrabC:Disconnect()
+						connection2:Disconnect()
+						AntiGrabC = nil
+						connection2 = nil
+					end
+				end)
+			end
+		end
+	end)
+end
+
+Antis:AddToggle("AntiGrabVV", {
+			Text = "안티 그랩 (블츠)",
+			Default = false,
+			Tooltip = "다른 플레이어가 나를 잡지 못하게 막아주며 잡혔을 때 즉시 풀어줍니다.",
+			Callback = function(antiGrab)
+				_G.AntiGrab = antiGrab
+
+				if antiGrab and not verifyDev(PlayerWhoIsHolding) then
+					if StruggleEvent then
+						StruggleEvent:FireServer(LocalPlayer)
+					end
+				end
+			end,
+		})
+
+end
 	
 	 
 do
@@ -40410,6 +40828,1323 @@ end
 
 do
 Antis:AddDivider("안티 오너쉽 스팸 계열")
+
+PS = game:GetService("Players")
+W = game:GetService("Workspace")
+RS = game:GetService("ReplicatedStorage")
+R = game:GetService("RunService")
+StatsService = game:GetService("Stats")
+
+LocalPlayer = PS.LocalPlayer
+
+_G.AntiOwnershipSpam = true
+
+DisconnectAll = function(p34)
+	if typeof(p34) == "table" then
+		for _, v in pairs(p34) do
+			if typeof(v) == "RBXScriptConnection" then
+				v:Disconnect()
+			end
+		end
+
+		table.clear(p34)
+	end
+end
+
+SafeGetC = function(p35, p36, p37)
+	if not p35 then
+		warn("SafeGet: parent é nil ao procurar '" .. p36 .. "'")
+
+		return nil
+	end
+
+	local v55 = p35:WaitForChild(p36, p37 or 3)
+
+	if not v55 then
+		warn("SafeGet: '" .. p36 .. "' não foi encontrado após " .. (p37 or 3) .. " segundos.")
+	end
+
+	return v55
+end
+
+WaitForChildrenAddedOnce = function(p38, p39, p40)
+	if typeof(p38) ~= "Instance" then
+		return
+	end
+
+	local v56 = p39 or 1
+	local now = tick()
+	local connection
+
+	local function v59()
+		if v56 <= tick() - now then
+			if connection then
+				connection:Disconnect()
+			end
+
+			p40(p38:GetChildren())
+		end
+	end
+
+	connection = p38.ChildAdded:Connect(function()
+		now = tick()
+		task.delay(v56, v59)
+	end)
+
+	if #p38:GetChildren() > 0 then
+		now = tick()
+		task.delay(v56, v59)
+	end
+end
+
+ping = function()
+	return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+end
+
+lookAt = function(p106, p107)
+	local Unit = (p107 - p106).Unit
+	local vector3 = Vector3.new(0, 1, 0)
+	local v334 = Unit:Cross(vector3)
+	local v335 = v334:Cross(Unit)
+
+	return CFrame.fromMatrix(p106, v334, v335)
+end
+
+predictPos = function(p50)
+	local AssemblyLinearVelocity = p50.AssemblyLinearVelocity
+
+	if AssemblyLinearVelocity.Magnitude < 2 then
+		return p50.Position
+	end
+
+	local v91 = (ping() or 0) / 1000 * 0.8 + 0.05
+
+	return p50.Position + AssemblyLinearVelocity * v91 + Vector3.new(0, -workspace.Gravity * 0.5, 0) * v91 * v91 * 0.5
+end
+
+fsearch = function(p8, p9, p10)
+	local now = os.clock()
+
+	while p8.Parent do
+		local v26 = p8:FindFirstChild(p9)
+
+		if v26 then
+			return v26
+		end
+
+		if (p10 or 30) <= os.clock() - now then
+			return false
+		end
+
+		task.wait()
+	end
+
+	return false
+end
+
+GetDestroyFrameToyNumber = function(p5)
+	local MenuGui = PS.LocalPlayer.PlayerGui:FindFirstChild("MenuGui")
+
+	if not MenuGui then
+		return nil
+	end
+
+	local Contents = MenuGui:FindFirstChild("Menu") and MenuGui.Menu:FindFirstChild("TabContents") and MenuGui.Menu.TabContents:FindFirstChild("ToyDestroy") and MenuGui.Menu.TabContents.ToyDestroy:FindFirstChild("Contents")
+
+	if not Contents then
+		return nil
+	end
+
+	local v17 = p5 * -1
+
+	for _, child in ipairs(Contents:GetChildren()) do
+		if child:IsA("Frame") then
+			if child.LayoutOrder == v17 then
+				return child
+			end
+		end
+	end
+
+	return nil
+end
+
+CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
+RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
+SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
+InPlotValue = SafeGetC(LocalPlayer, "InPlot")
+GrabEventsFolder = SafeGetC(RS, "GrabEvents")
+SetNetworkOwnerRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "SetNetworkOwner")
+MenuToysF = SafeGetC(RS, "MenuToys")
+SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
+DeleteToyRE = MenuToysF and SafeGetC(MenuToysF, "DestroyToy")
+
+IsNetworkOwner = function(p27)
+	if p27 and p27.AssemblyRootPart then
+		return not p27:IsGrounded() and p27.AssemblyRootPart.ReceiveAge == 0
+	end
+
+	return false
+end
+
+CheckNetworkOwnerShipOnPlayer = function(p124, p125)
+	if typeof(p124) == "Instance" then
+		if p124:IsA("Player") and p124.Character then
+			if p124.Character:FindFirstChild("Head") then
+				if p124.Character.Head:FindFirstChild("PartOwner") and p124.Character.Head.PartOwner.Value == LocalPlayer.Name then
+					if p125 then
+						return p124.Character.Head.PartOwner
+					end
+
+					return true
+				end
+			end
+		end
+	end
+end
+
+CheckNetworkOwnerShipOnPart = function(p128, p129)
+	if typeof(p128) == "Instance" then
+		if p128:FindFirstChild("PartOwner") and p128.PartOwner.Value == LocalPlayer.Name then
+			if p129 then
+				return p128.PartOwner
+			end
+
+			return true
+		end
+	end
+end
+
+SNOWship = function(p130)
+	if p130 and typeof(p130) == "Instance" then
+		local v383 = LocalPlayer:DistanceFromCharacter(p130.Position)
+
+		if LocalPlayer.Character then
+			if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v383 <= 30 then
+				SetNetworkOwnerRE:FireServer(p130, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p130.Position))
+			end
+		end
+	end
+end
+
+SNOWshipOnce = function(p134)
+	if typeof(p134) ~= "Instance" then
+		return
+	end
+
+	local v384 = LocalPlayer:DistanceFromCharacter(p134.Position)
+
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if CheckNetworkOwnerShipOnPart(p134) then
+				return true
+			end
+
+			if v384 <= 30 then
+				SetNetworkOwnerRE:FireServer(p134, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p134.Position))
+			end
+		end
+	end
+end
+
+IsPlayerInsideSafeZone = function(p131)
+	if typeof(p131) == "Instance" and p131:IsA("Player") then
+		if p131:FindFirstChild("InPlot") and p131.InPlot.Value then
+			return true
+		end
+	end
+end
+
+GetPlayerCharacter = function()
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+				return LocalPlayer.Character
+			end
+		end
+	end
+end
+
+GetPlayerCFrame = function()
+	return _G.UniversalPlayerRoot.CFrame
+end
+
+Getdistancefromcharacter = function(p154)
+	return LocalPlayer:DistanceFromCharacter(p154)
+end
+
+_G.TP_Priority = -math.huge
+TeleportingF_Var = false
+TeleportId = 0
+
+TeleportPlayer = function(p148, p149, p150, p151, p152)
+	local tpPriority = tonumber(p149) or 0
+
+	if p152 == nil then
+		p152 = true
+	end
+
+	if TeleportingF_Var and tpPriority < _G.TP_Priority then
+		return
+	end
+
+	local v419 = GetPlayerCharacter()
+	local HumanoidRootPart = v419 and v419:FindFirstChild("HumanoidRootPart")
+	local Humanoid = v419 and v419:FindFirstChildOfClass("Humanoid")
+
+	if not v419 or not HumanoidRootPart or not Humanoid or typeof(p148) ~= "CFrame" then
+		return
+	end
+
+	TeleportId += 1
+	TeleportingF_Var = true
+	_G.TP_Priority = tpPriority
+	TeleportResetDeadline = os.clock() + 2
+
+	if not TeleportResetThread then
+		TeleportResetThread = task.spawn(function()
+			while os.clock() < TeleportResetDeadline do
+				task.wait(TeleportResetDeadline - os.clock())
+			end
+
+			TeleportResetThread = nil
+			_G.TP_Priority = -math.huge
+			TeleportingF_Var = false
+		end)
+	end
+
+	HumanoidRootPart.CFrame = HumanoidRootPart.CFrame.Rotation + p148.Position
+	_G.LastValidCFrame = HumanoidRootPart.CFrame
+
+	if Humanoid.SeatPart == nil or tostring(Humanoid.SeatPart.Parent) ~= "CreatureBlobman" then
+		Humanoid.Sit = false
+	end
+
+	if _G.IsCharacterInRagdoll then
+		for _, child in pairs(v419:GetChildren()) do
+			if child.Name == "Head" or child.Name == "Right Arm" or child.Name == "Left Arm" or child.Name == "Left Leg" or child.Name == "Right Leg" or child.Name == "Torso" then
+				child.CFrame = HumanoidRootPart.CFrame
+			end
+		end
+	end
+
+	if p152 then
+		HumanoidRootPart.Velocity = Vector3.new(HumanoidRootPart.Velocity.X, 0, HumanoidRootPart.Velocity.Z)
+	end
+end
+
+GroupCollisionData = {}
+
+SetCollisionObjectOff = function(p417)
+	if not p417:IsA("Model") or p417:GetAttribute("ObjectCollisions") then
+		return
+	end
+
+	local function v1555(p418)
+		local t60 = {}
+
+		for _, descendant in ipairs(p418:GetDescendants()) do
+			if descendant:IsA("BasePart") then
+				table.insert(t60, descendant)
+			end
+		end
+
+		return t60
+	end
+
+	p417:SetAttribute("ObjectCollisions", true)
+
+	local t61 = {}
+	local t62 = {}
+	local v1561 = v1555(p417)
+
+	local function v1562(p419)
+		if t61[p419] ~= nil then
+			return
+		end
+
+		t61[p419] = p419.CanCollide
+		p419.CanCollide = false
+
+		local connection = p419:GetPropertyChangedSignal("CanCollide"):Connect(function()
+			if p419.CanCollide then
+				p419.CanCollide = false
+			end
+		end)
+
+		table.insert(t62, connection)
+	end
+
+	for _, v in ipairs(v1561) do
+		v1562(v)
+	end
+
+	table.insert(t62, p417.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("BasePart") then
+			v1562(descendant)
+		end
+	end))
+	table.insert(GroupCollisionData, {
+		Model = p417,
+		OldValues = t61,
+		Connections = t62
+	})
+
+	local connection
+
+	connection = p417.Destroying:Connect(function()
+		for _, v in ipairs(t62) do
+			v:Disconnect()
+		end
+
+		for i, v in ipairs(GroupCollisionData) do
+			if v.Model == p417 then
+				table.remove(GroupCollisionData, i)
+			end
+		end
+
+		connection:Disconnect()
+	end)
+	table.insert(t62, connection)
+end
+
+SetCollisionObjectOn = function(p420)
+	if not p420:IsA("Model") or not p420:GetAttribute("ObjectCollisions") then
+		return
+	end
+
+	for i, v in ipairs(GroupCollisionData) do
+		if v.Model == p420 then
+			for _, connection in ipairs(v.Connections) do
+				connection:Disconnect()
+			end
+
+			for k, oldValue in pairs(v.OldValues) do
+				if k and k.Parent then
+					k.CanCollide = oldValue
+				end
+			end
+
+			p420:SetAttribute("ObjectCollisions", false)
+			table.remove(GroupCollisionData, i)
+
+			return
+		end
+	end
+end
+
+ToysQueue = {}
+ToysQueueTime = setmetatable({}, {
+	__mode = "k"
+})
+
+RemoveToyFromQueueList = function(p76)
+	local Name = typeof(p76) == "Instance" and p76.Name or typeof(p76) == "string" and p76 or nil
+
+	if Name then
+		for i = #ToysQueue, 1, -1 do
+			if ToysQueue[i][1] == Name then
+				table.remove(ToysQueue, i)
+			end
+		end
+	end
+end
+
+PruneToysQueue = function(p77)
+	local now = os.clock()
+
+	for i = #ToysQueue, 1, -1 do
+		local v155 = ToysQueueTime[ToysQueue[i]]
+
+		if v155 and p77 < now - v155 then
+			table.remove(ToysQueue, i)
+		end
+	end
+end
+
+if SpawnedInToysFolder then
+	SpawnedInToysFolder.ChildAdded:Connect(RemoveToyFromQueueList)
+end
+
+DoesPlayerHasThisToy = function(p78)
+	if LocalPlayer:FindFirstChild("PlayerGui") then
+		if LocalPlayer.PlayerGui:FindFirstChild("MenuGui") then
+			if LocalPlayer.PlayerGui.MenuGui:FindFirstChild("Menu") then
+				if LocalPlayer.PlayerGui.MenuGui.Menu:FindFirstChild("TabContents") then
+					if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents:FindFirstChild("Toys") then
+						if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys:FindFirstChild("Contents") then
+							return LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys.Contents:FindFirstChild(p78)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+SpawnToyCooldown = os.clock()
+
+SpawnToy = function(p94)
+	local v288 = p94[1]
+	local v289 = false
+
+	if InPlotValue and InPlotValue.Value then
+		if _G.PlotPlayerIsOwner then
+			local PlotArea = W.Plots[tostring(_G.PlotPlayerIsOwner)]:FindFirstChild("PlotArea")
+			local partsInPart = W:GetPartsInPart(PlotArea)
+
+			for _, v in pairs(partsInPart) do
+				if v:IsA("BasePart") and v.Parent then
+					if v.Parent:FindFirstChildOfClass("Humanoid") then
+						if PS:GetPlayerFromCharacter(v.Parent) == LocalPlayer then
+							v289 = true
+
+							break
+						end
+					end
+				end
+			end
+		end
+
+		if not v289 then
+			return
+		end
+	end
+
+	if not DoesPlayerHasThisToy(v288) then
+		return
+	end
+
+	local function v297(p95)
+		for k, v in pairs(ToysQueue) do
+			if v[1] == p95 then
+				ToysQueue[k] = p94
+				ToysQueueTime[p94] = os.clock()
+
+				return k
+			end
+		end
+	end
+
+	PruneToysQueue(5)
+
+	local v300 = v297(v288)
+
+	if v300 then
+		if v300 == #ToysQueue then
+			v289 = true
+		else
+			p94 = ToysQueue[#ToysQueue]
+			v289 = true
+		end
+	else
+		table.insert(ToysQueue, 1, p94)
+		ToysQueueTime[p94] = os.clock()
+	end
+
+	if os.clock() - SpawnToyCooldown < 0.15 then
+		return
+	end
+
+	if v289 then
+		if typeof(p94) == "table" then
+			task.spawn(function()
+				SpawnToyRF:InvokeServer(unpack(p94))
+			end)
+		end
+
+		SpawnToyCooldown = os.clock()
+	end
+end
+
+SitOnVS = function(p21, p22, p23)
+	if not p21 then
+		return
+	end
+
+	if not (typeof(p21) == "Instance" and p21:IsA("VehicleSeat") or not not p21:IsA("Seat") and p21.Parent) then
+		return
+	end
+
+	if typeof(_G.UniversalPlayerHumanoid) == "Instance" then
+		if _G.UniversalPlayerHumanoid:IsA("Humanoid") and _G.UniversalPlayerHumanoid.Parent and _G.UniversalPlayerHumanoid.Health > 0 then
+			if p21.Occupant then
+				local Occupant = p21.Occupant
+
+				if Occupant ~= _G.UniversalPlayerHumanoid then
+					local Parent = Occupant.Parent
+					local HumanoidRootPart = Parent and Parent:FindFirstChild("HumanoidRootPart")
+
+					if HumanoidRootPart and p22 == true then
+						TeleportPlayer(CFrame.new(HumanoidRootPart.CFrame.Position + Vector3.new(0, 5, 0)))
+						task.wait(0.1)
+						SNOWshipOnce(HumanoidRootPart)
+					end
+
+					return
+				end
+			end
+
+			if replicatesignal then
+				replicatesignal(p21.RemoteCreateSeatWeld, _G.UniversalPlayerHumanoid)
+			else
+				p21:Sit(_G.UniversalPlayerHumanoid)
+			end
+
+			return
+		end
+	end
+end
+
+CheckBlobman = function(p260)
+	if typeof(p260) == "Instance" and p260.Name == "CreatureBlobman" and p260:FindFirstChild("VehicleSeat") and p260.Parent and p260:FindFirstChild("LeftDetector") and p260:FindFirstChild("RightDetector") then
+		return true
+	end
+end
+
+_blobmanRunning = false
+_blobmanDestroyConn = nil
+
+GetBlobmanV2 = function()
+	if _blobmanRunning then
+		return nil
+	end
+
+	_blobmanRunning = true
+
+	local ok, result2 = pcall(function()
+		if not CheckBlobman(BlobmanV2) then
+			for _, child in pairs(SpawnedInToysFolder:GetChildren()) do
+				if child.Name == "CreatureBlobman" and child ~= gucci_toy then
+					BlobmanV2 = child
+				end
+			end
+
+			if not BlobmanV2 then
+				SpawnToy({
+					"CreatureBlobman",
+					CFrame.new(0, 50, 0),
+					(Vector3.new(0, 0, 0))
+				}, true)
+				task.wait(0.1)
+			end
+
+			if CheckBlobman(BlobmanV2) then
+				if _blobmanDestroyConn then
+					_blobmanDestroyConn:Disconnect()
+				end
+
+				_blobmanDestroyConn = BlobmanV2.Destroying:Connect(function()
+					BlobmanV2 = nil
+					_blobmanDestroyConn = nil
+				end)
+
+				local VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+
+				if VehicleSeat then
+					local v164 = false
+					local now = tick()
+
+					while tick() - now < 7 do
+						R.Heartbeat:Wait()
+
+						if VehicleSeat.Occupant then
+							if VehicleSeat.Occupant:IsDescendantOf(W) then
+								_G.UniversalPlayerHumanoid.Health = 0
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+								_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+
+								if not v164 and RagdollRemote then
+									RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
+									v164 = true
+								end
+
+								if not _G.UniversalPlayerHumanoid.SeatPart then
+									_G.UniversalPlayerHumanoid.Sit = false
+								end
+
+								VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+								fireproximityprompt(VehicleSeat.ProximityPrompt)
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+
+								continue
+							end
+						else
+							_G.UniversalPlayerHumanoid.Health = 0
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+							_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+
+							if not v164 and RagdollRemote then
+								RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
+								v164 = true
+							end
+
+							if not _G.UniversalPlayerHumanoid.SeatPart then
+								_G.UniversalPlayerHumanoid.Sit = false
+							end
+
+							VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+							fireproximityprompt(VehicleSeat.ProximityPrompt)
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+
+							continue
+						end
+
+						break
+					end
+				end
+			end
+		end
+
+		local ok = not CheckBlobman(BlobmanV2)
+		local VehicleSeat
+
+		if not ok then
+			VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+			ok = not VehicleSeat
+		end
+
+		local PrimaryPart, v169, Value, LowResImage, TextLabel, BodyVelocity
+
+		if ok then
+			if CheckBlobman(BlobmanV2) then
+				PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+
+				if PrimaryPart then
+					BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
+					v169 = fsearch(BlobmanV2, "ThisToysNumber")
+					Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
+					LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+
+					if LowResImage and not LowResImage:FindFirstChild("ToyType") then
+						TextLabel = Instance.new("TextLabel")
+						TextLabel.Name = "ToyType"
+						TextLabel.Position = UDim2.new(0, 0, 0, 0)
+						TextLabel.Size = UDim2.new(1, 0, 1, 0)
+						TextLabel.BackgroundTransparency = 1
+						TextLabel.Text = "Seatless"
+						TextLabel.TextColor3 = Color3.new(1, 1, 1)
+						TextLabel.TextSize = 14
+						TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+						TextLabel.TextStrokeTransparency = 0
+						TextLabel.TextXAlignment = Enum.TextXAlignment.Center
+						TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+						TextLabel.Parent = LowResImage
+						BodyVelocity = Instance.new("BodyVelocity")
+						BodyVelocity.Name = "BlobmanFreeze"
+						BodyVelocity.Velocity = Vector3.zero
+						BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						BodyVelocity.P = math.huge
+						BodyVelocity.Parent = PrimaryPart
+					end
+				end
+			end
+
+			return BlobmanV2
+		end
+
+		if VehicleSeat.Occupant then
+			if not VehicleSeat.Occupant:IsDescendantOf(W) then
+				if CheckBlobman(BlobmanV2) then
+					PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+
+					if PrimaryPart then
+						BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
+						v169 = fsearch(BlobmanV2, "ThisToysNumber")
+						Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
+						LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+
+						if LowResImage and not LowResImage:FindFirstChild("ToyType") then
+							TextLabel = Instance.new("TextLabel")
+							TextLabel.Name = "ToyType"
+							TextLabel.Position = UDim2.new(0, 0, 0, 0)
+							TextLabel.Size = UDim2.new(1, 0, 1, 0)
+							TextLabel.BackgroundTransparency = 1
+							TextLabel.Text = "Seatless"
+							TextLabel.TextColor3 = Color3.new(1, 1, 1)
+							TextLabel.TextSize = 14
+							TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+							TextLabel.TextStrokeTransparency = 0
+							TextLabel.TextXAlignment = Enum.TextXAlignment.Center
+							TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+							TextLabel.Parent = LowResImage
+							BodyVelocity = Instance.new("BodyVelocity")
+							BodyVelocity.Name = "BlobmanFreeze"
+							BodyVelocity.Velocity = Vector3.zero
+							BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+							BodyVelocity.P = math.huge
+							BodyVelocity.Parent = PrimaryPart
+						end
+					end
+				end
+
+				return BlobmanV2
+			end
+		end
+
+		BlobmanV2 = nil
+
+		return nil
+	end)
+
+	_blobmanRunning = false
+
+	if ok then
+		return result2
+	end
+
+	warn("GetBlobmanV2 falhou:", result2)
+
+	return nil
+end
+
+SitOnBlobman = function(p955)
+	if p955 then
+		GetBlobmanV2()
+
+		return
+	end
+end
+
+GetBlobmanFunctions = function()
+	local Parent = _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.SeatPart and _G.UniversalPlayerHumanoid.SeatPart.Parent
+
+	if CheckBlobman(BlobmanV2) and _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.Health > 0 then
+		return BlobmanV2, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureGrab, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureDrop, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureRelease
+	end
+
+	if tostring(Parent) == "CreatureBlobman" and Parent:FindFirstChild("BlobmanSeatAndOwnerScript") then
+		return Parent, Parent.BlobmanSeatAndOwnerScript.CreatureGrab, Parent.BlobmanSeatAndOwnerScript.CreatureDrop, Parent.BlobmanSeatAndOwnerScript.CreatureRelease
+	end
+end
+
+BlobPOwnerLastPos = nil
+
+BlobPOwner = function(p956, p957, p958)
+	if not p956 or not p956.Character then
+		return
+	end
+
+	if p958 == nil then
+		p958 = true
+	end
+
+	local Character = p956.Character
+
+	IsPlayerInsideSafeZone(p956)
+
+	local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+	local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+	local Torso = Character:FindFirstChild("Torso")
+
+	if not Humanoid or not HumanoidRootPart or not Torso or not _G.UniversalPlayerRoot then
+		return
+	end
+
+	local v3606, v3607, _, v3609 = GetBlobmanFunctions()
+
+	if not v3606 then
+		SitOnBlobman(true)
+
+		return
+	end
+
+	local HumanoidRootPart2 = v3606:FindFirstChild("HumanoidRootPart")
+	local RightDetector = v3606:FindFirstChild("RightDetector")
+	local RightWeld = RightDetector and RightDetector:FindFirstChild("RightWeld")
+
+	if not HumanoidRootPart2 or not RightDetector or not RightWeld then
+		SitOnBlobman(true)
+
+		return
+	end
+
+	local Magnitude = (Torso.Position - _G.UniversalPlayerRoot.Position).Magnitude
+	local v3614 = IsNetworkOwner(HumanoidRootPart)
+
+	if not (Magnitude < 30) or v3614 then
+		if v3614 then
+			if p957 == "Kill" then
+				Humanoid.BreakJointsOnDeath = false
+				Humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+			end
+
+			if BlobPOwnerLastPos and p958 then
+				TeleportPlayer(BlobPOwnerLastPos)
+				BlobPOwnerLastPos = nil
+			end
+
+			return true
+		end
+
+		if p958 and not BlobPOwnerLastPos then
+			BlobPOwnerLastPos = GetPlayerCFrame()
+		end
+
+		TeleportPlayer(CFrame.new(predictPos(Torso)) * CFrame.new(0, 10, 0))
+	else
+		v3607:FireServer(RightDetector, HumanoidRootPart, RightWeld)
+		task.wait()
+		v3609:FireServer(RightWeld)
+	end
+end
+
+ConnectionsTF = ConnectionsTF or {}
+OutsideFToys = {
+	"Lincoln Planks",
+	"Pallets",
+	"Cubes",
+	"Furniture",
+	"Balloons",
+	"Ladders",
+	"Robloxians",
+	"Glass Boxes",
+	"Food",
+	"Large Animals",
+	"Cave",
+	"Music",
+	"Rollers",
+	"Farm",
+	"Other",
+	"🍗",
+	"NOT New",
+	"Drawers"
+}
+
+ConnectPlayersTF = function(p45, p46, p47, p48)
+	if p46 == "Add" then
+		if typeof(ConnectionsTF[p45]) == "table" then
+			return
+		end
+
+		if typeof(p47) ~= "function" then
+			return
+		end
+
+		ConnectionsTF[p45] = {}
+
+		local function v75(p49)
+			if not p49 then
+				return
+			end
+
+			local connection = p49.ChildAdded:Connect(p47)
+
+			table.insert(ConnectionsTF[p45], connection)
+
+			for _, child in ipairs(p49:GetChildren()) do
+				task.spawn(function()
+					p47(child)
+				end)
+			end
+		end
+
+		for _, player in ipairs(PS:GetPlayers()) do
+			v75(W:FindFirstChild(player.Name .. "SpawnedInToys"))
+		end
+
+		if p48 == true then
+			local connection = W.ChildAdded:Connect(function(child)
+				if table.find(OutsideFToys, child.Name) then
+					WaitForChildrenAddedOnce(child, 0.25, function()
+						v75(child)
+					end)
+				end
+			end)
+
+			table.insert(ConnectionsTF[p45], connection)
+
+			for _, v in pairs(OutsideFToys) do
+				local v84 = W:FindFirstChild(v)
+
+				if v84 then
+					v75(v84)
+				end
+			end
+		end
+
+		local PlotItems = W:FindFirstChild("PlotItems")
+
+		if PlotItems then
+			for i = 1, 5 do
+				v75(PlotItems:FindFirstChild("Plot" .. i))
+			end
+		end
+
+		local connection = workspace.ChildAdded:Connect(function(child)
+			if child:IsA("Folder") then
+				if child.Name:find("SpawnedInToys") then
+					v75(child)
+				end
+			end
+		end)
+
+		table.insert(ConnectionsTF[p45], 1, connection)
+	elseif typeof(ConnectionsTF[p45]) == "table" then
+		for _, v in ipairs(ConnectionsTF[p45]) do
+			if v and v.Disconnect then
+				v:Disconnect()
+			end
+		end
+
+		ConnectionsTF[p45] = nil
+	end
+end
+
+PlayersLastSeat = {}
+
+SetupSpySeatCharacter = function(p941, p942)
+	local Humanoid = p942:WaitForChild("Humanoid")
+
+	local function v3500()
+		local SeatPart = Humanoid.SeatPart
+
+		if SeatPart then
+			PlayersLastSeat[p941] = SeatPart
+		end
+	end
+
+	v3500()
+
+	local connection2 = Humanoid:GetPropertyChangedSignal("SeatPart"):Connect(v3500)
+
+	p942.Destroying:Connect(function()
+		if connection2 then
+			connection2:Disconnect()
+		end
+	end)
+end
+
+SetupSpyPlayerSeat = function(p943)
+	if p943.Character then
+		SetupSpySeatCharacter(p943, p943.Character)
+	end
+
+	p943.CharacterAdded:Connect(function(character)
+		SetupSpySeatCharacter(p943, character)
+	end)
+end
+
+for _, player in pairs(PS:GetPlayers()) do
+	SetupSpyPlayerSeat(player)
+end
+
+PS.PlayerAdded:Connect(SetupSpyPlayerSeat)
+PS.PlayerRemoving:Connect(function(player)
+	PlayersLastSeat[player] = nil
+end)
+
+CapturedSeatsIG = {}
+
+task.spawn(function()
+	ConnectPlayersTF("GetSeats", "Add", function(p944)
+		if p944.Name == "SantaSleigh" or p944.Name == "CreatureBlobman" or string.find(p944.Name, "Tractor") then
+			local function v3505(p945, p946, p947)
+				if not p945.Parent then
+					local v3506 = table.find(CapturedSeatsIG, p947)
+
+					if v3506 then
+						table.remove(CapturedSeatsIG, v3506)
+						p946:Disconnect()
+					end
+				end
+			end
+
+			for i = 0, 50 do
+				local VehicleSeat = p944:FindFirstChildWhichIsA("VehicleSeat")
+
+				if VehicleSeat then
+					local connection2
+					local connection3
+
+					connection2 = p944:GetPropertyChangedSignal("Parent"):Connect(function()
+						v3505(p944, connection2, VehicleSeat)
+					end)
+					connection3 = VehicleSeat:GetPropertyChangedSignal("Parent"):Connect(function()
+						v3505(VehicleSeat, connection3, VehicleSeat)
+					end)
+					table.insert(CapturedSeatsIG, VehicleSeat)
+
+					break
+				end
+
+				task.wait()
+			end
+		end
+	end, true)
+
+	local ObjectModel = workspace.Map.AlwaysHereTweenedObjects.Train.Object:FindFirstChild("ObjectModel")
+
+	if ObjectModel then
+		for _, child in pairs(ObjectModel:GetChildren()) do
+			if child:IsA("Seat") then
+				table.insert(CapturedSeatsIG, child)
+			end
+		end
+	end
+end)
+
+DestroyGucciId = 0
+DGp_CD = {}
+DestroyGucciLock = false
+_G.LastValidCFrame = nil
+
+DestroyGucci = function(p948)
+	if type(p948) == "string" or typeof(p948) == "Instance" then
+		p948 = { p948 }
+	end
+
+	if type(p948) ~= "table" then
+		return
+	end
+
+	if DestroyGucciLock then
+		return
+	end
+
+	DestroyGucciLock = true
+	DestroyGucciId += 1
+
+	for _, v in ipairs(p948) do
+		local v3520 = v
+
+		if type(v) == "string" then
+			v3520 = PS:FindFirstChild(v)
+		end
+
+		if typeof(v3520) == "Instance" and v3520:IsA("Player") and v3520 ~= LocalPlayer then
+			local v3521 = DGp_CD[v3520.UserId] or 0
+
+			if os.clock() - v3521 >= 0.1 then
+				DGp_CD[v3520.UserId] = os.clock()
+
+				local Character = v3520.Character
+				local HumanoidRootPart = Character and Character:FindFirstChild("HumanoidRootPart")
+				local UniversalPlayerHumanoid = _G.UniversalPlayerHumanoid
+				local UniversalPlayerRoot = _G.UniversalPlayerRoot
+
+				if Character and HumanoidRootPart and CheckBlobman(BlobmanV2) then
+					local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+
+					for i = 1, 10 do
+						if not BlobPOwner(v3520, nil, false) then
+							task.wait(0.05)
+
+							continue
+						end
+
+						break
+					end
+
+					for i = 0, 100 do
+						Humanoid:ChangeState("Seated")
+						task.wait()
+					end
+
+					SetNetworkOwnerRE:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
+				elseif Character and HumanoidRootPart and UniversalPlayerRoot and UniversalPlayerHumanoid then
+					local t128 = {}
+
+					table.insert(t128, R.Heartbeat:Connect(function()
+						local Character2 = LocalPlayer.Character
+						local HumanoidRootPart2 = Character2 and Character2:FindFirstChild("HumanoidRootPart")
+
+						if HumanoidRootPart2 then
+							if not _G.LastValidCFrame then
+								_G.LastValidCFrame = HumanoidRootPart2.CFrame
+
+								return
+							end
+
+							if (HumanoidRootPart2.Position - _G.LastValidCFrame.Position).Magnitude > 100 then
+								HumanoidRootPart2.CFrame = _G.LastValidCFrame
+							else
+								_G.LastValidCFrame = HumanoidRootPart2.CFrame
+							end
+						else
+							_G.LastValidCFrame = nil
+						end
+					end))
+
+					local function v3532(p949)
+						if p949 and p949.Parent then
+							local u3533 = false
+							local WeldConstraint = p949:FindFirstChild("WeldConstraint")
+
+							if WeldConstraint then
+								WeldConstraint:Destroy()
+							end
+
+							local thread = task.delay(0.1, function()
+								for i = 0, 30 do
+									if p949.Occupant == UniversalPlayerHumanoid then
+										break
+									end
+
+									SitOnVS(p949)
+									task.wait()
+								end
+							end)
+
+							table.insert(t128, p949.ChildAdded:Connect(function(child)
+								if thread then
+									task.cancel(thread)
+									thread = nil
+								end
+
+								child.Enabled = false
+								task.wait()
+								UniversalPlayerHumanoid.Sit = false
+								u3533 = true
+							end))
+
+							if _G.IsGodModeOn and typeof(StopAntiGrabGucci) == "function" then
+								StopAntiGrabGucci()
+							end
+
+							local Parent = p949.Parent
+							local RightDetector = Parent and Parent.Name == "CreatureBlobman" and Parent:FindFirstChild("RightDetector")
+
+							if RightDetector then
+								RightDetector.Name = "RD"
+							end
+
+							for i = 0, 80 do
+								if not (u3533 or UniversalPlayerHumanoid.SeatPart == p949) then
+									task.wait()
+
+									continue
+								end
+
+								break
+							end
+
+							if thread then
+								task.cancel(thread)
+								thread = nil
+							end
+
+							UniversalPlayerHumanoid.Sit = false
+						end
+					end
+
+					local v3540 = PlayersLastSeat[v3520]
+
+					for i = 0, 100 do
+						UniversalPlayerHumanoid:ChangeState("Seated")
+						task.wait()
+					end
+
+					if v3540 then
+						v3532(v3540)
+					else
+						for _, v2 in pairs(CapturedSeatsIG) do
+							v3532(v2)
+						end
+					end
+
+					for _, v2 in ipairs(t128) do
+						if v2.Connected then
+							v2:Disconnect()
+						end
+					end
+
+					table.clear(t128)
+					UniversalPlayerHumanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+				end
+			end
+		end
+	end
+
+	task.delay(0.25, function()
+		DestroyGucciLock = false
+	end)
+end
+
+antiOwnershipConns = {}
+
+setupAntiOwnershipSpam = function()
+	DisconnectAll(antiOwnershipConns)
+
+	local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
+	local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+	_G.UniversalPlayerRoot = HumanoidRootPart
+	_G.UniversalPlayerHumanoid = Humanoid
+	_G.UniverChar = Character
+
+	local t140 = {}
+	local t141 = {}
+	local u3993 = false
+
+	antiOwnershipConns[#antiOwnershipConns + 1] = Character.DescendantAdded:Connect(function(descendant)
+		if not _G.AntiOwnershipSpam then
+			return
+		end
+
+		if descendant.Name ~= "PartOwner" or not descendant:IsA("StringValue") or u3993 then
+			return
+		end
+
+		local Value = descendant.Value
+		local now = os.clock()
+
+		if t140[Value] then
+			if now - t140[Value] < 0.05 then
+				t141[Value] = (t141[Value] or 0) + 1
+
+				if t141[Value] >= 15 then
+					u3993 = true
+					t141[Value] = 0
+					warn(Value .. " provável autoclicker")
+
+					local v3996 = PS:FindFirstChild(Value)
+					local Character2 = v3996 and v3996.Character
+					local Humanoid2 = Character2 and Character2:FindFirstChildOfClass("Humanoid")
+					local HumanoidRootPart2 = Character2 and Character2:FindFirstChild("HumanoidRootPart")
+
+					if Character2 and Humanoid2 and HumanoidRootPart2 then
+						for i = 0, 20 do
+							if IsNetworkOwner(HumanoidRootPart2) and CheckNetworkOwnerShipOnPlayer(v3996) then
+								SetCollisionObjectOff(Character2)
+								W.FallenPartsDestroyHeight = -50000
+								HumanoidRootPart2.CFrame = CFrame.new(0, -49900, 0)
+								task.wait(0.1)
+								HumanoidRootPart2.AssemblyLinearVelocity = Vector3.new(0, -1000000, 0)
+							end
+
+							if i == 5 or i == 10 or i == 15 then
+								DestroyGucci(v3996)
+							end
+
+							SetNetworkOwnerRE:FireServer(HumanoidRootPart2, HumanoidRootPart2.CFrame)
+							wait(0.015)
+						end
+					end
+
+					u3993 = false
+				end
+			else
+				t141[Value] = 0
+			end
+		end
+
+		t140[Value] = now
+	end)
+end
+
+task.spawn(setupAntiOwnershipSpam)
+LocalPlayer.CharacterAdded:Connect(setupAntiOwnershipSpam)
+
+Antis:AddToggle("AntiOwnershipSpam1", {
+			Text = "안티 오너쉽 스팸(공격형)",
+			Default = true,
+			Tooltip = "오토클릭 등으로 네트워크 소유권을 빠르게 뺏는 스팸 공격을 감지하고 반격합니다.",
+			Callback = function(antiOwnershipSpam)
+				_G.AntiOwnershipSpam = antiOwnershipSpam
+			end,
+		})
+
 if not State then State = {} end
 if not State.antiOwnershipConns then State.antiOwnershipConns = {} end
 if not Settings then Settings = {} end
