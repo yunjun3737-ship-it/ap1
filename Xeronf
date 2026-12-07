@@ -38183,9 +38183,13 @@ end
 				tbl9.LoboStrength = arg / 3
 			end,
 		})
-local SERVER = tbl15.Combat:AddRightGroupbox("SERVER SHUTDOWN", "spline")
-SERVER:AddDivider("Good bye Server")
-SERVER:AddButton({
+
+local E0 = tbl15.Combat:AddRightTabbox("SERVER")
+		local SST = E0:AddTab("Server-Shutdown", "spline")
+
+--local SERVER = tbl15.Combat:AddRightGroupbox("SERVER SHUTDOWN", "spline")
+SST:AddDivider("Good bye Server")
+SST:AddButton({
 	Text = " Server-Shutdown",
 	DoubleClick = true,
 	Risky = true,
@@ -38206,6 +38210,484 @@ SERVER:AddButton({
 		end
 	end,
 })
+
+PS = game:GetService("Players")
+W = game:GetService("Workspace")
+RS = game:GetService("ReplicatedStorage")
+
+LocalPlayer = PS.LocalPlayer
+
+stickyPart_laggy = stickyPart_laggy or nil
+laggyv3_cd = 0.25
+lagggv3 = false
+old_posTPfromsafe = nil
+
+SafeGetC = function(p35, p36, p37)
+	if not p35 then
+		return nil
+	end
+
+	return p35:WaitForChild(p36, p37 or 3)
+end
+
+SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
+InPlotValue = SafeGetC(LocalPlayer, "InPlot")
+GrabEventsFolder = SafeGetC(RS, "GrabEvents")
+CreateGrabLineRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "CreateGrabLine")
+SetNetworkOwnerRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "SetNetworkOwner")
+MenuToysF = SafeGetC(RS, "MenuToys")
+SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
+DeleteToyRE = MenuToysF and SafeGetC(MenuToysF, "DestroyToy")
+
+lookAt = function(p106, p107)
+	local Unit = (p107 - p106).Unit
+	local vector3 = Vector3.new(0, 1, 0)
+	local v334 = Unit:Cross(vector3)
+	local v335 = v334:Cross(Unit)
+
+	return CFrame.fromMatrix(p106, v334, v335)
+end
+
+GetPlayerCharacter = function()
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+				return LocalPlayer.Character
+			end
+		end
+	end
+end
+
+GetPlayerCFrame = function()
+	if _G.UniversalPlayerRoot and _G.UniversalPlayerRoot.Parent then
+		return _G.UniversalPlayerRoot.CFrame
+	end
+
+	local v425 = GetPlayerCharacter()
+
+	if v425 then
+		return v425.HumanoidRootPart.CFrame
+	end
+end
+
+Getdistancefromcharacter = function(p154)
+	return LocalPlayer:DistanceFromCharacter(p154)
+end
+
+IsPlayerInsideSafeZone = function(p131)
+	if typeof(p131) == "Instance" and p131:IsA("Player") then
+		if p131:FindFirstChild("InPlot") and p131.InPlot.Value then
+			return true
+		end
+	end
+end
+
+_G.TP_Priority = -math.huge
+TeleportingF_Var = false
+TeleportId = 0
+
+TeleportPlayer = function(p148, p149, p150, p151, p152)
+	local tpPriority = tonumber(p149) or 0
+
+	if p152 == nil then
+		p152 = true
+	end
+
+	if TeleportingF_Var and tpPriority < _G.TP_Priority then
+		return
+	end
+
+	local v419 = GetPlayerCharacter()
+	local HumanoidRootPart = v419 and v419:FindFirstChild("HumanoidRootPart")
+	local Humanoid = v419 and v419:FindFirstChildOfClass("Humanoid")
+
+	if not v419 or not HumanoidRootPart or not Humanoid or typeof(p148) ~= "CFrame" then
+		return
+	end
+
+	TeleportId += 1
+	TeleportingF_Var = true
+	_G.TP_Priority = tpPriority
+	TeleportResetDeadline = os.clock() + 2
+
+	if not TeleportResetThread then
+		TeleportResetThread = task.spawn(function()
+			while os.clock() < TeleportResetDeadline do
+				task.wait(TeleportResetDeadline - os.clock())
+			end
+
+			TeleportResetThread = nil
+			_G.TP_Priority = -math.huge
+			TeleportingF_Var = false
+		end)
+	end
+
+	HumanoidRootPart.CFrame = HumanoidRootPart.CFrame.Rotation + p148.Position
+	_G.LastValidCFrame = HumanoidRootPart.CFrame
+
+	if Humanoid.SeatPart == nil or tostring(Humanoid.SeatPart.Parent) ~= "CreatureBlobman" then
+		Humanoid.Sit = false
+	end
+
+	if _G.IsCharacterInRagdoll then
+		for _, child in pairs(v419:GetChildren()) do
+			if child.Name == "Head" or child.Name == "Right Arm" or child.Name == "Left Arm" or child.Name == "Left Leg" or child.Name == "Right Leg" or child.Name == "Torso" then
+				child.CFrame = HumanoidRootPart.CFrame
+			end
+		end
+	end
+
+	if p152 then
+		HumanoidRootPart.Velocity = Vector3.new(HumanoidRootPart.Velocity.X, 0, HumanoidRootPart.Velocity.Z)
+	end
+end
+
+CheckNetworkOwnerShipOnPart = function(p128, p129)
+	if typeof(p128) == "Instance" then
+		if p128:FindFirstChild("PartOwner") and p128.PartOwner.Value == LocalPlayer.Name then
+			if p129 then
+				return p128.PartOwner
+			end
+
+			return true
+		end
+	end
+end
+
+SNOWshipOnce = function(p134)
+	if typeof(p134) ~= "Instance" then
+		return
+	end
+
+	local v384 = LocalPlayer:DistanceFromCharacter(p134.Position)
+
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if CheckNetworkOwnerShipOnPart(p134) then
+				return true
+			end
+
+			if v384 <= 30 and SetNetworkOwnerRE then
+				SetNetworkOwnerRE:FireServer(p134, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p134.Position))
+			end
+		end
+	end
+end
+
+CheckIfKunaiIsOnPlayer = function(p246)
+	if typeof(p246) == "Instance" and p246:IsA("Model") and p246.Parent then
+		local StickyPart = p246:FindFirstChild("StickyPart")
+		local v869 = GetPlayerCharacter()
+
+		if StickyPart and v869 then
+			local StickyWeld = StickyPart:FindFirstChild("StickyWeld")
+
+			if StickyWeld then
+				local Part1 = StickyWeld.Part1
+
+				if StickyWeld.Enabled == false then
+					return "Useless"
+				end
+
+				if not Part1 then
+					return "No use!"
+				end
+
+				if Part1:IsDescendantOf(v869) then
+					return "Using"
+				end
+
+				return "Used"
+			end
+		end
+	end
+end
+
+CKIsHolding = function(p247)
+	if typeof(p247) == "Instance" and p247:IsA("Model") and p247.Parent then
+		local StickyPart = p247:FindFirstChild("StickyPart")
+
+		if StickyPart then
+			local StickyWeld = StickyPart:FindFirstChild("StickyWeld")
+
+			if StickyWeld then
+				local Part1 = StickyWeld.Part1
+
+				if StickyWeld.Enabled == false then
+					return nil
+				end
+
+				if Part1 then
+					return Part1, (StickyWeld.Part0.Position - Part1.Position).Magnitude
+				end
+			end
+		end
+	end
+end
+
+DoesPlayerHasThisToy = function(p78)
+	if LocalPlayer:FindFirstChild("PlayerGui") then
+		if LocalPlayer.PlayerGui:FindFirstChild("MenuGui") then
+			if LocalPlayer.PlayerGui.MenuGui:FindFirstChild("Menu") then
+				if LocalPlayer.PlayerGui.MenuGui.Menu:FindFirstChild("TabContents") then
+					if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents:FindFirstChild("Toys") then
+						if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys:FindFirstChild("Contents") then
+							return LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys.Contents:FindFirstChild(p78)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+ToysQueue = {}
+ToysQueueTime = setmetatable({}, {
+	__mode = "k"
+})
+
+RemoveToyFromQueueList = function(p76)
+	local Name = typeof(p76) == "Instance" and p76.Name or typeof(p76) == "string" and p76 or nil
+
+	if Name then
+		for i = #ToysQueue, 1, -1 do
+			if ToysQueue[i][1] == Name then
+				table.remove(ToysQueue, i)
+			end
+		end
+	end
+end
+
+PruneToysQueue = function(p77)
+	local now = os.clock()
+
+	for i = #ToysQueue, 1, -1 do
+		local v155 = ToysQueueTime[ToysQueue[i]]
+
+		if v155 and p77 < now - v155 then
+			table.remove(ToysQueue, i)
+		end
+	end
+end
+
+if SpawnedInToysFolder then
+	SpawnedInToysFolder.ChildAdded:Connect(RemoveToyFromQueueList)
+end
+
+SpawnToyCooldown = os.clock()
+
+SpawnToy = function(p94)
+	local v288 = p94[1]
+	local v289 = false
+
+	if InPlotValue and InPlotValue.Value then
+		if _G.PlotPlayerIsOwner then
+			local PlotArea = W.Plots[tostring(_G.PlotPlayerIsOwner)]:FindFirstChild("PlotArea")
+			local partsInPart = W:GetPartsInPart(PlotArea)
+
+			for _, v in pairs(partsInPart) do
+				if v:IsA("BasePart") and v.Parent then
+					if v.Parent:FindFirstChildOfClass("Humanoid") then
+						if PS:GetPlayerFromCharacter(v.Parent) == LocalPlayer then
+							v289 = true
+
+							break
+						end
+					end
+				end
+			end
+		end
+
+		if not v289 then
+			return
+		end
+	end
+
+	if not DoesPlayerHasThisToy(v288) then
+		return
+	end
+
+	local function v297(p95)
+		for k, v in pairs(ToysQueue) do
+			if v[1] == p95 then
+				ToysQueue[k] = p94
+				ToysQueueTime[p94] = os.clock()
+
+				return k
+			end
+		end
+	end
+
+	PruneToysQueue(5)
+
+	local v300 = v297(v288)
+
+	if v300 then
+		if v300 == #ToysQueue then
+			v289 = true
+		else
+			p94 = ToysQueue[#ToysQueue]
+			v289 = true
+		end
+	else
+		table.insert(ToysQueue, 1, p94)
+		ToysQueueTime[p94] = os.clock()
+	end
+
+	if os.clock() - SpawnToyCooldown < 0.15 then
+		return
+	end
+
+	if v289 then
+		if typeof(p94) == "table" and SpawnToyRF then
+			task.spawn(function()
+				SpawnToyRF:InvokeServer(unpack(p94))
+			end)
+		end
+
+		SpawnToyCooldown = os.clock()
+	end
+end
+
+PutShuriken = function(p913, p914, p915, p916, p917)
+	p917 = p917 or 1
+
+	local cFrame = typeof(p914) == "CFrame" and p914 or CFrame.new(0, 0, 0)
+	local v3381 = p915 and W:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys") or SpawnedInToysFolder
+
+	if not v3381 then
+		return
+	end
+
+	if typeof(p916) ~= "string" then
+		p916 = "NinjaShuriken"
+	end
+
+	local n56 = 0
+	local t121 = {}
+	local t122 = {}
+
+	for _, child in pairs(v3381:GetChildren()) do
+		if child.Name == p916 and child:FindFirstChild("SoundPart") and not child:GetAttribute("Connected2") then
+			local SoundPart = child.SoundPart
+			local v3388 = CheckIfKunaiIsOnPlayer(child)
+			local v3389 = Getdistancefromcharacter(SoundPart.Position)
+
+			if CKIsHolding(child) == p913 then
+				n56 += 1
+				table.insert(t122, child)
+			elseif v3389 < 30 and v3388 == "No use!" then
+				table.insert(t121, child)
+			elseif v3389 > 30 and not CheckNetworkOwnerShipOnPart(SoundPart) then
+				if DeleteToyRE then
+					DeleteToyRE:FireServer(child)
+				end
+			end
+		end
+	end
+
+	local v3390 = p917 - n56
+
+	if v3390 <= 0 then
+		if p917 == 1 then
+			return true, t122[1]
+		end
+
+		return true, t122
+	end
+
+	for i = 1, math.min(v3390, #t121) do
+		local v3392 = t121[i]
+		local SoundPart = v3392:FindFirstChild("SoundPart")
+
+		if SoundPart and SNOWshipOnce(SoundPart) then
+			local t123 = {
+				v3392:FindFirstChild("StickyPart"),
+				p913,
+				cFrame
+			}
+
+			RS:WaitForChild("PlayerEvents"):WaitForChild("StickyPartEvent"):FireServer(unpack(t123))
+		end
+	end
+
+	local v3395 = GetPlayerCFrame()
+
+	if v3395 then
+		if p915 and IsPlayerInsideSafeZone(LocalPlayer) then
+			if not old_posTPfromsafe then
+				old_posTPfromsafe = v3395
+			end
+
+			task.wait(0.025)
+			TeleportPlayer(CFrame.new(Vector3.new(0, 0, 0)), 5)
+		end
+
+		SpawnToy({
+			p916,
+			CFrame.new(v3395.Position.X, v3395.Position.Y + 5, v3395.Position.Z, -0.92287552356719971, 0.37924778461456299, 0.066871665418148041, 0, 0.17364826798439026, -0.98480772972106934, -0.38509830832481384, -0.90885496139526367, -0.16025575995445251),
+			(Vector3.new(0, 97.69000244140625, 0))
+		}, true)
+	end
+end
+local STL = E0:AddTab("Server-Shutdown", "spline")
+
+STL:AddToggle("StickyLag", {
+			Text = "Sticky Lag",
+			Default = false,
+			Tooltip = "연필(ToolPencil)을 터레인에 고정한 뒤 라인을 스팸하여 서버에 렉을 유발합니다.",
+			Callback = function(stickyLag)
+				lagggv3 = stickyLag
+
+				if stickyLag then
+					task.spawn(function()
+						while lagggv3 do
+							if (not stickyPart_laggy or stickyPart_laggy and not stickyPart_laggy.Parent) and W.Terrain then
+								for i = 0, 100 do
+									if not lagggv3 then
+										break
+									end
+
+									local v2903, v2904 = PutShuriken(W.Terrain, CFrame.new(math.random(-5, 5), 9e9, math.random(-5, 5)), true, "ToolPencil")
+
+									if v2903 then
+										stickyPart_laggy = v2904
+
+										if old_posTPfromsafe then
+											TeleportPlayer(old_posTPfromsafe, 5)
+											old_posTPfromsafe = nil
+										end
+
+										break
+									end
+
+									task.wait()
+								end
+							end
+
+							if CreateGrabLineRE then
+								CreateGrabLineRE:FireServer(W.Terrain, CFrame.new(0, 900000000, 0))
+							end
+
+							task.wait(laggyv3_cd)
+						end
+					end)
+				end
+			end,
+		})
+
+STL:AddSlider("StickyLagDelay", {
+			Text = "Sticky Lag Delay",
+			Default = 0.25,
+			Min = 0.05,
+			Max = 1,
+			Rounding = 2,
+			Tooltip = "라인 스팸 간격을 조절합니다. (기본값: 0.25)",
+			Callback = function(stickyLagDelay)
+				laggyv3_cd = stickyLagDelay
+			end,
+		})
+
 	end
 
 	do
