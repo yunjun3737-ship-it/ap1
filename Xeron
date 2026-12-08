@@ -47169,7 +47169,6 @@ local Y = tbl15.Blobman:AddRightGroupbox("seatless", "apple")
 W = game:GetService("Workspace")
 RS = game:GetService("ReplicatedStorage")
 R = game:GetService("RunService")
-UserInputService = game:GetService("UserInputService")
 
 LocalPlayer = PS.LocalPlayer
 
@@ -47192,8 +47191,6 @@ SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
 InPlotValue = SafeGetC(LocalPlayer, "InPlot")
 GrabEventsFolder = SafeGetC(RS, "GrabEvents")
 DestroyGrabLineRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "DestroyGrabLine")
-MenuToysF = SafeGetC(RS, "MenuToys")
-SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
 
 setupKickV3Character = function()
 	Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
@@ -47436,7 +47433,7 @@ verifyDev = function(p98)
 end
 
 CheckPlayer = function(p386)
-	if typeof(p386) == "Instance" and p386 ~= LocalPlayer and not verifyDev(p386) and p386.Character then
+	if typeof(p386) == "Instance" and p386 ~= LocalPlayer and not verifyDev(p386) and p386.Parent and p386.Character then
 		if p386.Character:FindFirstChild("HumanoidRootPart") then
 			if p386.Character:FindFirstChildOfClass("Humanoid") and p386.Character.Humanoid.Health > 0 then
 				return true
@@ -47447,7 +47444,7 @@ end
 
 CheckPlayerWF = function(p387, p388, p389, p390)
 	if not CheckPlayer(p387) or CheckFriendsWithCondition(p387.Name, p388) then
-		return
+		return false
 	end
 
 	if p389 and IsPlayerInsideSafeZone(p387) then
@@ -47469,6 +47466,8 @@ CheckPlayerForLoop = function(p391, p392, p393)
 	if CheckPlayerWF(p391, false, p393, true) and p392 then
 		return true
 	end
+
+	return false
 end
 
 IsPlayerInLoopList = function(p385)
@@ -47574,284 +47573,6 @@ SetCollisionObjectOn = function(p420)
 
 			return
 		end
-	end
-end
-
-_G.CloneDisabled = true
-
-makeModelInvisible = function(p1002)
-	for _, descendant in ipairs(p1002:GetDescendants()) do
-		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
-			descendant.Transparency = 1
-		end
-	end
-end
-
-resetCloneHumanoid = function(p1003)
-	if p1003 then
-		p1003.PlatformStand = false
-		p1003.Sit = false
-		p1003.AutoRotate = true
-		p1003:ChangeState(Enum.HumanoidStateType.Running)
-	end
-end
-
-saveCameraSubjectBeforeClone = function()
-	if not _G.PreCloneCameraSubject and W.CurrentCamera.CameraSubject ~= _G.CloneHumanoid then
-		_G.PreCloneCameraSubject = W.CurrentCamera.CameraSubject
-	end
-end
-
-restoreCameraSubjectAfterClone = function()
-	if _G.PreCloneCameraSubject and _G.PreCloneCameraSubject.Parent then
-		W.CurrentCamera.CameraSubject = _G.PreCloneCameraSubject
-	else
-		W.CurrentCamera.CameraSubject = _G.UniversalPlayerHumanoid
-	end
-
-	_G.PreCloneCameraSubject = nil
-end
-
-deleteClone = function()
-	W.CurrentCamera.CameraSubject = _G.UniversalPlayerHumanoid
-
-	if _G.CloneMoveConn then
-		_G.CloneMoveConn:Disconnect()
-		_G.CloneMoveConn = nil
-	end
-
-	if _G.CloneJumpConn then
-		_G.CloneJumpConn:Disconnect()
-		_G.CloneJumpConn = nil
-	end
-
-	if _G.CloneChar then
-		_G.CloneChar:Destroy()
-		_G.CloneChar = nil
-		_G.CloneHRP = nil
-		_G.CloneHumanoid = nil
-		_G.CloneSourceChar = nil
-	end
-
-	_G.PreCloneCameraSubject = nil
-	_G.CloneDisabled = true
-end
-
-makeAcloneyourself = function()
-	if _G.CloneChar and _G.CloneSourceChar ~= _G.UniverChar then
-		deleteClone()
-	end
-
-	if _G.CloneChar and _G.CloneChar.Parent then
-		if _G.CloneDisabled then
-			_G.CloneDisabled = false
-			_G.CloneHRP.Anchored = false
-
-			CFrame_ = _G.UniversalPlayerRoot.CFrame
-
-			if _G.LastReturnTime and tick() - _G.LastReturnTime < 1 then
-				CFrame_ = _G.LastReturnCFrame
-			end
-
-			_G.CloneHRP.CFrame = CFrame_
-			_G.CloneHRP.AssemblyLinearVelocity = _G.UniversalPlayerRoot.AssemblyLinearVelocity
-			resetCloneHumanoid(_G.CloneHumanoid)
-			saveCameraSubjectBeforeClone()
-			W.CurrentCamera.CameraSubject = _G.CloneHumanoid
-
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and _G.CloneHumanoid and _G.CloneHumanoid.Parent then
-				task.defer(function()
-					if _G.CloneHumanoid and _G.CloneHumanoid.Parent then
-						_G.CloneHumanoid.Jump = true
-					end
-				end)
-			end
-		end
-	else
-		UniverChar = _G.UniverChar
-
-		if not UniverChar then
-			return
-		end
-
-		UniverChar.Archivable = true
-
-		Humanoid = UniverChar:FindFirstChild("Humanoid")
-
-		if UniverChar:FindFirstChild("HumanoidRootPart") and Humanoid and Humanoid.Health > 0 then
-			clone = UniverChar:Clone()
-
-			clone.Name = "YourClone"
-			clone.Parent = W.PlotItems:FindFirstChild("PlayersInPlots") or W
-
-			Humanoid2 = clone:FindFirstChildOfClass("Humanoid")
-			HumanoidRootPart = clone:FindFirstChild("HumanoidRootPart")
-
-			_G.CloneChar = clone
-			_G.CloneHRP = HumanoidRootPart
-			_G.CloneHumanoid = Humanoid2
-			_G.CloneSourceChar = UniverChar
-			_G.CloneDisabled = false
-
-			if Humanoid2 then
-				Humanoid2.JumpPower = math.max(Humanoid2.JumpPower, 50)
-				Humanoid2.JumpHeight = math.max(Humanoid2.JumpHeight, 7.2)
-			end
-
-			for _, descendant in ipairs(clone:GetDescendants()) do
-				if descendant:IsA("BodyVelocity") or descendant:IsA("BodyPosition") or descendant:IsA("BodyForce") or descendant:IsA("BodyAngularVelocity") or descendant:IsA("VectorForce") or descendant:IsA("LinearVelocity") then
-					descendant:Destroy()
-				end
-			end
-
-			for _, descendant in ipairs(clone:GetDescendants()) do
-				if descendant:IsA("Motor6D") then
-					descendant.Enabled = true
-				end
-			end
-
-			resetCloneHumanoid(Humanoid2)
-			saveCameraSubjectBeforeClone()
-			W.CurrentCamera.CameraSubject = Humanoid2
-			makeModelInvisible(UniverChar)
-			makeModelInvisible(clone)
-
-			if _G.CloneMoveConn then
-				_G.CloneMoveConn:Disconnect()
-			end
-
-			if _G.CloneJumpConn then
-				_G.CloneJumpConn:Disconnect()
-			end
-
-			_G.CloneMoveConn = Humanoid.Changed:Connect(function(p1005)
-				if p1005 == "MoveDirection" and not _G.CloneDisabled then
-					Humanoid2:Move(Humanoid.MoveDirection)
-				end
-			end)
-			_G.CloneJumpConn = UserInputService.JumpRequest:Connect(function()
-				if not _G.CloneDisabled and Humanoid2 and Humanoid2.Parent and Humanoid2.FloorMaterial ~= Enum.Material.Air then
-					Humanoid2.Jump = true
-				end
-			end)
-		end
-	end
-end
-
-disableClone = function()
-	if not _G.CloneChar or not _G.CloneChar.Parent then
-		return
-	end
-
-	_G.CloneDisabled = true
-
-	CFrame_ = _G.CloneHRP.CFrame
-	now = tick()
-
-	_G.LastReturnCFrame = CFrame_
-	_G.LastReturnTime = now
-
-	if _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.SeatPart and tostring(_G.UniversalPlayerHumanoid.SeatPart.Parent) ~= "CreatureBlobman" then
-		SeatWeld = _G.UniversalPlayerHumanoid.SeatPart:FindFirstChild("SeatWeld")
-
-		if SeatWeld then
-			SeatWeld:Destroy()
-		end
-
-		_G.UniversalPlayerHumanoid.Sit = false
-	end
-
-	_G.UniversalPlayerRoot.CFrame = CFrame_
-	restoreCameraSubjectAfterClone()
-	_G.UniversalPlayerRoot.AssemblyLinearVelocity = _G.CloneHRP.AssemblyLinearVelocity
-
-	if _G.CloneHumanoid then
-		_G.CloneHumanoid:Move(Vector3.zero)
-	end
-
-	_G.CloneHRP.CFrame = CFrame.new(0, 1000, 0)
-	_G.CloneHRP.AssemblyLinearVelocity = Vector3.zero
-	_G.CloneHRP.Anchored = true
-end
-
-_G.TP_Priority = -math.huge
-TeleportingF_Var = false
-CloneTeleportId = 0
-TeleportId = 0
-
-TeleportPlayer = function(p148, p149, p150, p151, p152)
-	tpPriority = tonumber(p149) or 0
-	v418 = tonumber(p151) or 0.5
-
-	if p152 == nil then
-		p152 = true
-	end
-
-	if TeleportingF_Var and tpPriority < _G.TP_Priority then
-		return
-	end
-
-	v419 = GetPlayerCharacter()
-	HumanoidRootPart = v419 and v419:FindFirstChild("HumanoidRootPart")
-	Humanoid = v419 and v419:FindFirstChildOfClass("Humanoid")
-
-	if not v419 or not HumanoidRootPart or not Humanoid or typeof(p148) ~= "CFrame" then
-		return
-	end
-
-	TeleportId += 1
-	CloneTeleportId_ = nil
-	TeleportingF_Var = true
-	_G.TP_Priority = tpPriority
-	TeleportResetDeadline = os.clock() + 2
-
-	if not TeleportResetThread then
-		TeleportResetThread = task.spawn(function()
-			while os.clock() < TeleportResetDeadline do
-				task.wait(TeleportResetDeadline - os.clock())
-			end
-
-			TeleportResetThread = nil
-			_G.TP_Priority = -math.huge
-			TeleportingF_Var = false
-		end)
-	end
-
-	if p150 then
-		makeAcloneyourself()
-		CloneTeleportId += 1
-		CloneTeleportId_ = CloneTeleportId
-	end
-
-	HumanoidRootPart.CFrame = HumanoidRootPart.CFrame.Rotation + p148.Position
-	_G.LastValidCFrame = HumanoidRootPart.CFrame
-
-	if Humanoid.SeatPart == nil or tostring(Humanoid.SeatPart.Parent) ~= "CreatureBlobman" then
-		Humanoid.Sit = false
-	end
-
-	if _G.IsCharacterInRagdoll then
-		for _, child in pairs(v419:GetChildren()) do
-			if child.Name == "Head" or child.Name == "Right Arm" or child.Name == "Left Arm" or child.Name == "Left Leg" or child.Name == "Right Leg" or child.Name == "Torso" then
-				child.CFrame = HumanoidRootPart.CFrame
-			end
-		end
-	end
-
-	if p152 then
-		HumanoidRootPart.Velocity = Vector3.new(HumanoidRootPart.Velocity.X, 0, HumanoidRootPart.Velocity.Z)
-	end
-
-	if p150 then
-		task.spawn(function()
-			task.wait(v418)
-
-			if CloneTeleportId_ == CloneTeleportId then
-				disableClone()
-
-				return
-			end
-		end)
 	end
 end
 
@@ -48078,17 +47799,6 @@ CheckBlobman = function(p260)
 	end
 end
 
-GetOverheadBlobPos = function()
-	Character = LocalPlayer.Character
-	Head = Character and Character:FindFirstChild("Head") or (Character and Character:FindFirstChild("HumanoidRootPart")) or _G.UniversalPlayerRoot
-
-	if Head and Head.Parent then
-		return Head.Position + Vector3.new(0, 10, 0)
-	end
-
-	return nil
-end
-
 GetBlobmanFunctions = function()
 	Parent = _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.SeatPart and _G.UniversalPlayerHumanoid.SeatPart.Parent
 
@@ -48111,7 +47821,7 @@ GetBlobmanFunctions = function()
 	end
 end
 
-BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targetPlayer, targetHRP, holdPos, returnCFrame)
+BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targetPlayer, targetHRP, holdCFrame)
 	LeftDetector = blobModel:FindFirstChild("LeftDetector")
 	LeftWeld = LeftDetector and LeftDetector:FindFirstChild("LeftWeld")
 
@@ -48120,11 +47830,6 @@ BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targe
 	end
 
 	LeftWeld.Enabled = true
-
-	if (targetHRP.Position - holdPos).Magnitude > 22 then
-		TeleportPlayer(CFrame.new(targetHRP.Position + Vector3.new(0, 5, 0)), 2, true)
-		task.wait(0.04)
-	end
 
 	for i = 1, 15 do
 		if not CheckPlayerForLoop(targetPlayer, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
@@ -48145,12 +47850,8 @@ BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targe
 		task.wait(0.025)
 	end
 
-	if returnCFrame then
-		TeleportPlayer(returnCFrame, 2)
-	end
-
-	blobModel:PivotTo(CFrame.new(holdPos))
-	targetHRP.CFrame = CFrame.new(holdPos)
+	blobModel:PivotTo(holdCFrame)
+	targetHRP.CFrame = holdCFrame
 	targetHRP.AssemblyLinearVelocity = Vector3.zero
 	targetHRP.AssemblyAngularVelocity = Vector3.zero
 
@@ -48452,7 +48153,7 @@ Y:AddDropdown("TargetLoopPlayers", {
 	SpecialType = "Player",
 	ExcludeLocalPlayer = true,
 	Multi = true,
-	Text = "타겟 리스트 ",
+	Text = "타겟 리스트 (Select Players)",
 	Tooltip = "블롭 스팸 킥 V3로 공격할 플레이어들을 다중 선택합니다.",
 	Callback = function(selectedPlayers)
 		table.clear(TargetLoopList)
@@ -48473,43 +48174,17 @@ Y:AddDropdown("TargetLoopPlayers", {
 	end,
 })
 
-u3706 = nil
-
+_blobSpamHoldConn = nil
+Y:AddDivider()
 Y:AddToggle("LoopKickSpamV3", {
-	Text = "블롭 스팸 킥 ",
+	Text = "블롭 스팸 킥",
 	Default = false,
-	Tooltip = "블롭맨과seatless 마스리스 모드 전용입니다.",
+	Tooltip = "대상에게 TP 후 25스터드 높이에 내 캐릭터와 대상을 고정하고 블롭맨 스팸 킥을 실행합니다.",
 	Callback = function(p980)
 		_G.LoopKickOwnershipV3 = p980
 
 		if p980 then
 			task.spawn(function()
-				v3707 = GetPlayerCFrame()
-				Position = v3707.Position
-				v3709 = GetOverheadBlobPos() or (Position + Vector3.new(0, 10, 0))
-
-				u3706 = v3707
-
-				v3710 = function(p981)
-					if not _G.UniversalPlayerRoot or not _G.UniversalPlayerRoot.Parent then
-						return
-					end
-
-					TeleportPlayer(v3707, p981)
-					_G.UniversalPlayerRoot.AssemblyLinearVelocity = Vector3.zero
-					_G.UniversalPlayerRoot.AssemblyAngularVelocity = Vector3.zero
-				end
-
-				task.spawn(function()
-					while _G.LoopKickOwnershipV3 and u3706 == v3707 do
-						if not (_G.CloneChar and _G.CloneChar.Parent and not _G.CloneDisabled or PCLDKillTarget or not (Getdistancefromcharacter(Position) > 15)) then
-							v3710(1)
-						end
-
-						task.wait(0.1)
-					end
-				end)
-
 				while _G.LoopKickOwnershipV3 do
 					for _, v in pairs(TargetLoopList) do
 						v3714 = PS:FindFirstChild(v)
@@ -48520,11 +48195,52 @@ Y:AddToggle("LoopKickSpamV3", {
 							Head = v3715.Character:FindFirstChild("Head")
 							Humanoid = v3715.Character:FindFirstChild("Humanoid")
 							Character = v3715.Character
+							myChar = GetPlayerCharacter()
+							myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
 
-							if v3715 and HumanoidRootPart and Head and Character then
+							if v3715 and HumanoidRootPart and Head and Character and myHRP then
+								savedMyCF = myHRP.CFrame
 								SetCollisionObjectOff(Character)
 
+								if (myHRP.Position - HumanoidRootPart.Position).Magnitude > 22 then
+									myHRP.CFrame = CFrame.new(HumanoidRootPart.Position + Vector3.new(0, 5, 0))
+									myHRP.AssemblyLinearVelocity = Vector3.zero
+									myHRP.AssemblyAngularVelocity = Vector3.zero
+									task.wait(0.05)
+								end
+
+								anchorPos = HumanoidRootPart.Position
+								holdPos = anchorPos + Vector3.new(0, 25, 0)
+								holdCF = CFrame.new(holdPos)
+								myHoldCF = CFrame.new(anchorPos + Vector3.new(0, 25, -4))
+
+								myHRP.CFrame = myHoldCF
+								myHRP.AssemblyLinearVelocity = Vector3.zero
+								myHRP.AssemblyAngularVelocity = Vector3.zero
+
+								if _blobSpamHoldConn then
+									_blobSpamHoldConn:Disconnect()
+									_blobSpamHoldConn = nil
+								end
+
 								connection2 = nil
+
+								_blobSpamHoldConn = R.Heartbeat:Connect(function()
+									if not CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
+										if _blobSpamHoldConn then
+											_blobSpamHoldConn:Disconnect()
+											_blobSpamHoldConn = nil
+										end
+
+										return
+									end
+
+									if myHRP and myHRP.Parent then
+										myHRP.CFrame = myHoldCF
+										myHRP.AssemblyLinearVelocity = Vector3.zero
+										myHRP.AssemblyAngularVelocity = Vector3.zero
+									end
+								end)
 
 								connection2 = R.Stepped:Connect(function()
 									if not CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
@@ -48535,7 +48251,7 @@ Y:AddToggle("LoopKickSpamV3", {
 										return
 									end
 
-									HumanoidRootPart.Velocity = Vector3.new(0, 0, 0)
+									HumanoidRootPart.Velocity = Vector3.zero
 
 									if Humanoid then
 										Humanoid:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
@@ -48546,17 +48262,16 @@ Y:AddToggle("LoopKickSpamV3", {
 									v3725 = true
 
 									while CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) do
-										liveHoldPos = GetOverheadBlobPos() or v3709
 										v3728, v3729, _, v3730 = GetBlobmanFunctions()
 
 										if v3728 and v3729 then
-											if not CheckPCLDClose(liveHoldPos, v3715) and (HumanoidRootPart.Position - liveHoldPos).Magnitude > 14 then
-												BlobGrabPullConverter(v3728, v3729, v3730, v3715, HumanoidRootPart, liveHoldPos, v3707)
+											if not CheckPCLDClose(holdPos, v3715) and (HumanoidRootPart.Position - holdPos).Magnitude > 14 then
+												BlobGrabPullConverter(v3728, v3729, v3730, v3715, HumanoidRootPart, holdCF)
 											end
 
-											v3728:PivotTo(CFrame.new(liveHoldPos))
+											v3728:PivotTo(holdCF)
 											v3728.RightDetector.RightWeld.Enabled = false
-											HumanoidRootPart.CFrame = CFrame.new(liveHoldPos)
+											HumanoidRootPart.CFrame = holdCF
 											HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
 											HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
 											v3729:FireServer(v3728.RightDetector, HumanoidRootPart, v3728.RightDetector.RightWeld)
@@ -48585,10 +48300,23 @@ Y:AddToggle("LoopKickSpamV3", {
 								SetAAKA(true)
 
 								while CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) do
+									if (HumanoidRootPart.Position - holdPos).Magnitude > 60 then
+										break
+									end
+
 									task.wait()
 								end
 
 								SetAAKA(false)
+
+								if _blobSpamHoldConn then
+									_blobSpamHoldConn:Disconnect()
+									_blobSpamHoldConn = nil
+								end
+
+								if connection2 then
+									connection2:Disconnect()
+								end
 
 								if HumanoidRootPart.Parent then
 									HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
@@ -48597,8 +48325,10 @@ Y:AddToggle("LoopKickSpamV3", {
 
 								SetCollisionObjectOn(Character)
 
-								if _G.LoopKickOwnershipV3 and not PCLDKillTarget and Getdistancefromcharacter(Position) > 10 then
-									v3710(0)
+								if myHRP and myHRP.Parent and savedMyCF then
+									myHRP.CFrame = savedMyCF
+									myHRP.AssemblyLinearVelocity = Vector3.zero
+									myHRP.AssemblyAngularVelocity = Vector3.zero
 								end
 							end
 						end
@@ -48607,16 +48337,30 @@ Y:AddToggle("LoopKickSpamV3", {
 					task.wait()
 				end
 
-				if not (_G.LoopKickOwnershipV3 or u3706 ~= v3707) then
-					u3706 = nil
-					task.wait()
-					v3710(2)
+				if _blobSpamHoldConn then
+					_blobSpamHoldConn:Disconnect()
+					_blobSpamHoldConn = nil
 				end
 			end)
+		elseif _blobSpamHoldConn then
+			_blobSpamHoldConn:Disconnect()
+			_blobSpamHoldConn = nil
 		end
 	end,
 })
+
+
+		
+
+
+	
+			
+		
+				
+
+
  
+								
     
                          
     v20:AddDivider()
