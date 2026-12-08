@@ -38897,10 +38897,9 @@ STL:AddSlider("StickyLagDelay", {
    do
 	
 		local Antis = tbl15.Invincibility:AddLeftGroupbox("안티", "brick-wall-shield")
-Antis:AddDivider("안티 에어락")
+Antis:AddDivider("시트리스 블롭맨")
 
-
-		PS = game:GetService("Players")
+PS = game:GetService("Players")
 W = game:GetService("Workspace")
 Workspace = W
 RS = game:GetService("ReplicatedStorage")
@@ -38928,6 +38927,8 @@ CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
 RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
 SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
 InPlotValue = SafeGetC(LocalPlayer, "InPlot")
+GrabEventsFolder = SafeGetC(RS, "GrabEvents")
+SetNetworkOwnerRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "SetNetworkOwner")
 MenuToysF = SafeGetC(RS, "MenuToys")
 SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
 
@@ -38973,6 +38974,47 @@ task.spawn(function()
 		end
 	end)
 end)
+
+lookAt = function(p106, p107)
+	local Unit = (p107 - p106).Unit
+	local vector3 = Vector3.new(0, 1, 0)
+	local v334 = Unit:Cross(vector3)
+	local v335 = v334:Cross(Unit)
+
+	return CFrame.fromMatrix(p106, v334, v335)
+end
+
+CheckNetworkOwnerShipOnPart = function(p128, p129)
+	if typeof(p128) == "Instance" then
+		if p128:FindFirstChild("PartOwner") and p128.PartOwner.Value == LocalPlayer.Name then
+			if p129 then
+				return p128.PartOwner
+			end
+
+			return true
+		end
+	end
+end
+
+SNOWshipOnce = function(p134)
+	if typeof(p134) ~= "Instance" then
+		return
+	end
+
+	local v384 = LocalPlayer:DistanceFromCharacter(p134.Position)
+
+	if LocalPlayer.Character then
+		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+			if CheckNetworkOwnerShipOnPart(p134) then
+				return true
+			end
+
+			if v384 <= 30 and SetNetworkOwnerRE then
+				SetNetworkOwnerRE:FireServer(p134, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p134.Position))
+			end
+		end
+	end
+end
 
 fsearch = function(p8, p9, p10)
 	local now = os.clock()
@@ -39150,12 +39192,20 @@ CheckBlobman = function(p260)
 	end
 end
 
+GetSeatlessMode = function()
+	if typeof(Options) == "table" and Options.SeatlessBlobMode and Options.SeatlessBlobMode.Value ~= nil then
+		_G.SeatlessBlobMode = tostring(Options.SeatlessBlobMode.Value)
+	end
+
+	return _G.SeatlessBlobMode
+end
+
 GetHeadOverheadCFrame = function()
 	local Character = LocalPlayer.Character
-	local Head = Character and Character:FindFirstChild("Head") or _G.UniversalPlayerRoot
+	local Head = Character and Character:FindFirstChild("Head") or (Character and Character:FindFirstChild("HumanoidRootPart")) or _G.UniversalPlayerRoot
 
 	if Head and Head.Parent then
-		return CFrame.new(Head.Position + Vector3.new(0, 20, 0))
+		return CFrame.new(Head.Position + Vector3.new(0, 10, 0))
 	end
 
 	return nil
@@ -39224,7 +39274,7 @@ ApplySeatlessMode = function(blobModel)
 		return
 	end
 
-	local PrimaryPart = blobModel.PrimaryPart or blobModel:FindFirstChild("VehicleSeat")
+	local PrimaryPart = blobModel.PrimaryPart or blobModel:FindFirstChild("HumanoidRootPart") or blobModel:FindFirstChild("VehicleSeat")
 
 	if not PrimaryPart then
 		return
@@ -39237,7 +39287,9 @@ ApplySeatlessMode = function(blobModel)
 
 	ApplySeatlessBadge(blobModel)
 
-	if _G.SeatlessBlobMode == "Massless" then
+	local currentMode = GetSeatlessMode()
+
+	if currentMode == "Massless" then
 		local existingFreeze = PrimaryPart:FindFirstChild("BlobmanFreeze")
 
 		if existingFreeze then
@@ -39247,6 +39299,8 @@ ApplySeatlessMode = function(blobModel)
 		for _, descendant in ipairs(blobModel:GetDescendants()) do
 			if descendant:IsA("BasePart") then
 				descendant.CanCollide = false
+				descendant.CanTouch = false
+				descendant.CanQuery = false
 			end
 		end
 
@@ -39254,6 +39308,9 @@ ApplySeatlessMode = function(blobModel)
 
 		if targetCF then
 			blobModel:PivotTo(targetCF)
+			PrimaryPart.CFrame = targetCF
+			PrimaryPart.AssemblyLinearVelocity = Vector3.zero
+			PrimaryPart.AssemblyAngularVelocity = Vector3.zero
 		end
 
 		local BodyPosition = PrimaryPart:FindFirstChild("BlobmanHeadHold") or Instance.new("BodyPosition")
@@ -39275,7 +39332,7 @@ ApplySeatlessMode = function(blobModel)
 		BodyGyro.Parent = PrimaryPart
 
 		_blobmanFollowConn = R.Heartbeat:Connect(function()
-			if not blobModel.Parent or not PrimaryPart.Parent or _G.SeatlessBlobMode ~= "Massless" then
+			if not blobModel.Parent or not PrimaryPart.Parent or GetSeatlessMode() ~= "Massless" then
 				if _blobmanFollowConn then
 					_blobmanFollowConn:Disconnect()
 					_blobmanFollowConn = nil
@@ -39284,10 +39341,15 @@ ApplySeatlessMode = function(blobModel)
 				return
 			end
 
+			SNOWshipOnce(PrimaryPart)
+
 			local overheadCF = GetHeadOverheadCFrame()
 
 			if overheadCF then
 				BodyPosition.Position = overheadCF.Position
+				BodyGyro.CFrame = overheadCF.Rotation
+				blobModel:PivotTo(overheadCF)
+				PrimaryPart.CFrame = overheadCF
 				PrimaryPart.AssemblyLinearVelocity = Vector3.zero
 				PrimaryPart.AssemblyAngularVelocity = Vector3.zero
 			end
@@ -39305,7 +39367,10 @@ ApplySeatlessMode = function(blobModel)
 			existingGyro:Destroy()
 		end
 
-		blobModel:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
+		local skyCF = CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z)
+
+		blobModel:PivotTo(skyCF)
+		PrimaryPart.CFrame = skyCF
 		PrimaryPart.AssemblyLinearVelocity = Vector3.zero
 		PrimaryPart.AssemblyAngularVelocity = Vector3.zero
 
@@ -39327,6 +39392,8 @@ GetBlobmanV2 = function()
 	_blobmanRunning = true
 
 	local ok, result2 = pcall(function()
+		local currentMode = GetSeatlessMode()
+
 		if not CheckBlobman(BlobmanV2) then
 			if SpawnedInToysFolder then
 				for _, child in pairs(SpawnedInToysFolder:GetChildren()) do
@@ -39337,7 +39404,7 @@ GetBlobmanV2 = function()
 			end
 
 			if not BlobmanV2 then
-				local spawnCF = _G.SeatlessBlobMode == "Massless" and (GetHeadOverheadCFrame() or CFrame.new(0, 50, 0)) or CFrame.new(0, 50, 0)
+				local spawnCF = currentMode == "Massless" and (GetHeadOverheadCFrame() or CFrame.new(0, 50, 0)) or CFrame.new(0, 50, 0)
 
 				SpawnToy({
 					"CreatureBlobman",
@@ -39439,6 +39506,10 @@ GetBlobmanV2 = function()
 
 				return BlobmanV2
 			end
+		else
+			ApplySeatlessMode(BlobmanV2)
+
+			return BlobmanV2
 		end
 
 		BlobmanV2 = nil
@@ -39458,9 +39529,9 @@ GetBlobmanV2 = function()
 end
 
 Antis:AddToggle("AutoSeatlessBlobman", {
-	Text = "오토 시트리스 블롭맨",
+	Text = "시트리스 블롭맨",
 	Default = false,
-	Tooltip = "블롭맨의 시트를 제거한 뒤 선택한 모드 타입으로 고정합니다.",
+	Tooltip = "블롭맨의 시트를 제거한 뒤 선택한 모드 위치에 고정합니다.",
 	Callback = function(p894)
 		_G.AutoSeatlessBlobman = p894
 		AutoSeatlessBlobmanId += 1
@@ -39474,6 +39545,9 @@ Antis:AddToggle("AutoSeatlessBlobman", {
 					task.wait(0.1)
 				end
 			end)
+		elseif _blobmanFollowConn then
+			_blobmanFollowConn:Disconnect()
+			_blobmanFollowConn = nil
 		end
 	end,
 })
@@ -39485,20 +39559,21 @@ Antis:AddDropdown("SeatlessBlobMode", {
 		"Unmassless",
 		"Massless"
 	},
-	Tooltip = "Unmassless: 마스리스가 들어가지않음 / Massless: 마스리스가 포함됨",
-	Callback = function(mode)
-		_G.SeatlessBlobMode = mode
+	Tooltip = "Unmassless: 마스리스없이 / Massless: 마스리스 포함",
+	Callback = function(a, b)
+		local selected = type(b) == "string" and b or tostring(a)
+
+		_G.SeatlessBlobMode = selected
 
 		if CheckBlobman(BlobmanV2) then
-			local VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
-
-			if not VehicleSeat or not VehicleSeat.Occupant or not VehicleSeat.Occupant:IsDescendantOf(Workspace) then
-				ApplySeatlessMode(BlobmanV2)
-			end
+			ApplySeatlessMode(BlobmanV2)
 		end
 	end,
 })
 
+		
+
+	
        Antis:AddDivider("안티 그랩 계열")
 		Antis:AddToggle("Antigrab2", {
 			Text = "안티 그랩",
