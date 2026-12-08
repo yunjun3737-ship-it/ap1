@@ -1,5 +1,4 @@
 local sources = {}
---maincheat
 sources.Library = [====[
 local requireModule = ...
 local cloneref = (cloneref or clonereference or function(instance: any)
@@ -47186,7 +47185,6 @@ SafeGetC2 = function(p35, p36, p37)
 	if not p35 then
 		return nil
 	end
-
 	return p35:WaitForChild(p36, p37 or 3)
 end
 
@@ -47222,19 +47220,15 @@ lookAt2 = function(p106, p107)
 	vector3_2 = Vector3.new(0, 1, 0)
 	v334_2 = Unit2:Cross(vector3_2)
 	v335_2 = v334_2:Cross(Unit2)
-
 	return CFrame.fromMatrix(p106, v334_2, v335_2)
 end
 
 predictPos2 = function(p50)
 	AssemblyLinearVelocity2 = p50.AssemblyLinearVelocity
-
 	if AssemblyLinearVelocity2.Magnitude < 2 then
 		return p50.Position
 	end
-
 	v91_2 = (ping2() or 0) / 1000 * 0.8 + 0.05
-
 	return p50.Position + AssemblyLinearVelocity2 * v91_2 + Vector3.new(0, -workspace.Gravity * 0.5, 0) * v91_2 * v91_2 * 0.5
 end
 
@@ -47242,26 +47236,21 @@ WaitForChildrenAddedOnce2 = function(p38, p39, p40)
 	if typeof(p38) ~= "Instance" then
 		return
 	end
-
 	v56_2 = p39 or 1
 	now2_2 = tick()
 	connection2_2 = nil
-
 	v59_2 = function()
 		if v56_2 <= tick() - now2_2 then
 			if connection2_2 then
 				connection2_2:Disconnect()
 			end
-
 			p40(p38:GetChildren())
 		end
 	end
-
 	connection2_2 = p38.ChildAdded:Connect(function()
 		now2_2 = tick()
 		task.delay(v56_2, v59_2)
 	end)
-
 	if #p38:GetChildren() > 0 then
 		now2_2 = tick()
 		task.delay(v56_2, v59_2)
@@ -47272,7 +47261,6 @@ IsNetworkOwner2V3 = function(p27)
 	if p27 and p27.AssemblyRootPart then
 		return not p27:IsGrounded() and p27.AssemblyRootPart.ReceiveAge == 0
 	end
-
 	return false
 end
 
@@ -47284,7 +47272,6 @@ CheckNetworkOwnerShipOnPlayer2 = function(p124, p125)
 					if p125 then
 						return p124.Character.Head.PartOwner
 					end
-
 					return true
 				end
 			end
@@ -47298,7 +47285,6 @@ CheckNetworkOwnerShipOnPart2 = function(p128, p129)
 			if p129 then
 				return p128.PartOwner
 			end
-
 			return true
 		end
 	end
@@ -47308,15 +47294,12 @@ SNOWshipOnce2 = function(p134)
 	if typeof(p134) ~= "Instance" then
 		return
 	end
-
 	v384_2 = LocalPlayer2:DistanceFromCharacter(p134.Position)
-
 	if LocalPlayer2.Character then
 		if LocalPlayer2.Character:FindFirstChild("HumanoidRootPart") then
 			if CheckNetworkOwnerShipOnPart2(p134) then
 				return true
 			end
-
 			if v384_2 <= 30 and SetNetworkOwnerRE2 then
 				SetNetworkOwnerRE2:FireServer(p134, lookAt2(LocalPlayer2.Character.HumanoidRootPart.Position, p134.Position))
 			end
@@ -47346,9 +47329,7 @@ GetPlayerCFrame2 = function()
 	if _G.UniversalPlayerRoot2 and _G.UniversalPlayerRoot2.Parent then
 		return _G.UniversalPlayerRoot2.CFrame
 	end
-
 	v425_2 = GetPlayerCharacter2()
-
 	if v425_2 then
 		return v425_2.HumanoidRootPart.CFrame
 	end
@@ -47398,11 +47379,9 @@ syncFriend2 = function(player)
 	if player == LocalPlayer2 then
 		return
 	end
-
 	ok2, isFr2 = pcall(function()
 		return player:IsFriendsWith(LocalPlayer2.UserId)
 	end)
-
 	if ok2 and isFr2 and not table.find(FriendWhitelistTable2, player.Name) then
 		table.insert(FriendWhitelistTable2, player.Name)
 	end
@@ -47417,13 +47396,10 @@ end)
 PS2.PlayerAdded:Connect(syncFriend2)
 PS2.PlayerRemoving:Connect(function(player)
 	idx2 = table.find(FriendWhitelistTable2, player.Name)
-
 	if idx2 then
 		table.remove(FriendWhitelistTable2, idx2)
 	end
-
 	loopIdx2 = table.find(TargetLoopList2, player.Name)
-
 	if loopIdx2 then
 		table.remove(TargetLoopList2, loopIdx2)
 	end
@@ -47438,14 +47414,11 @@ ValidAdminStates2 = {
 GetAdminState2 = function(p214, p215)
 	if p214 and p215 then
 		v705_2 = AdminStatesTable2[p214]
-
 		if type(v705_2) == "table" then
 			return v705_2[p215]
 		end
-
 		return false
 	end
-
 	return false
 end
 
@@ -47453,52 +47426,38 @@ GetRank2 = function(p96, p97)
 	if not (typeof(p96) == "Instance" and p96.Parent) then
 		return
 	end
-
 	nowRank2 = os.clock()
 	attribute2 = p96:GetAttribute("LastTimeRankUpdate") or 0
-
 	if nowRank2 - attribute2 < 300 then
 		nowRankWait2 = os.clock()
-
 		while true do
 			if p96:GetAttribute("Rank") == nil and p96.Parent then
 				if os.clock() - nowRankWait2 < 5 then
 					task.wait()
-
 					continue
 				end
-
 				break
 			end
-
 			break
 		end
-
 		return p96:GetAttribute("Rank")
 	end
-
 	p96:SetAttribute("LastTimeRankUpdate", nowRank2)
-
 	n4_2 = 0
 	s2_2 = "Common"
 	okRank2, resultRank2 = pcall(function()
 		return p96:GetRankInGroup(p97)
 	end)
-
 	if okRank2 then
 		n4_2 = resultRank2
 	end
-
 	okRole2, resultRole2 = pcall(function()
 		return p96:GetRoleInGroup(p97)
 	end)
-
 	if okRole2 then
 		s2_2 = resultRole2
 	end
-
 	s3_2 = "Common"
-
 	if n4_2 == 255 then
 		s3_2 = "Leader"
 	elseif n4_2 == 4 then
@@ -47510,9 +47469,7 @@ GetRank2 = function(p96, p97)
 	elseif n4_2 == 2 then
 		s3_2 = "Goon"
 	end
-
 	p96:SetAttribute("Rank", s3_2)
-
 	return s3_2
 end
 
@@ -47520,24 +47477,18 @@ verifyDev2 = function(p98)
 	if typeof(p98) ~= "Instance" then
 		return false
 	end
-
 	playerFromCharacter2 = p98:IsA("Player") and p98 or PS2:GetPlayerFromCharacter(p98)
 	v314_2 = false
-
 	if playerFromCharacter2 then
 		v315_2 = GetRank2(playerFromCharacter2, 16168861)
-
 		if v315_2 == "Leader" or v315_2 == "High Rank Admin" or v315_2 == "Low Rank Admin" or v315_2 == "Goon" then
 			v314_2 = true
-
 			if not GetAdminState2(playerFromCharacter2.Name, "Protection") then
 				v314_2 = false
 			end
 		end
-
 		return v314_2
 	end
-
 	return false
 end
 
@@ -47555,15 +47506,12 @@ CheckPlayerWF2 = function(p387, p388, p389, p390)
 	if not CheckPlayer2(p387) or CheckFriendsWithCondition2(p387.Name, p388) then
 		return
 	end
-
 	if p389 and IsPlayerInsideSafeZone2(p387) then
 		return false
 	end
-
 	if p390 and p387.Character.HumanoidRootPart.AssemblyLinearVelocity.Magnitude > 500 then
 		return false
 	end
-
 	return true
 end
 
@@ -47571,7 +47519,6 @@ CheckPlayerForLoop2 = function(p391, p392, p393)
 	if p393 == nil then
 		p393 = true
 	end
-
 	if CheckPlayerWF2(p391, false, p393, true) and p392 then
 		return true
 	end
@@ -47589,46 +47536,35 @@ SetCollisionObjectOff2 = function(p417)
 	if not p417:IsA("Model") or p417:GetAttribute("ObjectCollisions2") then
 		return
 	end
-
 	v1555_2 = function(p418)
 		t60_2 = {}
-
 		for _, descendant in ipairs(p418:GetDescendants()) do
 			if descendant:IsA("BasePart") then
 				table.insert(t60_2, descendant)
 			end
 		end
-
 		return t60_2
 	end
-
 	p417:SetAttribute("ObjectCollisions2", true)
-
 	t61_2 = {}
 	t62_2 = {}
 	v1561_2 = v1555_2(p417)
-
 	v1562_2 = function(p419)
 		if t61_2[p419] ~= nil then
 			return
 		end
-
 		t61_2[p419] = p419.CanCollide
 		p419.CanCollide = false
-
 		colConn2 = p419:GetPropertyChangedSignal("CanCollide"):Connect(function()
 			if p419.CanCollide then
 				p419.CanCollide = false
 			end
 		end)
-
 		table.insert(t62_2, colConn2)
 	end
-
 	for _, v in ipairs(v1561_2) do
 		v1562_2(v)
 	end
-
 	table.insert(t62_2, p417.DescendantAdded:Connect(function(descendant)
 		if descendant:IsA("BasePart") then
 			v1562_2(descendant)
@@ -47639,20 +47575,16 @@ SetCollisionObjectOff2 = function(p417)
 		OldValues = t61_2,
 		Connections = t62_2
 	})
-
 	destroyConn2 = nil
-
 	destroyConn2 = p417.Destroying:Connect(function()
 		for _, v in ipairs(t62_2) do
 			v:Disconnect()
 		end
-
 		for i, v in ipairs(GroupCollisionData2) do
 			if v.Model == p417 then
 				table.remove(GroupCollisionData2, i)
 			end
 		end
-
 		destroyConn2:Disconnect()
 	end)
 	table.insert(t62_2, destroyConn2)
@@ -47662,22 +47594,18 @@ SetCollisionObjectOn2 = function(p420)
 	if not p420:IsA("Model") or not p420:GetAttribute("ObjectCollisions2") then
 		return
 	end
-
 	for i, v in ipairs(GroupCollisionData2) do
 		if v.Model == p420 then
 			for _, connItem in ipairs(v.Connections) do
 				connItem:Disconnect()
 			end
-
 			for k, oldValue in pairs(v.OldValues) do
 				if k and k.Parent then
 					k.CanCollide = oldValue
 				end
 			end
-
 			p420:SetAttribute("ObjectCollisions2", false)
 			table.remove(GroupCollisionData2, i)
-
 			return
 		end
 	end
@@ -47714,23 +47642,19 @@ restoreCameraSubjectAfterClone2 = function()
 	else
 		W2.CurrentCamera.CameraSubject = _G.UniversalPlayerHumanoid2
 	end
-
 	_G.PreCloneCameraSubject2 = nil
 end
 
 deleteClone2 = function()
 	W2.CurrentCamera.CameraSubject = _G.UniversalPlayerHumanoid2
-
 	if _G.CloneMoveConn2 then
 		_G.CloneMoveConn2:Disconnect()
 		_G.CloneMoveConn2 = nil
 	end
-
 	if _G.CloneJumpConn2 then
 		_G.CloneJumpConn2:Disconnect()
 		_G.CloneJumpConn2 = nil
 	end
-
 	if _G.CloneChar2 then
 		_G.CloneChar2:Destroy()
 		_G.CloneChar2 = nil
@@ -47738,7 +47662,6 @@ deleteClone2 = function()
 		_G.CloneHumanoid2 = nil
 		_G.CloneSourceChar2 = nil
 	end
-
 	_G.PreCloneCameraSubject2 = nil
 	_G.CloneDisabled2 = true
 end
@@ -47747,24 +47670,19 @@ makeAcloneyourself2 = function()
 	if _G.CloneChar2 and _G.CloneSourceChar2 ~= _G.UniverChar2 then
 		deleteClone2()
 	end
-
 	if _G.CloneChar2 and _G.CloneChar2.Parent then
 		if _G.CloneDisabled2 then
 			_G.CloneDisabled2 = false
 			_G.CloneHRP2.Anchored = false
-
 			CFrame2_ = _G.UniversalPlayerRoot2.CFrame
-
 			if _G.LastReturnTime2 and tick() - _G.LastReturnTime2 < 1 then
 				CFrame2_ = _G.LastReturnCFrame2
 			end
-
 			_G.CloneHRP2.CFrame = CFrame2_
 			_G.CloneHRP2.AssemblyLinearVelocity = _G.UniversalPlayerRoot2.AssemblyLinearVelocity
 			resetCloneHumanoid2(_G.CloneHumanoid2)
 			saveCameraSubjectBeforeClone2()
 			W2.CurrentCamera.CameraSubject = _G.CloneHumanoid2
-
 			if UserInputService2:IsKeyDown(Enum.KeyCode.Space) and _G.CloneHumanoid2 and _G.CloneHumanoid2.Parent then
 				task.defer(function()
 					if _G.CloneHumanoid2 and _G.CloneHumanoid2.Parent then
@@ -47775,61 +47693,47 @@ makeAcloneyourself2 = function()
 		end
 	else
 		UniverChar2 = _G.UniverChar2
-
 		if not UniverChar2 then
 			return
 		end
-
 		UniverChar2.Archivable = true
-
 		Humanoid2_s = UniverChar2:FindFirstChild("Humanoid")
-
 		if UniverChar2:FindFirstChild("HumanoidRootPart") and Humanoid2_s and Humanoid2_s.Health > 0 then
 			clone2 = UniverChar2:Clone()
-
 			clone2.Name = "YourClone2"
 			clone2.Parent = W2.PlotItems:FindFirstChild("PlayersInPlots") or W2
-
 			Humanoid2_c = clone2:FindFirstChildOfClass("Humanoid")
 			HumanoidRootPart2_c = clone2:FindFirstChild("HumanoidRootPart")
-
 			_G.CloneChar2 = clone2
 			_G.CloneHRP2 = HumanoidRootPart2_c
 			_G.CloneHumanoid2 = Humanoid2_c
 			_G.CloneSourceChar2 = UniverChar2
 			_G.CloneDisabled2 = false
-
 			if Humanoid2_c then
 				Humanoid2_c.JumpPower = math.max(Humanoid2_c.JumpPower, 50)
 				Humanoid2_c.JumpHeight = math.max(Humanoid2_c.JumpHeight, 7.2)
 			end
-
 			for _, descendant in ipairs(clone2:GetDescendants()) do
 				if descendant:IsA("BodyVelocity") or descendant:IsA("BodyPosition") or descendant:IsA("BodyForce") or descendant:IsA("BodyAngularVelocity") or descendant:IsA("VectorForce") or descendant:IsA("LinearVelocity") then
 					descendant:Destroy()
 				end
 			end
-
 			for _, descendant in ipairs(clone2:GetDescendants()) do
 				if descendant:IsA("Motor6D") then
 					descendant.Enabled = true
 				end
 			end
-
 			resetCloneHumanoid2(Humanoid2_c)
 			saveCameraSubjectBeforeClone2()
 			W2.CurrentCamera.CameraSubject = Humanoid2_c
 			makeModelInvisible2(UniverChar2)
 			makeModelInvisible2(clone2)
-
 			if _G.CloneMoveConn2 then
 				_G.CloneMoveConn2:Disconnect()
 			end
-
 			if _G.CloneJumpConn2 then
 				_G.CloneJumpConn2:Disconnect()
 			end
-
 			_G.CloneMoveConn2 = Humanoid2_s.Changed:Connect(function(p1005)
 				if p1005 == "MoveDirection" and not _G.CloneDisabled2 then
 					Humanoid2_c:Move(Humanoid2_s.MoveDirection)
@@ -47848,33 +47752,24 @@ disableClone2 = function()
 	if not _G.CloneChar2 or not _G.CloneChar2.Parent then
 		return
 	end
-
 	_G.CloneDisabled2 = true
-
 	CFrame2_d = _G.CloneHRP2.CFrame
 	now2_d = tick()
-
 	_G.LastReturnCFrame2 = CFrame2_d
 	_G.LastReturnTime2 = now2_d
-
 	if _G.UniversalPlayerHumanoid2 and _G.UniversalPlayerHumanoid2.SeatPart and tostring(_G.UniversalPlayerHumanoid2.SeatPart.Parent) ~= "CreatureBlobman" then
 		SeatWeld2 = _G.UniversalPlayerHumanoid2.SeatPart:FindFirstChild("SeatWeld")
-
 		if SeatWeld2 then
 			SeatWeld2:Destroy()
 		end
-
 		_G.UniversalPlayerHumanoid2.Sit = false
 	end
-
 	_G.UniversalPlayerRoot2.CFrame = CFrame2_d
 	restoreCameraSubjectAfterClone2()
 	_G.UniversalPlayerRoot2.AssemblyLinearVelocity = _G.CloneHRP2.AssemblyLinearVelocity
-
 	if _G.CloneHumanoid2 then
 		_G.CloneHumanoid2:Move(Vector3.zero)
 	end
-
 	_G.CloneHRP2.CFrame = CFrame.new(0, 1000, 0)
 	_G.CloneHRP2.AssemblyLinearVelocity = Vector3.zero
 	_G.CloneHRP2.Anchored = true
@@ -47888,54 +47783,43 @@ TeleportId2 = 0
 TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 	tpPriority2 = tonumber(p149) or 0
 	v418_2 = tonumber(p151) or 0.5
-
 	if p152 == nil then
 		p152 = true
 	end
-
 	if TeleportingF_Var2 and tpPriority2 < _G.TP_Priority2 then
 		return
 	end
-
 	v419_2 = GetPlayerCharacter2()
 	HumanoidRootPart2_tp = v419_2 and v419_2:FindFirstChild("HumanoidRootPart")
 	Humanoid2_tp = v419_2 and v419_2:FindFirstChildOfClass("Humanoid")
-
 	if not v419_2 or not HumanoidRootPart2_tp or not Humanoid2_tp or typeof(p148) ~= "CFrame" then
 		return
 	end
-
 	TeleportId2 += 1
 	CloneTeleportId2_ = nil
 	TeleportingF_Var2 = true
 	_G.TP_Priority2 = tpPriority2
 	TeleportResetDeadline2 = os.clock() + 2
-
 	if not TeleportResetThread2 then
 		TeleportResetThread2 = task.spawn(function()
 			while os.clock() < TeleportResetDeadline2 do
 				task.wait(TeleportResetDeadline2 - os.clock())
 			end
-
 			TeleportResetThread2 = nil
 			_G.TP_Priority2 = -math.huge
 			TeleportingF_Var2 = false
 		end)
 	end
-
 	if p150 then
 		makeAcloneyourself2()
 		CloneTeleportId2 += 1
 		CloneTeleportId2_ = CloneTeleportId2
 	end
-
 	HumanoidRootPart2_tp.CFrame = HumanoidRootPart2_tp.CFrame.Rotation + p148.Position
 	_G.LastValidCFrame2 = HumanoidRootPart2_tp.CFrame
-
 	if Humanoid2_tp.SeatPart == nil or tostring(Humanoid2_tp.SeatPart.Parent) ~= "CreatureBlobman" then
 		Humanoid2_tp.Sit = false
 	end
-
 	if _G.IsCharacterInRagdoll2 then
 		for _, child in pairs(v419_2:GetChildren()) do
 			if child.Name == "Head" or child.Name == "Right Arm" or child.Name == "Left Arm" or child.Name == "Left Leg" or child.Name == "Right Leg" or child.Name == "Torso" then
@@ -47943,18 +47827,14 @@ TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 			end
 		end
 	end
-
 	if p152 then
 		HumanoidRootPart2_tp.Velocity = Vector3.new(HumanoidRootPart2_tp.Velocity.X, 0, HumanoidRootPart2_tp.Velocity.Z)
 	end
-
 	if p150 then
 		task.spawn(function()
 			task.wait(v418_2)
-
 			if CloneTeleportId2_ == CloneTeleportId2 then
 				disableClone2()
-
 				return
 			end
 		end)
@@ -47965,25 +47845,19 @@ CheckIfKunaiIsOnPlayer2 = function(p246)
 	if typeof(p246) == "Instance" and p246:IsA("Model") and p246.Parent then
 		StickyPart2 = p246:FindFirstChild("StickyPart")
 		v869_2 = GetPlayerCharacter2()
-
 		if StickyPart2 and v869_2 then
 			StickyWeld2 = StickyPart2:FindFirstChild("StickyWeld")
-
 			if StickyWeld2 then
 				Part1_2 = StickyWeld2.Part1
-
 				if StickyWeld2.Enabled == false then
 					return "Useless"
 				end
-
 				if not Part1_2 then
 					return "No use!"
 				end
-
 				if Part1_2:IsDescendantOf(v869_2) then
 					return "Using"
 				end
-
 				return "Used"
 			end
 		end
@@ -48017,33 +47891,25 @@ ConnectPlayersTF2 = function(p45, p46, p47, p48)
 		if typeof(ConnectionsTF2[p45]) == "table" then
 			return
 		end
-
 		if typeof(p47) ~= "function" then
 			return
 		end
-
 		ConnectionsTF2[p45] = {}
-
 		v75_2 = function(p49)
 			if not p49 then
 				return
 			end
-
 			tfConn2 = p49.ChildAdded:Connect(p47)
-
 			table.insert(ConnectionsTF2[p45], tfConn2)
-
 			for _, child in ipairs(p49:GetChildren()) do
 				task.spawn(function()
 					p47(child)
 				end)
 			end
 		end
-
 		for _, player in ipairs(PS2:GetPlayers()) do
 			v75_2(W2:FindFirstChild(player.Name .. "SpawnedInToys"))
 		end
-
 		if p48 == true then
 			tfOutConn2 = W2.ChildAdded:Connect(function(child)
 				if table.find(OutsideFToys2, child.Name) then
@@ -48052,26 +47918,20 @@ ConnectPlayersTF2 = function(p45, p46, p47, p48)
 					end)
 				end
 			end)
-
 			table.insert(ConnectionsTF2[p45], tfOutConn2)
-
 			for _, v in pairs(OutsideFToys2) do
 				v84_2 = W2:FindFirstChild(v)
-
 				if v84_2 then
 					v75_2(v84_2)
 				end
 			end
 		end
-
 		PlotItems2 = W2:FindFirstChild("PlotItems")
-
 		if PlotItems2 then
 			for i = 1, 5 do
 				v75_2(PlotItems2:FindFirstChild("Plot" .. i))
 			end
 		end
-
 		tfAllConn2 = workspace.ChildAdded:Connect(function(child)
 			if child:IsA("Folder") then
 				if child.Name:find("SpawnedInToys") then
@@ -48079,7 +47939,6 @@ ConnectPlayersTF2 = function(p45, p46, p47, p48)
 				end
 			end
 		end)
-
 		table.insert(ConnectionsTF2[p45], 1, tfAllConn2)
 	elseif typeof(ConnectionsTF2[p45]) == "table" then
 		for _, v in ipairs(ConnectionsTF2[p45]) do
@@ -48087,7 +47946,6 @@ ConnectPlayersTF2 = function(p45, p46, p47, p48)
 				v:Disconnect()
 			end
 		end
-
 		ConnectionsTF2[p45] = nil
 	end
 end
@@ -48104,52 +47962,39 @@ AAKAToys2 = {
 
 SetAAKA2 = function(p407)
 	_G.AAKA2 = p407
-
 	if p407 then
 		t59_2 = {}
 		n24_2 = 0
-
 		v1530_2 = function(p408)
 			if AAKAToys2[p408.Name] and not table.find(t59_2, p408) then
 				table.insert(t59_2, p408)
 			end
 		end
-
 		v1531_2 = function(p409, p410)
 			v1532_2 = p409:FindFirstChild(AAKAToys2[p409.Name])
-
 			if not v1532_2 or not v1532_2:IsA("BasePart") then
 				return
 			end
-
 			if (p410.Position - v1532_2.Position).Magnitude > 30 then
 				return
 			end
-
 			PlayerValue2 = p409:FindFirstChild("PlayerValue")
-
 			if not PlayerValue2 or not PlayerValue2.Value then
 				return
 			end
-
 			v1534_2 = tostring(PlayerValue2.Value)
-
 			if CheckFriendsWithCondition2(v1534_2, _G.WhitelistFriends2) or v1534_2 == LocalPlayer2.Name then
 				return
 			end
-
 			if not p409:FindFirstChild("StickyPart") then
 				return
 			end
-
 			v1535_2 = CheckIfKunaiIsOnPlayer2(p409)
 			nowAaka2 = os.clock()
-
 			if IsNetworkOwner2V3(v1532_2) then
 				if v1535_2 == "No use!" then
 					v1537_2 = v1532_2.Position - p410.Position
 					UnitAaka2 = v1537_2.Magnitude > 0.1 and v1537_2.Unit or Vector3.new(0, 1, 0)
-
 					v1532_2.AssemblyLinearVelocity = (UnitAaka2 + Vector3.new(0, 0.35, 0)).Unit * 400
 					v1532_2.AssemblyAngularVelocity = Vector3.new(100, 100, 100)
 				end
@@ -48158,17 +48003,14 @@ SetAAKA2 = function(p407)
 				SetNetworkOwnerRE2:FireServer(v1532_2, lookAt2(_G.UniversalPlayerRoot2.Position, v1532_2.Position))
 			end
 		end
-
 		ConnectPlayersTF2("AAKA2", "Add", v1530_2)
 		task.spawn(function()
 			while _G.AAKA2 do
 				Character2_a = LocalPlayer2.Character
 				HumanoidRootPart2_a = Character2_a and Character2_a:FindFirstChild("HumanoidRootPart")
-
 				if HumanoidRootPart2_a then
 					for i = #t59_2, 1, -1 do
 						v1542_2 = t59_2[i]
-
 						if v1542_2.Parent then
 							v1531_2(v1542_2, HumanoidRootPart2_a)
 						else
@@ -48176,7 +48018,6 @@ SetAAKA2 = function(p407)
 						end
 					end
 				end
-
 				task.wait(0.1)
 			end
 		end)
@@ -48199,11 +48040,9 @@ end
 
 GetBlobmanFunctions2 = function()
 	Parent2 = _G.UniversalPlayerHumanoid2 and _G.UniversalPlayerHumanoid2.SeatPart and _G.UniversalPlayerHumanoid2.SeatPart.Parent
-
 	if CheckBlobman2(BlobmanV2_2) and _G.UniversalPlayerHumanoid2 and _G.UniversalPlayerHumanoid2.Health > 0 then
 		return BlobmanV2_2, BlobmanV2_2.BlobmanSeatAndOwnerScript.CreatureGrab, BlobmanV2_2.BlobmanSeatAndOwnerScript.CreatureDrop, BlobmanV2_2.BlobmanSeatAndOwnerScript.CreatureRelease
 	end
-
 	if tostring(Parent2) == "CreatureBlobman" and Parent2:FindFirstChild("BlobmanSeatAndOwnerScript") then
 		return Parent2, Parent2.BlobmanSeatAndOwnerScript.CreatureGrab, Parent2.BlobmanSeatAndOwnerScript.CreatureDrop, Parent2.BlobmanSeatAndOwnerScript.CreatureRelease
 	end
@@ -48255,60 +48094,48 @@ end
 
 IsPCLDFollowing2 = function(p966, p967)
 	v3636_2 = PCLDGetRoot2(p967)
-
 	if not v3636_2 then
 		return false
 	end
-
 	v3637_2 = PCLDFlatDist2(p966.Position - v3636_2.Position) <= PCLD_FOLLOW_DIST2
 	v3638_2 = PCLDLastMoved2[p966] and os.clock() - PCLDLastMoved2[p966] <= PCLD_FOLLOW_MOVED_TIME2
-
 	return v3637_2 or v3638_2
 end
 
 GetPCLDBrokenTime2 = function(p968)
 	v3639_2 = PCLDBrokenSince2[p968]
-
 	return v3639_2 and os.clock() - v3639_2 or 0
 end
 
 DoesPlayerBkPCLD2 = function(p969)
 	v3640_2 = PCLDFirstMove2[p969]
-
 	if v3640_2 and not (os.clock() - v3640_2 < PCLD_MOVE_GRACE2) then
 		return GetPCLDBrokenTime2(p969) >= PCLD_BROKEN_CONFIRM2
 	end
-
 	return false
 end
 
 CheckPCLDClose2 = function(p970, p971)
 	for _, v in ipairs(PCLDParts2) do
 		v3643_2 = PCLDOwners2[v]
-
 		if p971 and v3643_2 and v3643_2 ~= p971 then
 			continue
 		end
-
 		v3644_2 = v.Position - p970
-
 		if v3644_2:Dot(v3644_2) <= 55 then
 			return true
 		end
 	end
-
 	return false
 end
 
 UpdatePCLDPlayerMoves2 = function()
 	for _, player in ipairs(PS2:GetPlayers()) do
 		v3647_2 = PCLDGetRoot2(player)
-
 		if v3647_2 and not PCLDFirstMove2[player] then
 			Head2_p = player.Character:FindFirstChild("Head")
 			v3649_2 = PCLDLastHeld2[player]
 			v3650_2 = PCLDStartPos2[player]
-
 			if Head2_p and Head2_p:FindFirstChild("PartOwner") then
 				PCLDLastHeld2[player] = os.clock()
 			elseif v3649_2 then
@@ -48317,7 +48144,6 @@ UpdatePCLDPlayerMoves2 = function()
 				end
 			elseif v3650_2 then
 				v3651_2 = v3647_2.Position - v3650_2
-
 				if PCLD_PLAYER_MOVE_DIST2 < PCLDFlatDist2(v3651_2) or PCLD_PLAYER_MOVE_HEIGHT2 < math.abs(v3651_2.Y) then
 					PCLDFirstMove2[player] = os.clock()
 				end
@@ -48331,35 +48157,27 @@ end
 UpdatePCLDMoves2 = function()
 	for _, v in ipairs(PCLDParts2) do
 		v3654_2 = PCLDLastPos2[v]
-
 		if not v3654_2 or PCLD_MOVED_MIN_STEP2 < (v.Position - v3654_2).Magnitude then
 			PCLDLastMoved2[v] = os.clock()
 		end
-
 		PCLDLastPos2[v] = v.Position
 	end
 end
 
 UpdatePCLDOwners2 = function()
 	t130_2 = {}
-
 	for _, v in ipairs(PCLDParts2) do
 		v3658_2 = PCLDDistAvg2[v]
-
 		if not v3658_2 then
 			v3658_2 = {}
 			PCLDDistAvg2[v] = v3658_2
 		end
-
 		for _, player in ipairs(PS2:GetPlayers()) do
 			v3661_2 = PCLDGetRoot2(player)
-
 			if v3661_2 then
 				Magnitude2_p = (v.Position - v3661_2.Position).Magnitude
-
 				v3658_2[player] = v3658_2[player] and v3658_2[player] * 0.7 + Magnitude2_p * 0.3 or Magnitude2_p
 			end
-
 			if v3658_2[player] and v3658_2[player] <= PCLD_OWNER_MAX_DIST2 then
 				table.insert(t130_2, {
 					pcld = v,
@@ -48369,16 +48187,12 @@ UpdatePCLDOwners2 = function()
 			end
 		end
 	end
-
 	table.sort(t130_2, function(p972, p973)
 		return p972.score < p973.score
 	end)
-
 	t131_2 = {}
 	t132_2 = {}
-
 	table.clear(PCLDOwners2)
-
 	for _, v in ipairs(t130_2) do
 		if not (t131_2[v.pcld] or t132_2[v.p]) then
 			t131_2[v.pcld] = true
@@ -48391,7 +48205,6 @@ end
 UpdatePCLDBroken2 = function()
 	for _, player in ipairs(PS2:GetPlayers()) do
 		v3669_2 = GetPlayerPCLD2(player)
-
 		if not PCLDGetRoot2(player) or v3669_2 and IsPCLDFollowing2(v3669_2, player) then
 			PCLDBrokenSince2[player] = nil
 		else
@@ -48410,15 +48223,12 @@ end
 AddPCLD2 = function(p975)
 	table.insert(PCLDParts2, p975)
 	PCLDDistAvg2[p975] = {}
-
 	t133_2 = {}
-
 	for k, v in pairs(PCLDLastCharAdded2) do
 		if os.clock() - v <= PCLD_SPAWN_GUESS_TIME2 then
 			table.insert(t133_2, k)
 		end
 	end
-
 	if #t133_2 == 1 then
 		PCLDDistAvg2[p975][t133_2[1]] = 0
 	end
@@ -48426,14 +48236,11 @@ end
 
 RemovePCLD2 = function(p976)
 	v3673_2 = table.find(PCLDParts2, p976)
-
 	if v3673_2 then
 		v3674_2 = #PCLDParts2
-
 		PCLDParts2[v3673_2] = PCLDParts2[v3674_2]
 		PCLDParts2[v3674_2] = nil
 	end
-
 	PCLDOwners2[p976] = nil
 	PCLDDistAvg2[p976] = nil
 	PCLDLastPos2[p976] = nil
@@ -48455,10 +48262,8 @@ PS2.PlayerAdded:Connect(PCLDTrackPlayer2)
 PS2.PlayerRemoving:Connect(function(player)
 	ResetPCLDPlayer2(player)
 	PCLDLastCharAdded2[player] = nil
-
 	for k, v in pairs(PCLDDistAvg2) do
 		v[player] = nil
-
 		if PCLDOwners2[k] == player then
 			PCLDOwners2[k] = nil
 		end
@@ -48491,10 +48296,27 @@ task.spawn(function()
 			UpdatePCLDOwners2()
 			UpdatePCLDBroken2()
 		end)
-
 		task.wait(PCLD_UPDATE_RATE2)
 	end
 end)
+
+local function syncSelectedTargets2(selectedPlayers)
+	table.clear(TargetLoopList2)
+	if type(selectedPlayers) ~= "table" then
+		return
+	end
+	for k, v in pairs(selectedPlayers) do
+		if v == true or typeof(v) == "Instance" or type(v) == "string" then
+			local raw = (typeof(k) == "Instance" or type(k) == "string") and k or v
+			local realName = ExtractPlayerName2(raw)
+			if realName ~= "" and realName ~= LocalPlayer2.Name and not table.find(TargetLoopList2, realName) then
+				table.insert(TargetLoopList2, realName)
+			end
+		end
+	end
+end
+
+--local targetUiContainer2 = Groupbox or BlobRscGroupbox
 
 Y:AddDropdown("TargetLoopPlayers2", {
 	SpecialType = "Player",
@@ -48503,219 +48325,171 @@ Y:AddDropdown("TargetLoopPlayers2", {
 	Multi = true,
 	AllowNull = true,
 	Searchable = true,
-	Text = "타겟 리스트 ",
-	Tooltip = "공격할 플레이어들을 다중 선택합니다.",
+	Text = "타겟 리스트 (Select Players)",
+	Tooltip = "블롭 스팸 킥 V3로 공격할 플레이어들을 다중 선택합니다.",
 	FormatListValue = FormatPlayer2,
 	FormatDisplayValue = FormatPlayer2,
 	EnablePlayerImages = true,
-	Callback = function(selectedPlayers)
-		table.clear(TargetLoopList2)
-
-		if type(selectedPlayers) == "table" then
-			for k, v in pairs(selectedPlayers) do
-				if typeof(k) == "Instance" and k:IsA("Player") and v == true then
-					if k ~= LocalPlayer2 and k.Name ~= LocalPlayer2.Name then
-						table.insert(TargetLoopList2, k.Name)
-					end
-				elseif typeof(v) == "Instance" and v:IsA("Player") then
-					if v ~= LocalPlayer2 and v.Name ~= LocalPlayer2.Name then
-						table.insert(TargetLoopList2, v.Name)
-					end
-				elseif type(k) == "string" and v == true then
-					local realName = ExtractPlayerName2(k)
-					if realName ~= LocalPlayer2.Name then
-						table.insert(TargetLoopList2, realName)
-					end
-				elseif type(v) == "string" then
-					local realName = ExtractPlayerName2(v)
-					if realName ~= LocalPlayer2.Name then
-						table.insert(TargetLoopList2, realName)
-					end
-				end
-			end
-		end
-	end,
+	Callback = syncSelectedTargets2,
 })
 
 u3706_2 = nil
 
 Y:AddToggle("LoopKickSpamV3_2", {
-	Text = "블롭 스팸 킥",
+	Text = "블롭 스팸 킥 V3",
 	Default = false,
-	Tooltip = "시트리스 블롭맨과 소유권 스팸을 결합해 타겟 리스트의 플레이어를 킥합니다.",
+	Tooltip = "시트리스 블롭맨과 소유권 스팸을 결합해 플레이어를 킥합니다.",
 	Callback = function(p980)
 		_G.LoopKickOwnershipV3_2 = p980
 
 		if p980 then
 			task.spawn(function()
-				v3707_2 = GetPlayerCFrame2()
-				Position2_base = v3707_2.Position
-				v3709_2 = Position2_base + Vector3.new(0, 25, 0)
+				local baseCf2 = GetPlayerCFrame2()
+				if not baseCf2 then
+					_G.LoopKickOwnershipV3_2 = false
+					return
+				end
 
-				u3706_2 = v3707_2
+				local posBase2 = baseCf2.Position
+				local airPos2 = posBase2 + Vector3.new(0, 25, 0)
+
+				u3706_2 = baseCf2
 				BlobPOwnerLastPos2 = nil
 
-				v3710_2 = function(p981)
+				local function returnBase2(prioVal)
 					if not _G.UniversalPlayerRoot2 or not _G.UniversalPlayerRoot2.Parent then
 						return
 					end
-
-					TeleportPlayer2(v3707_2, p981)
+					TeleportPlayer2(baseCf2, prioVal)
 					_G.UniversalPlayerRoot2.AssemblyLinearVelocity = Vector3.zero
 					_G.UniversalPlayerRoot2.AssemblyAngularVelocity = Vector3.zero
 				end
 
 				task.spawn(function()
-					while _G.LoopKickOwnershipV3_2 and u3706_2 == v3707_2 do
-						if not (_G.CloneChar2 and _G.CloneChar2.Parent and not _G.CloneDisabled2 or PCLDKillTarget2 or not (Getdistancefromcharacter2(Position2_base) > 15)) then
-							v3710_2(1)
+					while _G.LoopKickOwnershipV3_2 and u3706_2 == baseCf2 do
+						if not (_G.CloneChar2 and _G.CloneChar2.Parent and not _G.CloneDisabled2 or PCLDKillTarget2 or not (Getdistancefromcharacter2(posBase2) > 15)) then
+							returnBase2(1)
 						end
-
 						task.wait(0.1)
 					end
 				end)
 
 				while _G.LoopKickOwnershipV3_2 do
-					for _, v in pairs(TargetLoopList2) do
+					for _, v in ipairs(TargetLoopList2) do
+						if not _G.LoopKickOwnershipV3_2 then
+							break
+						end
 						local targetName2 = ExtractPlayerName2(v)
-						v3714_2 = PS2:FindFirstChild(targetName2)
+						local targetPlr2 = PS2:FindFirstChild(targetName2)
 
-						if CheckPlayerForLoop2(v3714_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
-							v3715_2 = v3714_2
-							HumanoidRootPart2_t = v3715_2.Character:FindFirstChild("HumanoidRootPart")
-							Head2_t = v3715_2.Character:FindFirstChild("Head")
-							Humanoid2_t = v3715_2.Character:FindFirstChild("Humanoid")
-							Character2_t = v3715_2.Character
+						if CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
+							local tHRP2 = targetPlr2.Character:FindFirstChild("HumanoidRootPart")
+							local tHead2 = targetPlr2.Character:FindFirstChild("Head")
+							local tHum2 = targetPlr2.Character:FindFirstChild("Humanoid")
+							local tChar2 = targetPlr2.Character
 
-							if v3715_2 and HumanoidRootPart2_t and Head2_t and Character2_t then
-								u3720_2 = nil
-								u3721_2 = nil
-								u3722_2 = nil
-								Magnitude2_t = (HumanoidRootPart2_t.Position - _G.UniversalPlayerRoot2.Position).Magnitude
+							if targetPlr2 and tHRP2 and tHead2 and tChar2 then
+								local blobM2, grabRem2, _, relRem2 = nil, nil, nil, nil
+								local mag2 = (tHRP2.Position - _G.UniversalPlayerRoot2.Position).Magnitude
 
-								SetCollisionObjectOff2(Character2_t)
+								SetCollisionObjectOff2(tChar2)
 
-								connection2_t = nil
-
-								connection2_t = R2.Stepped:Connect(function()
-									if not CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
-										if connection2_t then
-											connection2_t:Disconnect()
-										end
-
+								local stepConn2 = R2.Stepped:Connect(function()
+									if not CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
 										return
 									end
-
-									HumanoidRootPart2_t.Velocity = Vector3.new(0, 0, 0)
-
-									if Humanoid2_t then
-										Humanoid2_t:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
+									if tHRP2 and tHRP2.Parent then
+										tHRP2.Velocity = Vector3.new(0, 0, 0)
+									end
+									if tHum2 and tHum2.Parent then
+										tHum2:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
 									end
 								end)
 
 								task.spawn(function()
-									v3725_2 = true
+									local firstKick2 = true
 
-									while true do
-										if CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
+									while CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) do
+										task.wait()
+
+										if CheckPCLDClose2(airPos2, targetPlr2) then
 											task.wait()
-
-											if CheckPCLDClose2(v3709_2, v3715_2) then
-												task.wait()
-
-												continue
-											end
-
-											if Magnitude2_t > 30 and not CheckNetworkOwnerShipOnPlayer2(v3715_2) then
-												Position2_t = HumanoidRootPart2_t.Position
-
-												if Position2_t and SetNetworkOwnerRE2 then
-													TeleportPlayer2(CFrame.new(Position2_t) * CFrame.new(0, -10, 0), 2, true)
-													SetNetworkOwnerRE2:FireServer(HumanoidRootPart2_t, HumanoidRootPart2_t.CFrame)
-												end
-
-												if CheckNetworkOwnerShipOnPlayer2(v3715_2) then
-													if DestroyGrabLineRE2 then
-														DestroyGrabLineRE2:FireServer(HumanoidRootPart2_t)
-													end
-
-													if v3725_2 then
-														v3725_2 = false
-														task.wait(2)
-													else
-														task.wait(0.05)
-													end
-												end
-
-												task.wait()
-
-												continue
-											end
-
-											for i = 0, 35 do
-												if not CheckPCLDClose2(v3709_2, v3715_2) then
-													if CheckNetworkOwnerShipOnPlayer2(v3715_2) or IsNetworkOwner2V3(HumanoidRootPart2_t) then
-														HumanoidRootPart2_t.CFrame = CFrame.new(v3709_2)
-														HumanoidRootPart2_t.Velocity = Vector3.new(0, 0, 0)
-														HumanoidRootPart2_t.RotVelocity = Vector3.new(0, 0, 0)
-													end
-
-													if not CheckNetworkOwnerShipOnPlayer2(v3715_2) then
-														if CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
-															if SetNetworkOwnerRE2 then
-																SetNetworkOwnerRE2:FireServer(HumanoidRootPart2_t, HumanoidRootPart2_t.CFrame)
-															end
-
-															task.wait()
-
-															continue
-														end
-													end
-												end
-
-												break
-											end
-
-											if CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
-												if CheckNetworkOwnerShipOnPlayer2(v3715_2) then
-													if DestroyGrabLineRE2 then
-														DestroyGrabLineRE2:FireServer(HumanoidRootPart2_t)
-													end
-
-													if v3725_2 then
-														v3725_2 = false
-														task.wait(1.5)
-													else
-														task.wait(0.4)
-													end
-												end
-
-												task.wait()
-
-												continue
-											end
+											continue
 										end
 
-										break
+										if mag2 > 30 and not CheckNetworkOwnerShipOnPlayer2(targetPlr2) then
+											local curPos2 = tHRP2.Position
+											if curPos2 and SetNetworkOwnerRE2 then
+												TeleportPlayer2(CFrame.new(curPos2) * CFrame.new(0, -10, 0), 2, true)
+												SetNetworkOwnerRE2:FireServer(tHRP2, tHRP2.CFrame)
+											end
+											if CheckNetworkOwnerShipOnPlayer2(targetPlr2) then
+												if DestroyGrabLineRE2 then
+													DestroyGrabLineRE2:FireServer(tHRP2)
+												end
+												if firstKick2 then
+													firstKick2 = false
+													task.wait(2)
+												else
+													task.wait(0.5)
+												end
+											end
+											task.wait()
+											continue
+										end
+
+										for _ = 0, 35 do
+											if not CheckPCLDClose2(airPos2, targetPlr2) then
+												if CheckNetworkOwnerShipOnPlayer2(targetPlr2) or IsNetworkOwner2V3(tHRP2) then
+													tHRP2.CFrame = CFrame.new(airPos2)
+													tHRP2.Velocity = Vector3.new(0, 0, 0)
+													tHRP2.RotVelocity = Vector3.new(0, 0, 0)
+												end
+												if not CheckNetworkOwnerShipOnPlayer2(targetPlr2) then
+													if CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
+														if SetNetworkOwnerRE2 then
+															SetNetworkOwnerRE2:FireServer(tHRP2, tHRP2.CFrame)
+														end
+														task.wait(0.005)
+														continue
+													end
+												end
+											end
+											break
+										end
+
+										if CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) then
+											if CheckNetworkOwnerShipOnPlayer2(targetPlr2) then
+												if DestroyGrabLineRE2 then
+													DestroyGrabLineRE2:FireServer(tHRP2)
+												end
+												if firstKick2 then
+													firstKick2 = false
+													task.wait(2)
+												else
+													task.wait(0.5)
+												end
+											end
+											task.wait()
+											continue
+										end
 									end
 								end)
 
 								task.spawn(function()
-									while CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) do
-										v3728_2, v3729_2, v3730_2 = GetBlobmanFunctions2()
+									while CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) do
+										local bM, gR, _, rR = GetBlobmanFunctions2()
+										blobM2, grabRem2, relRem2 = bM, gR, rR
 
-										u3720_2 = v3728_2
-										u3721_2 = v3729_2
-										u3722_2 = v3730_2
-
-										if u3720_2 then
-											u3720_2.RightDetector.RightWeld.Enabled = false
-
-											if CheckPCLDClose2(v3709_2, v3715_2) then
-												HumanoidRootPart2_t.CFrame = CFrame.new(v3709_2)
-												u3721_2:FireServer(u3720_2.RightDetector, HumanoidRootPart2_t, u3720_2.RightDetector.RightWeld)
-												task.wait()
-												u3722_2:FireServer(u3720_2.RightDetector.RightWeld)
+										if blobM2 and grabRem2 then
+											blobM2.RightDetector.RightWeld.Enabled = false
+											if CheckPCLDClose2(airPos2, targetPlr2) then
+												tHRP2.CFrame = CFrame.new(airPos2)
+												grabRem2:FireServer(blobM2.RightDetector, tHRP2, blobM2.RightDetector.RightWeld)
+												task.wait(0.015)
+												if relRem2 then
+													relRem2:FireServer(blobM2.RightDetector.RightWeld)
+												end
 											else
 												task.wait()
 											end
@@ -48728,39 +48502,42 @@ Y:AddToggle("LoopKickSpamV3_2", {
 
 								SetAAKA2(true)
 
-								while CheckPlayerForLoop2(v3715_2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) do
+								while CheckPlayerForLoop2(targetPlr2, _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2, false) do
 									task.wait()
 								end
 
 								SetAAKA2(false)
-
-								if HumanoidRootPart2_t.Parent then
-									HumanoidRootPart2_t.AssemblyLinearVelocity = Vector3.zero
-									HumanoidRootPart2_t.AssemblyAngularVelocity = Vector3.zero
+								if stepConn2 then
+									stepConn2:Disconnect()
 								end
 
-								SetCollisionObjectOn2(Character2_t)
+								if tHRP2 and tHRP2.Parent then
+									tHRP2.AssemblyLinearVelocity = Vector3.zero
+									tHRP2.AssemblyAngularVelocity = Vector3.zero
+								end
 
-								if _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2 and Getdistancefromcharacter2(Position2_base) > 10 then
-									v3710_2(0)
+								SetCollisionObjectOn2(tChar2)
+
+								if _G.LoopKickOwnershipV3_2 and not PCLDKillTarget2 and Getdistancefromcharacter2(posBase2) > 10 then
+									returnBase2(0)
 								end
 							end
 						end
 					end
-
 					task.wait()
 				end
 
-				if not (_G.LoopKickOwnershipV3_2 or u3706_2 ~= v3707_2) then
+				if not (_G.LoopKickOwnershipV3_2 or u3706_2 ~= baseCf2) then
 					u3706_2 = nil
 					BlobPOwnerLastPos2 = nil
 					task.wait()
-					v3710_2(2)
+					returnBase2(2)
 				end
 			end)
 		end
 	end,
 })
+
 
 						
 end
