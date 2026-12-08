@@ -38899,7 +38899,7 @@ STL:AddSlider("StickyLagDelay", {
 		local Antis = tbl15.Invincibility:AddLeftGroupbox("안티", "brick-wall-shield")
 Antis:AddDivider("시트리스 블롭맨")
 
-PS = game:GetService("Players")
+	PS = game:GetService("Players")
 W = game:GetService("Workspace")
 Workspace = W
 RS = game:GetService("ReplicatedStorage")
@@ -38909,11 +38909,15 @@ LocalPlayer = PS.LocalPlayer
 
 _G.AutoSeatlessBlobman = false
 _G.SeatlessBlobMode = "Unmassless"
+_G.InvisibleSeatlessBlob = false
 AutoSeatlessBlobmanId = 0
 BlobmanV2 = BlobmanV2 or nil
 _blobmanRunning = false
 _blobmanDestroyConn = nil
 _blobmanFollowConn = nil
+_blobmanOrigVis = setmetatable({}, {
+	__mode = "k"
+})
 
 SafeGetC = function(p35, p36, p37)
 	if not p35 then
@@ -39211,6 +39215,58 @@ GetHeadOverheadCFrame = function()
 	return nil
 end
 
+UpdateBlobmanVisibility = function(blobModel)
+	if typeof(blobModel) ~= "Instance" or not blobModel.Parent then
+		return
+	end
+
+	local shouldHide = (GetSeatlessMode() == "Massless") and (_G.InvisibleSeatlessBlob == true)
+
+	for _, descendant in ipairs(blobModel:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			if _blobmanOrigVis[descendant] == nil then
+				_blobmanOrigVis[descendant] = {
+					Transparency = descendant.Transparency,
+					LocalTransparencyModifier = descendant.LocalTransparencyModifier
+				}
+			end
+
+			if shouldHide then
+				descendant.LocalTransparencyModifier = 1
+			else
+				descendant.LocalTransparencyModifier = _blobmanOrigVis[descendant].LocalTransparencyModifier or 0
+				descendant.Transparency = _blobmanOrigVis[descendant].Transparency
+			end
+		elseif descendant:IsA("Decal") or descendant:IsA("Texture") then
+			if _blobmanOrigVis[descendant] == nil then
+				_blobmanOrigVis[descendant] = {
+					Transparency = descendant.Transparency,
+					LocalTransparencyModifier = descendant.LocalTransparencyModifier
+				}
+			end
+
+			if shouldHide then
+				descendant.LocalTransparencyModifier = 1
+			else
+				descendant.LocalTransparencyModifier = _blobmanOrigVis[descendant].LocalTransparencyModifier or 0
+				descendant.Transparency = _blobmanOrigVis[descendant].Transparency
+			end
+		elseif descendant:IsA("ParticleEmitter") or descendant:IsA("Trail") or descendant:IsA("Beam") or descendant:IsA("SurfaceGui") or descendant:IsA("BillboardGui") then
+			if _blobmanOrigVis[descendant] == nil then
+				_blobmanOrigVis[descendant] = {
+					Enabled = descendant.Enabled
+				}
+			end
+
+			if shouldHide then
+				descendant.Enabled = false
+			else
+				descendant.Enabled = _blobmanOrigVis[descendant].Enabled
+			end
+		end
+	end
+end
+
 ApplySeatlessBadge = function(blobModel)
 	local v169 = fsearch(blobModel, "ThisToysNumber")
 	local Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
@@ -39304,6 +39360,8 @@ ApplySeatlessMode = function(blobModel)
 			end
 		end
 
+		UpdateBlobmanVisibility(blobModel)
+
 		local targetCF = GetHeadOverheadCFrame()
 
 		if targetCF then
@@ -39342,6 +39400,7 @@ ApplySeatlessMode = function(blobModel)
 			end
 
 			SNOWshipOnce(PrimaryPart)
+			UpdateBlobmanVisibility(blobModel)
 
 			local overheadCF = GetHeadOverheadCFrame()
 
@@ -39355,6 +39414,8 @@ ApplySeatlessMode = function(blobModel)
 			end
 		end)
 	else
+		UpdateBlobmanVisibility(blobModel)
+
 		local existingHold = PrimaryPart:FindFirstChild("BlobmanHeadHold")
 
 		if existingHold then
@@ -39529,7 +39590,7 @@ GetBlobmanV2 = function()
 end
 
 Antis:AddToggle("AutoSeatlessBlobman", {
-	Text = "시트리스 블롭맨",
+	Text = "오토 시트리스 블롭맨",
 	Default = false,
 	Tooltip = "블롭맨의 시트를 제거한 뒤 선택한 모드 위치에 고정합니다.",
 	Callback = function(p894)
@@ -39559,7 +39620,7 @@ Antis:AddDropdown("SeatlessBlobMode", {
 		"Unmassless",
 		"Massless"
 	},
-	Tooltip = "Unmassless: 마스리스없이 / Massless: 마스리스 포함",
+	Tooltip = "Unmassless: 마스리스 포함안함 / Massless: 마스리스 포함",
 	Callback = function(a, b)
 		local selected = type(b) == "string" and b or tostring(a)
 
@@ -39570,6 +39631,22 @@ Antis:AddDropdown("SeatlessBlobMode", {
 		end
 	end,
 })
+
+Antis:AddToggle("InvisibleSeatlessBlob", {
+	Text = "시트리스 블롭 투명화 (Massless 전용)",
+	Default = false,
+	Tooltip = "Massless 모드일 때 공중 10스터드 높이는 유지하면서 나에게만 블롭맨을 보이지 않게 만듭니다.",
+	Callback = function(isInvis)
+		_G.InvisibleSeatlessBlob = isInvis
+
+		if CheckBlobman(BlobmanV2) then
+			UpdateBlobmanVisibility(BlobmanV2)
+		end
+	end,
+})
+
+				
+				
 
 		
 
