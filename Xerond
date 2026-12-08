@@ -47165,32 +47165,22 @@ end
 
 do
 local Y = tbl15.Blobman:AddRightGroupbox("seatless", "apple")
-PS2 = game:GetService("Players")
+ 	PS2 = game:GetService("Players")
 W2 = game:GetService("Workspace")
 RS2 = game:GetService("ReplicatedStorage")
 R2 = game:GetService("RunService")
 UserInputService2 = game:GetService("UserInputService")
 StatsService2 = game:GetService("Stats")
-Lighting2 = game:GetService("Lighting")
 
 LocalPlayer2 = PS2.LocalPlayer
 
 _G.LoopKickOwnershipV3_2 = false
 _G.AAKA2 = false
 _G.WhitelistFriends2 = _G.WhitelistFriends2 or false
-_G.CloneDisabled2 = true
-_G.PreCloneCameraSubject2 = nil
-_G.LastReturnCFrame2 = nil
-_G.LastReturnTime2 = 0
-_G.TP_Priority2 = -math.huge
-TeleportingF_Var2 = false
-CloneTeleportId2 = 0
-TeleportId2 = 0
 TargetLoopList2 = TargetLoopList2 or {}
 PCLDKillTarget2 = PCLDKillTarget2 or nil
 BlobmanV2_2 = BlobmanV2_2 or nil
 BlobPOwnerLastPos2 = BlobPOwnerLastPos2 or nil
-_screenSnapshot2 = _screenSnapshot2 or nil
 
 SafeGetC2 = function(p35, p36, p37)
 	if not p35 then
@@ -47205,126 +47195,6 @@ InPlotValue2 = SafeGetC2(LocalPlayer2, "InPlot")
 GrabEventsFolder2 = SafeGetC2(RS2, "GrabEvents")
 DestroyGrabLineRE2 = GrabEventsFolder2 and SafeGetC2(GrabEventsFolder2, "DestroyGrabLine")
 SetNetworkOwnerRE2 = GrabEventsFolder2 and SafeGetC2(GrabEventsFolder2, "SetNetworkOwner")
-MenuToysF2 = SafeGetC2(RS2, "MenuToys")
-SpawnToyRF2 = MenuToysF2 and SafeGetC2(MenuToysF2, "SpawnToyRemoteFunction")
-
-GetPlayerCharacter2 = function()
-	if LocalPlayer2.Character then
-		if LocalPlayer2.Character:FindFirstChild("HumanoidRootPart") then
-			if LocalPlayer2.Character:FindFirstChildOfClass("Humanoid") then
-				return LocalPlayer2.Character
-			end
-		end
-	end
-end
-
-GetPlayerCFrame2 = function()
-	if _G.UniversalPlayerRoot2 and _G.UniversalPlayerRoot2.Parent then
-		return _G.UniversalPlayerRoot2.CFrame
-	end
-
-	v425_2 = GetPlayerCharacter2()
-
-	if v425_2 then
-		return v425_2.HumanoidRootPart.CFrame
-	end
-end
-
-Getdistancefromcharacter2 = function(p154)
-	return LocalPlayer2:DistanceFromCharacter(p154)
-end
-
-CaptureScreenState2 = function()
-	cam2 = W2.CurrentCamera
-	_screenSnapshot2 = {
-		CameraType = cam2 and cam2.CameraType or Enum.CameraType.Custom,
-		CameraSubject = cam2 and cam2.CameraSubject or _G.UniversalPlayerHumanoid2,
-		CameraCFrame = cam2 and cam2.CFrame or nil,
-		FieldOfView = cam2 and cam2.FieldOfView or 70,
-		BlurEnabled = {},
-		ColorCorrectionEnabled = {}
-	}
-
-	for _, obj in ipairs(Lighting2:GetDescendants()) do
-		if obj:IsA("BlurEffect") then
-			_screenSnapshot2.BlurEnabled[obj] = obj.Enabled
-		elseif obj:IsA("ColorCorrectionEffect") then
-			_screenSnapshot2.ColorCorrectionEnabled[obj] = obj.Enabled
-		end
-	end
-
-	if cam2 then
-		for _, obj in ipairs(cam2:GetDescendants()) do
-			if obj:IsA("BlurEffect") then
-				_screenSnapshot2.BlurEnabled[obj] = obj.Enabled
-			elseif obj:IsA("ColorCorrectionEffect") then
-				_screenSnapshot2.ColorCorrectionEnabled[obj] = obj.Enabled
-			end
-		end
-	end
-end
-
-RestoreScreenAndCamera2 = function(restoreCFrame)
-	charNow2 = GetPlayerCharacter2()
-	humNow2 = charNow2 and charNow2:FindFirstChildOfClass("Humanoid") or _G.UniversalPlayerHumanoid2
-	hrpNow2 = charNow2 and charNow2:FindFirstChild("HumanoidRootPart") or _G.UniversalPlayerRoot2
-	cam2 = W2.CurrentCamera
-
-	if _screenSnapshot2 then
-		for obj, wasEnabled in pairs(_screenSnapshot2.BlurEnabled) do
-			if obj and obj.Parent then
-				obj.Enabled = wasEnabled
-			end
-		end
-
-		for obj, wasEnabled in pairs(_screenSnapshot2.ColorCorrectionEnabled) do
-			if obj and obj.Parent then
-				obj.Enabled = wasEnabled
-			end
-		end
-	end
-
-	if cam2 then
-		targetSubject2 = nil
-
-		if _screenSnapshot2 and _screenSnapshot2.CameraSubject and _screenSnapshot2.CameraSubject.Parent then
-			targetSubject2 = _screenSnapshot2.CameraSubject
-		elseif humNow2 and humNow2.Parent then
-			targetSubject2 = humNow2
-		end
-
-		cam2.CameraType = Enum.CameraType.Custom
-
-		if targetSubject2 then
-			cam2.CameraSubject = targetSubject2
-		end
-
-		if _screenSnapshot2 and _screenSnapshot2.FieldOfView then
-			cam2.FieldOfView = _screenSnapshot2.FieldOfView
-		end
-
-		if restoreCFrame and typeof(restoreCFrame) == "CFrame" then
-			cam2.CFrame = restoreCFrame * CFrame.new(0, 3, 12)
-		elseif _screenSnapshot2 and _screenSnapshot2.CameraCFrame then
-			cam2.CFrame = _screenSnapshot2.CameraCFrame
-		end
-	end
-
-	if humNow2 and humNow2.Parent then
-		humNow2.PlatformStand = false
-		humNow2.Sit = false
-		humNow2.AutoRotate = true
-		humNow2:SetStateEnabled(Enum.HumanoidStateType.GettingUp, true)
-		humNow2:ChangeState(Enum.HumanoidStateType.Running)
-	end
-
-	if hrpNow2 and hrpNow2.Parent then
-		hrpNow2.Anchored = false
-	end
-
-	_G.PreCloneCameraSubject2 = nil
-	_screenSnapshot2 = nil
-end
 
 setupKickV3Character2 = function()
 	Character2 = LocalPlayer2.Character or LocalPlayer2.CharacterAdded:Wait()
@@ -47334,14 +47204,6 @@ setupKickV3Character2 = function()
 	_G.UniversalPlayerRoot2 = HumanoidRootPart2
 	_G.UniversalPlayerHumanoid2 = Humanoid2
 	_G.UniverChar2 = Character2
-
-	if not _G.CloneDisabled2 and _G.CloneHumanoid2 and _G.CloneHumanoid2.Parent and W2.CurrentCamera then
-		W2.CurrentCamera.CameraType = Enum.CameraType.Custom
-		W2.CurrentCamera.CameraSubject = _G.CloneHumanoid2
-	elseif W2.CurrentCamera then
-		W2.CurrentCamera.CameraType = Enum.CameraType.Custom
-		W2.CurrentCamera.CameraSubject = Humanoid2
-	end
 end
 
 task.spawn(setupKickV3Character2)
@@ -47432,6 +47294,32 @@ IsPlayerInsideSafeZone2 = function(p131)
 			return true
 		end
 	end
+end
+
+GetPlayerCharacter2 = function()
+	if LocalPlayer2.Character then
+		if LocalPlayer2.Character:FindFirstChild("HumanoidRootPart") then
+			if LocalPlayer2.Character:FindFirstChildOfClass("Humanoid") then
+				return LocalPlayer2.Character
+			end
+		end
+	end
+end
+
+GetPlayerCFrame2 = function()
+	if _G.UniversalPlayerRoot2 and _G.UniversalPlayerRoot2.Parent then
+		return _G.UniversalPlayerRoot2.CFrame
+	end
+
+	v425_2 = GetPlayerCharacter2()
+
+	if v425_2 then
+		return v425_2.HumanoidRootPart.CFrame
+	end
+end
+
+Getdistancefromcharacter2 = function(p154)
+	return LocalPlayer2:DistanceFromCharacter(p154)
 end
 
 FormatPlayer2 = function(arg, arg2, arg3)
@@ -47649,6 +47537,12 @@ CheckPlayerForLoop2 = function(p391, p392, p393)
 	end
 end
 
+IsPlayerInLoopList2 = function(p385)
+	if table.find(TargetLoopList2, ExtractPlayerName2(p385)) then
+		return true
+	end
+end
+
 GroupCollisionData2 = GroupCollisionData2 or {}
 
 SetCollisionObjectOff2 = function(p417)
@@ -47749,6 +47643,8 @@ SetCollisionObjectOn2 = function(p420)
 	end
 end
 
+_G.CloneDisabled2 = true
+
 makeModelInvisible2 = function(p1002)
 	for _, descendant in ipairs(p1002:GetDescendants()) do
 		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
@@ -47766,41 +47662,7 @@ resetCloneHumanoid2 = function(p1003)
 	end
 end
 
-saveCameraSubjectBeforeClone2 = function()
-	cam2 = W2.CurrentCamera
-
-	if not _G.PreCloneCameraSubject2 and cam2 and cam2.CameraSubject ~= _G.CloneHumanoid2 then
-		_G.PreCloneCameraSubject2 = cam2.CameraSubject
-	end
-end
-
-restoreCameraSubjectAfterClone2 = function()
-	cam2 = W2.CurrentCamera
-	charNow2 = GetPlayerCharacter2()
-	humNow2 = charNow2 and charNow2:FindFirstChildOfClass("Humanoid") or _G.UniversalPlayerHumanoid2
-
-	if cam2 then
-		cam2.CameraType = Enum.CameraType.Custom
-
-		if _G.PreCloneCameraSubject2 and _G.PreCloneCameraSubject2.Parent then
-			cam2.CameraSubject = _G.PreCloneCameraSubject2
-		elseif humNow2 and humNow2.Parent then
-			cam2.CameraSubject = humNow2
-		end
-	end
-
-	if humNow2 and humNow2.Parent then
-		humNow2.PlatformStand = false
-		humNow2.AutoRotate = true
-		humNow2:ChangeState(Enum.HumanoidStateType.Running)
-	end
-
-	_G.PreCloneCameraSubject2 = nil
-end
-
 deleteClone2 = function()
-	restoreCameraSubjectAfterClone2()
-
 	if _G.CloneMoveConn2 then
 		_G.CloneMoveConn2:Disconnect()
 		_G.CloneMoveConn2 = nil
@@ -47823,14 +47685,7 @@ deleteClone2 = function()
 end
 
 makeAcloneyourself2 = function()
-	univerCharNow2 = GetPlayerCharacter2() or _G.UniverChar2
-	univerRootNow2 = univerCharNow2 and univerCharNow2:FindFirstChild("HumanoidRootPart") or _G.UniversalPlayerRoot2
-
-	if not univerCharNow2 or not univerRootNow2 then
-		return
-	end
-
-	if _G.CloneChar2 and _G.CloneSourceChar2 ~= univerCharNow2 then
+	if _G.CloneChar2 and _G.CloneSourceChar2 ~= _G.UniverChar2 then
 		deleteClone2()
 	end
 
@@ -47839,21 +47694,15 @@ makeAcloneyourself2 = function()
 			_G.CloneDisabled2 = false
 			_G.CloneHRP2.Anchored = false
 
-			CFrame2_ = univerRootNow2.CFrame
+			CFrame2_ = _G.UniversalPlayerRoot2.CFrame
 
-			if _G.LastReturnTime2 and tick() - _G.LastReturnTime2 < 1 and _G.LastReturnCFrame2 then
+			if _G.LastReturnTime2 and tick() - _G.LastReturnTime2 < 1 then
 				CFrame2_ = _G.LastReturnCFrame2
 			end
 
 			_G.CloneHRP2.CFrame = CFrame2_
-			_G.CloneHRP2.AssemblyLinearVelocity = univerRootNow2.AssemblyLinearVelocity
+			_G.CloneHRP2.AssemblyLinearVelocity = _G.UniversalPlayerRoot2.AssemblyLinearVelocity
 			resetCloneHumanoid2(_G.CloneHumanoid2)
-			saveCameraSubjectBeforeClone2()
-
-			if W2.CurrentCamera and _G.CloneHumanoid2 then
-				W2.CurrentCamera.CameraType = Enum.CameraType.Custom
-				W2.CurrentCamera.CameraSubject = _G.CloneHumanoid2
-			end
 
 			if UserInputService2:IsKeyDown(Enum.KeyCode.Space) and _G.CloneHumanoid2 and _G.CloneHumanoid2.Parent then
 				task.defer(function()
@@ -47864,14 +47713,21 @@ makeAcloneyourself2 = function()
 			end
 		end
 	else
-		univerCharNow2.Archivable = true
-		Humanoid2_s = univerCharNow2:FindFirstChildOfClass("Humanoid")
+		UniverChar2 = _G.UniverChar2
 
-		if Humanoid2_s and Humanoid2_s.Health > 0 then
-			clone2 = univerCharNow2:Clone()
+		if not UniverChar2 then
+			return
+		end
+
+		UniverChar2.Archivable = true
+
+		Humanoid2_s = UniverChar2:FindFirstChild("Humanoid")
+
+		if UniverChar2:FindFirstChild("HumanoidRootPart") and Humanoid2_s and Humanoid2_s.Health > 0 then
+			clone2 = UniverChar2:Clone()
+
 			clone2.Name = "YourClone2"
-			plotItems2 = W2:FindFirstChild("PlotItems")
-			clone2.Parent = (plotItems2 and plotItems2:FindFirstChild("PlayersInPlots")) or W2
+			clone2.Parent = W2.PlotItems:FindFirstChild("PlayersInPlots") or W2
 
 			Humanoid2_c = clone2:FindFirstChildOfClass("Humanoid")
 			HumanoidRootPart2_c = clone2:FindFirstChild("HumanoidRootPart")
@@ -47879,7 +47735,7 @@ makeAcloneyourself2 = function()
 			_G.CloneChar2 = clone2
 			_G.CloneHRP2 = HumanoidRootPart2_c
 			_G.CloneHumanoid2 = Humanoid2_c
-			_G.CloneSourceChar2 = univerCharNow2
+			_G.CloneSourceChar2 = UniverChar2
 			_G.CloneDisabled2 = false
 
 			if Humanoid2_c then
@@ -47900,14 +47756,7 @@ makeAcloneyourself2 = function()
 			end
 
 			resetCloneHumanoid2(Humanoid2_c)
-			saveCameraSubjectBeforeClone2()
-
-			if W2.CurrentCamera and Humanoid2_c then
-				W2.CurrentCamera.CameraType = Enum.CameraType.Custom
-				W2.CurrentCamera.CameraSubject = Humanoid2_c
-			end
-
-			makeModelInvisible2(univerCharNow2)
+			makeModelInvisible2(UniverChar2)
 			makeModelInvisible2(clone2)
 
 			if _G.CloneMoveConn2 then
@@ -47919,7 +47768,7 @@ makeAcloneyourself2 = function()
 			end
 
 			_G.CloneMoveConn2 = Humanoid2_s.Changed:Connect(function(p1005)
-				if p1005 == "MoveDirection" and not _G.CloneDisabled2 and Humanoid2_c and Humanoid2_c.Parent then
+				if p1005 == "MoveDirection" and not _G.CloneDisabled2 then
 					Humanoid2_c:Move(Humanoid2_s.MoveDirection)
 				end
 			end)
@@ -47932,55 +47781,45 @@ makeAcloneyourself2 = function()
 	end
 end
 
-disableClone2 = function(restoreCFrame)
+disableClone2 = function()
 	if not _G.CloneChar2 or not _G.CloneChar2.Parent then
-		RestoreScreenAndCamera2(restoreCFrame)
-
 		return
 	end
 
 	_G.CloneDisabled2 = true
 
-	CFrame2_d = (_G.CloneHRP2 and _G.CloneHRP2.Parent and _G.CloneHRP2.CFrame) or restoreCFrame or GetPlayerCFrame2()
+	CFrame2_d = _G.CloneHRP2.CFrame
 	now2_d = tick()
 
 	_G.LastReturnCFrame2 = CFrame2_d
 	_G.LastReturnTime2 = now2_d
 
-	charNow2 = GetPlayerCharacter2()
-	humNow2 = charNow2 and charNow2:FindFirstChildOfClass("Humanoid") or _G.UniversalPlayerHumanoid2
-	hrpNow2 = charNow2 and charNow2:FindFirstChild("HumanoidRootPart") or _G.UniversalPlayerRoot2
-
-	if humNow2 and humNow2.SeatPart and tostring(humNow2.SeatPart.Parent) ~= "CreatureBlobman" then
-		SeatWeld2 = humNow2.SeatPart:FindFirstChild("SeatWeld")
+	if _G.UniversalPlayerHumanoid2 and _G.UniversalPlayerHumanoid2.SeatPart and tostring(_G.UniversalPlayerHumanoid2.SeatPart.Parent) ~= "CreatureBlobman" then
+		SeatWeld2 = _G.UniversalPlayerHumanoid2.SeatPart:FindFirstChild("SeatWeld")
 
 		if SeatWeld2 then
 			SeatWeld2:Destroy()
 		end
 
-		humNow2.Sit = false
+		_G.UniversalPlayerHumanoid2.Sit = false
 	end
 
-	if hrpNow2 and hrpNow2.Parent and CFrame2_d then
-		hrpNow2.CFrame = CFrame2_d
-
-		if _G.CloneHRP2 and _G.CloneHRP2.Parent then
-			hrpNow2.AssemblyLinearVelocity = _G.CloneHRP2.AssemblyLinearVelocity
-		end
-	end
-
-	RestoreScreenAndCamera2(CFrame2_d)
+	_G.UniversalPlayerRoot2.CFrame = CFrame2_d
+	_G.UniversalPlayerRoot2.AssemblyLinearVelocity = _G.CloneHRP2.AssemblyLinearVelocity
 
 	if _G.CloneHumanoid2 then
 		_G.CloneHumanoid2:Move(Vector3.zero)
 	end
 
-	if _G.CloneHRP2 and _G.CloneHRP2.Parent then
-		_G.CloneHRP2.CFrame = CFrame.new(0, 1000, 0)
-		_G.CloneHRP2.AssemblyLinearVelocity = Vector3.zero
-		_G.CloneHRP2.Anchored = true
-	end
+	_G.CloneHRP2.CFrame = CFrame.new(0, 1000, 0)
+	_G.CloneHRP2.AssemblyLinearVelocity = Vector3.zero
+	_G.CloneHRP2.Anchored = true
 end
+
+_G.TP_Priority2 = -math.huge
+TeleportingF_Var2 = false
+CloneTeleportId2 = 0
+TeleportId2 = 0
 
 TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 	tpPriority2 = tonumber(p149) or 0
@@ -48003,7 +47842,6 @@ TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 	end
 
 	TeleportId2 += 1
-	thisTpId2 = TeleportId2
 	CloneTeleportId2_ = nil
 	TeleportingF_Var2 = true
 	_G.TP_Priority2 = tpPriority2
@@ -48022,7 +47860,6 @@ TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 	end
 
 	if p150 then
-		CaptureScreenState2()
 		makeAcloneyourself2()
 		CloneTeleportId2 += 1
 		CloneTeleportId2_ = CloneTeleportId2
@@ -48044,15 +47881,17 @@ TeleportPlayer2 = function(p148, p149, p150, p151, p152)
 	end
 
 	if p152 then
-		HumanoidRootPart2_tp.AssemblyLinearVelocity = Vector3.new(HumanoidRootPart2_tp.AssemblyLinearVelocity.X, 0, HumanoidRootPart2_tp.AssemblyLinearVelocity.Z)
+		HumanoidRootPart2_tp.Velocity = Vector3.new(HumanoidRootPart2_tp.Velocity.X, 0, HumanoidRootPart2_tp.Velocity.Z)
 	end
 
 	if p150 then
 		task.spawn(function()
 			task.wait(v418_2)
 
-			if CloneTeleportId2_ == CloneTeleportId2 and TeleportId2 == thisTpId2 then
-				disableClone2(HumanoidRootPart2_tp.CFrame)
+			if CloneTeleportId2_ == CloneTeleportId2 then
+				disableClone2()
+
+				return
 			end
 		end)
 	end
@@ -48169,7 +48008,7 @@ ConnectPlayersTF2 = function(p45, p46, p47, p48)
 			end
 		end
 
-		tfAllConn2 = W2.ChildAdded:Connect(function(child)
+		tfAllConn2 = workspace.ChildAdded:Connect(function(child)
 			if child:IsA("Folder") then
 				if child.Name:find("SpawnedInToys") then
 					v75_2(child)
@@ -48400,6 +48239,10 @@ PCLDFlatDist2 = function(p963)
 	return Vector3.new(p963.X, 0, p963.Z).Magnitude
 end
 
+GetPCLDOwner2 = function(p964)
+	return PCLDOwners2[p964]
+end
+
 GetPlayerPCLD2 = function(p965)
 	for k, v in pairs(PCLDOwners2) do
 		if v == p965 then
@@ -48419,6 +48262,22 @@ IsPCLDFollowing2 = function(p966, p967)
 	v3638_2 = PCLDLastMoved2[p966] and os.clock() - PCLDLastMoved2[p966] <= PCLD_FOLLOW_MOVED_TIME2
 
 	return v3637_2 or v3638_2
+end
+
+GetPCLDBrokenTime2 = function(p968)
+	v3639_2 = PCLDBrokenSince2[p968]
+
+	return v3639_2 and os.clock() - v3639_2 or 0
+end
+
+DoesPlayerBkPCLD2 = function(p969)
+	v3640_2 = PCLDFirstMove2[p969]
+
+	if v3640_2 and not (os.clock() - v3640_2 < PCLD_MOVE_GRACE2) then
+		return GetPCLDBrokenTime2(p969) >= PCLD_BROKEN_CONFIRM2
+	end
+
+	return false
 end
 
 CheckPCLDClose2 = function(p970, p971)
@@ -48660,8 +48519,8 @@ Y:AddDropdown("TargetLoopPlayers2", {
 	Multi = true,
 	AllowNull = true,
 	Searchable = true,
-	Text = "타겟 리스트 ",
-	Tooltip = "공격할 플레이어들을 선택합니다.",
+	Text = "타겟 리스트 (Select Players)",
+	Tooltip = "블롭 스팸 킥 V3로 공격할 플레이어들을 다중 선택합니다.",
 	FormatListValue = FormatPlayer2,
 	FormatDisplayValue = FormatPlayer2,
 	EnablePlayerImages = true,
@@ -48671,18 +48530,16 @@ Y:AddDropdown("TargetLoopPlayers2", {
 u3706_2 = nil
 
 Y:AddToggle("LoopKickSpamV3_2", {
-	Text = "Seatless Kick",
+	Text = "블롭 스팸 킥 V3 (Loop Kick SPAM BLOBMAN)",
 	Default = false,
-	Tooltip = "",
+	Tooltip = "블롭맨과 소유권 스팸을 결합해 타겟 리스트의 플레이어를 킥합니다.",
 	Callback = function(p980)
 		_G.LoopKickOwnershipV3_2 = p980
 
 		if p980 then
-			CaptureScreenState2()
-
 			task.spawn(function()
 				v3707_2 = GetPlayerCFrame2()
-				Position2_base = v3707_2 and v3707_2.Position or Vector3.zero
+				Position2_base = v3707_2.Position
 				v3709_2 = Position2_base + Vector3.new(0, 25, 0)
 
 				u3706_2 = v3707_2
@@ -48693,10 +48550,7 @@ Y:AddToggle("LoopKickSpamV3_2", {
 						return
 					end
 
-					if v3707_2 then
-						TeleportPlayer2(v3707_2, p981)
-					end
-
+					TeleportPlayer2(v3707_2, p981)
 					_G.UniversalPlayerRoot2.AssemblyLinearVelocity = Vector3.zero
 					_G.UniversalPlayerRoot2.AssemblyAngularVelocity = Vector3.zero
 				end
@@ -48896,16 +48750,11 @@ Y:AddToggle("LoopKickSpamV3_2", {
 					task.wait()
 					v3710_2(2)
 				end
-
-				deleteClone2()
-				RestoreScreenAndCamera2(v3707_2)
 			end)
-		else
-			deleteClone2()
-			RestoreScreenAndCamera2()
 		end
 	end,
 })
+											
 
 end
 
