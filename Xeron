@@ -47164,7 +47164,7 @@ end
         end,
     })
 local Y = tbl15.Blobman:AddRightGroupbox("seatless", "apple")
-PS = game:GetService("Players")
+ PS = game:GetService("Players")
 W = game:GetService("Workspace")
 RS = game:GetService("ReplicatedStorage")
 R = game:GetService("RunService")
@@ -47179,6 +47179,7 @@ _G.WhitelistFriends = _G.WhitelistFriends or false
 TargetLoopList = TargetLoopList or {}
 PCLDKillTarget = PCLDKillTarget or nil
 BlobmanV2 = BlobmanV2 or nil
+_blobOverheadConn = nil
 
 SafeGetC = function(p35, p36, p37)
 	if not p35 then
@@ -47276,6 +47277,34 @@ end
 
 Getdistancefromcharacter = function(p154)
 	return LocalPlayer:DistanceFromCharacter(p154)
+end
+
+FormatPlayerLabel = function(plr)
+	if typeof(plr) == "Instance" and plr:IsA("Player") then
+		if plr.DisplayName and plr.DisplayName ~= "" and plr.DisplayName ~= plr.Name then
+			return plr.DisplayName .. " (@" .. plr.Name .. ")"
+		end
+
+		return plr.Name
+	end
+
+	return tostring(plr or "")
+end
+
+ExtractPlayerName = function(entry)
+	if typeof(entry) == "Instance" and entry:IsA("Player") then
+		return entry.Name
+	end
+
+	s = tostring(entry or "")
+	atStart = s:find("%(@")
+	atEnd = s:find("%)", (atStart or 1))
+
+	if atStart and atEnd then
+		return s:sub(atStart + 2, atEnd - 1)
+	end
+
+	return s
 end
 
 FriendWhitelistTable = FriendWhitelistTable or {}
@@ -48096,31 +48125,31 @@ GetBlobmanFunctions = function()
 	end
 end
 
-ReleaseOverheadBlobHold = function(blobModel)
-	if not blobModel then
+StopBlobOverheadLock = function()
+	if _blobOverheadConn then
+		_blobOverheadConn:Disconnect()
+		_blobOverheadConn = nil
+	end
+end
+
+LockBlobAbovePlayer10 = function(blobModel, anchorPos)
+	if not blobModel or not anchorPos then
 		return
 	end
 
-	if _blobmanFollowConn then
-		_blobmanFollowConn:Disconnect()
-		_blobmanFollowConn = nil
-	end
+	StopBlobOverheadLock()
+	blob10CF = CFrame.new(anchorPos + Vector3.new(0, 10, 0))
+	blobModel:PivotTo(blob10CF)
 
-	PrimaryPart = blobModel.PrimaryPart or blobModel:FindFirstChild("HumanoidRootPart") or blobModel:FindFirstChild("VehicleSeat")
+	_blobOverheadConn = R.Heartbeat:Connect(function()
+		if not _G.LoopKickOwnershipV3 or not blobModel or not blobModel.Parent then
+			StopBlobOverheadLock()
 
-	if PrimaryPart then
-		holdObj = PrimaryPart:FindFirstChild("BlobmanHeadHold")
-
-		if holdObj then
-			holdObj:Destroy()
+			return
 		end
 
-		gyroObj = PrimaryPart:FindFirstChild("BlobmanHeadGyro")
-
-		if gyroObj then
-			gyroObj:Destroy()
-		end
-	end
+		blobModel:PivotTo(blob10CF)
+	end)
 end
 
 BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targetPlayer, targetHRP, holdPos, returnCFrame)
@@ -48139,7 +48168,6 @@ BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targe
 		return false
 	end
 
-	ReleaseOverheadBlobHold(blobModel)
 	LeftWeld.Enabled = true
 
 	if (targetHRP.Position - _G.UniversalPlayerRoot.Position).Magnitude > 28 then
@@ -48459,7 +48487,7 @@ Y:AddDropdown("TargetLoopPlayers", {
 	SpecialType = "Player",
 	ExcludeLocalPlayer = true,
 	Multi = true,
-	Text = "타겟 리스트 (Select Players)",
+	Text = "타겟 리스트",
 	Tooltip = "블롭 스팸 킥 V3로 공격할 플레이어들을 다중 선택합니다.",
 	Callback = function(selectedPlayers)
 		table.clear(TargetLoopList)
@@ -48475,12 +48503,16 @@ Y:AddDropdown("TargetLoopPlayers", {
 						table.insert(TargetLoopList, v.Name)
 					end
 				elseif type(k) == "string" and v == true then
-					if k ~= LocalPlayer.Name then
-						table.insert(TargetLoopList, k)
+					realName = ExtractPlayerName(k)
+
+					if realName ~= LocalPlayer.Name then
+						table.insert(TargetLoopList, realName)
 					end
 				elseif type(v) == "string" then
-					if v ~= LocalPlayer.Name then
-						table.insert(TargetLoopList, v)
+					realName = ExtractPlayerName(v)
+
+					if realName ~= LocalPlayer.Name then
+						table.insert(TargetLoopList, realName)
 					end
 				end
 			end
@@ -48491,10 +48523,10 @@ Y:AddDropdown("TargetLoopPlayers", {
 u3706 = nil
 
 Y:AddToggle("LoopKickSpamV3", {
-	Text = "블롭 스팸 킥 ",
+	Text = "블롭 스팸 킥",
 	Default = false,
-	Tooltip = "내 캐릭터는 원래 자리에 고정하고 대상에게 TP 후 25스터드 상공에 대상을 고정해 스팸 킥합니다.",
-	Callback = function(p980)
+	Tooltip = "seatless전용",
+    Callback = function(p980)
 		_G.LoopKickOwnershipV3 = p980
 		_G.BlobGrabBusy = p980
 
@@ -48510,7 +48542,7 @@ Y:AddToggle("LoopKickSpamV3", {
 				end
 
 				Position = v3707.Position
-				v3709 = Position + Vector3.new(0, 25, 0)
+				v3709 = Position + Vector3.new(0, 31, 0)
 
 				u3706 = v3707
 
@@ -48536,7 +48568,8 @@ Y:AddToggle("LoopKickSpamV3", {
 
 				while _G.LoopKickOwnershipV3 do
 					for _, v in pairs(TargetLoopList) do
-						v3714 = PS:FindFirstChild(v)
+						realTargetName = ExtractPlayerName(v)
+						v3714 = PS:FindFirstChild(realTargetName)
 
 						if v3714 and v3714 ~= LocalPlayer and v3714.Name ~= LocalPlayer.Name and CheckPlayerForLoop(v3714, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
 							v3715 = v3714
@@ -48547,6 +48580,12 @@ Y:AddToggle("LoopKickSpamV3", {
 
 							if v3715 and targetHRP and targetHead and targetChar and targetHRP ~= _G.UniversalPlayerRoot then
 								SetCollisionObjectOff(targetChar)
+
+								activeBlob = select(1, GetBlobmanFunctions())
+
+								if activeBlob then
+									LockBlobAbovePlayer10(activeBlob, Position)
+								end
 
 								connection2 = nil
 
@@ -48590,6 +48629,7 @@ Y:AddToggle("LoopKickSpamV3", {
 										if v3728 and v3729 then
 											if (targetHRP.Position - v3709).Magnitude > 14 or not CheckPCLDClose(v3709, v3715) then
 												BlobGrabPullConverter(v3728, v3729, v3730, v3715, targetHRP, v3709, v3707)
+												LockBlobAbovePlayer10(v3728, Position)
 											end
 
 											for i = 0, 35 do
@@ -48633,8 +48673,7 @@ Y:AddToggle("LoopKickSpamV3", {
 										v3728, v3729, _, v3730 = GetBlobmanFunctions()
 
 										if v3728 and v3729 then
-											ReleaseOverheadBlobHold(v3728)
-											v3728:PivotTo(CFrame.new(v3709))
+											LockBlobAbovePlayer10(v3728, Position)
 											v3728.RightDetector.RightWeld.Enabled = false
 
 											if CheckPCLDClose(v3709, v3715) or (targetHRP.Position - v3709).Magnitude <= 14 then
@@ -48651,10 +48690,6 @@ Y:AddToggle("LoopKickSpamV3", {
 												task.wait()
 											end
 										else
-											if typeof(GetBlobmanV2) == "function" then
-												GetBlobmanV2()
-											end
-
 											task.wait(0.05)
 										end
 									end
@@ -48667,6 +48702,7 @@ Y:AddToggle("LoopKickSpamV3", {
 								end
 
 								SetAAKA(false)
+								StopBlobOverheadLock()
 
 								if connection2 then
 									connection2:Disconnect()
@@ -48689,6 +48725,8 @@ Y:AddToggle("LoopKickSpamV3", {
 					task.wait()
 				end
 
+				StopBlobOverheadLock()
+
 				if not (_G.LoopKickOwnershipV3 or u3706 ~= v3707) then
 					u3706 = nil
 					task.wait()
@@ -48697,10 +48735,12 @@ Y:AddToggle("LoopKickSpamV3", {
 			end)
 		else
 			_G.BlobGrabBusy = false
+			StopBlobOverheadLock()
 			disableClone()
 		end
 	end,
 })
+
 
 
     v20:AddDivider()
