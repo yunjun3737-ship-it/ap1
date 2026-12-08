@@ -47164,8 +47164,7 @@ end
         end,
     })
 local Y = tbl15.Blobman:AddRightGroupbox("seatless", "apple")
-
-      PS = game:GetService("Players")
+PS = game:GetService("Players")
 W = game:GetService("Workspace")
 RS = game:GetService("ReplicatedStorage")
 R = game:GetService("RunService")
@@ -47258,18 +47257,6 @@ GetPlayerCharacter = function()
 				return LocalPlayer.Character
 			end
 		end
-	end
-end
-
-GetPlayerCFrame = function()
-	if _G.UniversalPlayerRoot and _G.UniversalPlayerRoot.Parent then
-		return _G.UniversalPlayerRoot.CFrame
-	end
-
-	v425 = GetPlayerCharacter()
-
-	if v425 then
-		return v425.HumanoidRootPart.CFrame
 	end
 end
 
@@ -47468,12 +47455,6 @@ CheckPlayerForLoop = function(p391, p392, p393)
 	end
 
 	return false
-end
-
-IsPlayerInLoopList = function(p385)
-	if table.find(TargetLoopList, p385) then
-		return true
-	end
 end
 
 GroupCollisionData = GroupCollisionData or {}
@@ -47821,43 +47802,53 @@ GetBlobmanFunctions = function()
 	end
 end
 
-BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targetPlayer, targetHRP, holdCFrame)
+BlobGrabPullConverter = function(blobModel, CreatureGrab, CreatureRelease, targetPlayer, targetHRP, myHRP, savedPos, lockCF)
 	LeftDetector = blobModel:FindFirstChild("LeftDetector")
-	LeftWeld = LeftDetector and LeftDetector:FindFirstChild("LeftWeld")
+	LeftWeld = LeftDetector and (LeftDetector:FindFirstChild("LeftWeld") or LeftDetector:FindFirstChild("RigidConstraint"))
 
 	if not LeftDetector or not LeftWeld or not CreatureGrab then
 		return false
 	end
 
 	LeftWeld.Enabled = true
+	grabStart = tick()
 
-	for i = 1, 15 do
-		if not CheckPlayerForLoop(targetPlayer, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
+	while CheckPlayerForLoop(targetPlayer, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) do
+		if not blobModel.Parent or not targetHRP.Parent or not myHRP.Parent then
 			break
 		end
 
-		if not blobModel.Parent or not targetHRP.Parent then
+		pcall(function()
+			myHRP.CFrame = targetHRP.CFrame
+			myHRP.AssemblyLinearVelocity = Vector3.zero
+			myHRP.AssemblyAngularVelocity = Vector3.zero
+			blobModel:PivotTo(CFrame.new(targetHRP.Position + Vector3.new(0, 3, 0)))
+			CreatureGrab:FireServer(LeftDetector, targetHRP, LeftWeld)
+		end)
+
+		if tick() - grabStart > 0.3 then
 			break
 		end
 
-		blobModel:PivotTo(CFrame.new(targetHRP.Position + Vector3.new(0, 3, 0)))
-		CreatureGrab:FireServer(LeftDetector, targetHRP, LeftWeld)
-
-		if LeftWeld.Attachment0 and targetPlayer.Character and LeftWeld.Attachment0:IsDescendantOf(targetPlayer.Character) then
-			break
-		end
-
-		task.wait(0.025)
+		R.Heartbeat:Wait()
 	end
 
-	blobModel:PivotTo(holdCFrame)
-	targetHRP.CFrame = holdCFrame
-	targetHRP.AssemblyLinearVelocity = Vector3.zero
-	targetHRP.AssemblyAngularVelocity = Vector3.zero
+	pcall(function()
+		if myHRP and myHRP.Parent then
+			myHRP.CFrame = savedPos
+			myHRP.AssemblyLinearVelocity = Vector3.zero
+			myHRP.AssemblyAngularVelocity = Vector3.zero
+		end
 
-	if CreatureRelease then
-		CreatureRelease:FireServer(LeftWeld)
-	end
+		blobModel:PivotTo(lockCF)
+		targetHRP.CFrame = lockCF
+		targetHRP.AssemblyLinearVelocity = Vector3.zero
+		targetHRP.AssemblyAngularVelocity = Vector3.zero
+
+		if CreatureRelease then
+			CreatureRelease:FireServer(LeftWeld)
+		end
+	end)
 
 	return true
 end
@@ -47894,10 +47885,6 @@ PCLDFlatDist = function(p963)
 	return Vector3.new(p963.X, 0, p963.Z).Magnitude
 end
 
-GetPCLDOwner = function(p964)
-	return PCLDOwners[p964]
-end
-
 GetPlayerPCLD = function(p965)
 	for k, v in pairs(PCLDOwners) do
 		if v == p965 then
@@ -47917,22 +47904,6 @@ IsPCLDFollowing = function(p966, p967)
 	v3638 = PCLDLastMoved[p966] and os.clock() - PCLDLastMoved[p966] <= PCLD_FOLLOW_MOVED_TIME
 
 	return v3637 or v3638
-end
-
-GetPCLDBrokenTime = function(p968)
-	v3639 = PCLDBrokenSince[p968]
-
-	return v3639 and os.clock() - v3639 or 0
-end
-
-DoesPlayerBkPCLD = function(p969)
-	v3640 = PCLDFirstMove[p969]
-
-	if v3640 and not (os.clock() - v3640 < PCLD_MOVE_GRACE) then
-		return GetPCLDBrokenTime(p969) >= PCLD_BROKEN_CONFIRM
-	end
-
-	return false
 end
 
 CheckPCLDClose = function(p970, p971)
@@ -48173,18 +48144,29 @@ Y:AddDropdown("TargetLoopPlayers", {
 		end
 	end,
 })
-
-_blobSpamHoldConn = nil
 Y:AddDivider()
 Y:AddToggle("LoopKickSpamV3", {
 	Text = "블롭 스팸 킥",
 	Default = false,
-	Tooltip = "대상에게 TP 후 25스터드 높이에 내 캐릭터와 대상을 고정하고 블롭맨 스팸 킥을 실행합니다.",
+	Tooltip = "블롭맨이나 seatless용",
 	Callback = function(p980)
 		_G.LoopKickOwnershipV3 = p980
 
 		if p980 then
 			task.spawn(function()
+				myCharInit = GetPlayerCharacter()
+				myHRPInit = myCharInit and myCharInit:FindFirstChild("HumanoidRootPart")
+
+				if not myHRPInit then
+					_G.LoopKickOwnershipV3 = false
+
+					return
+				end
+
+				savedPos = myHRPInit.CFrame
+				lockCF = savedPos * CFrame.new(0, 25, 0)
+				lockPos = lockCF.Position
+
 				while _G.LoopKickOwnershipV3 do
 					for _, v in pairs(TargetLoopList) do
 						v3714 = PS:FindFirstChild(v)
@@ -48199,48 +48181,11 @@ Y:AddToggle("LoopKickSpamV3", {
 							myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
 
 							if v3715 and HumanoidRootPart and Head and Character and myHRP then
-								savedMyCF = myHRP.CFrame
 								SetCollisionObjectOff(Character)
 
-								if (myHRP.Position - HumanoidRootPart.Position).Magnitude > 22 then
-									myHRP.CFrame = CFrame.new(HumanoidRootPart.Position + Vector3.new(0, 5, 0))
-									myHRP.AssemblyLinearVelocity = Vector3.zero
-									myHRP.AssemblyAngularVelocity = Vector3.zero
-									task.wait(0.05)
-								end
-
-								anchorPos = HumanoidRootPart.Position
-								holdPos = anchorPos + Vector3.new(0, 25, 0)
-								holdCF = CFrame.new(holdPos)
-								myHoldCF = CFrame.new(anchorPos + Vector3.new(0, 25, -4))
-
-								myHRP.CFrame = myHoldCF
-								myHRP.AssemblyLinearVelocity = Vector3.zero
-								myHRP.AssemblyAngularVelocity = Vector3.zero
-
-								if _blobSpamHoldConn then
-									_blobSpamHoldConn:Disconnect()
-									_blobSpamHoldConn = nil
-								end
-
+								dragging = false
+								lastTargetHRP = HumanoidRootPart
 								connection2 = nil
-
-								_blobSpamHoldConn = R.Heartbeat:Connect(function()
-									if not CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
-										if _blobSpamHoldConn then
-											_blobSpamHoldConn:Disconnect()
-											_blobSpamHoldConn = nil
-										end
-
-										return
-									end
-
-									if myHRP and myHRP.Parent then
-										myHRP.CFrame = myHoldCF
-										myHRP.AssemblyLinearVelocity = Vector3.zero
-										myHRP.AssemblyAngularVelocity = Vector3.zero
-									end
-								end)
 
 								connection2 = R.Stepped:Connect(function()
 									if not CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
@@ -48251,85 +48196,120 @@ Y:AddToggle("LoopKickSpamV3", {
 										return
 									end
 
-									HumanoidRootPart.Velocity = Vector3.zero
+									pcall(function()
+										HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+										HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
 
-									if Humanoid then
-										Humanoid:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
-									end
-								end)
-
-								task.spawn(function()
-									v3725 = true
-
-									while CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) do
-										v3728, v3729, _, v3730 = GetBlobmanFunctions()
-
-										if v3728 and v3729 then
-											if not CheckPCLDClose(holdPos, v3715) and (HumanoidRootPart.Position - holdPos).Magnitude > 14 then
-												BlobGrabPullConverter(v3728, v3729, v3730, v3715, HumanoidRootPart, holdCF)
-											end
-
-											v3728:PivotTo(holdCF)
-											v3728.RightDetector.RightWeld.Enabled = false
-											HumanoidRootPart.CFrame = holdCF
-											HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-											HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-											v3729:FireServer(v3728.RightDetector, HumanoidRootPart, v3728.RightDetector.RightWeld)
-											task.wait(0.015)
-
-											if v3730 then
-												v3730:FireServer(v3728.RightDetector.RightWeld)
-											end
-
-											if IsNetworkOwner(HumanoidRootPart) then
-												if DestroyGrabLineRE then
-													DestroyGrabLineRE:FireServer(HumanoidRootPart)
-												end
-
-												if v3725 then
-													v3725 = false
-													task.wait(0.2)
-												end
-											end
-										else
-											task.wait(0.05)
+										if Humanoid then
+											Humanoid.PlatformStand = true
+											Humanoid:ChangeState(Enum.HumanoidStateType.RunningNoPhysics)
 										end
-									end
+									end)
 								end)
 
 								SetAAKA(true)
 
 								while CheckPlayerForLoop(v3715, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) do
-									if (HumanoidRootPart.Position - holdPos).Magnitude > 60 then
+									if HumanoidRootPart.Parent ~= Character or HumanoidRootPart ~= lastTargetHRP then
 										break
 									end
 
-									task.wait()
+									if (HumanoidRootPart.Position - lockPos).Magnitude >= 500 then
+										dragging = false
+									end
+
+									v3728, v3729, v3731, v3730 = GetBlobmanFunctions()
+
+									if v3728 and v3729 then
+										if not dragging then
+											BlobGrabPullConverter(v3728, v3729, v3730, v3715, HumanoidRootPart, myHRP, savedPos, lockCF)
+											dragging = true
+										else
+											pcall(function()
+												if myHRP and myHRP.Parent and (myHRP.Position - savedPos.Position).Magnitude > 5 then
+													myHRP.CFrame = savedPos
+													myHRP.AssemblyLinearVelocity = Vector3.zero
+													myHRP.AssemblyAngularVelocity = Vector3.zero
+												end
+
+												v3728:PivotTo(lockCF)
+												HumanoidRootPart.CFrame = lockCF
+												HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+												HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+
+												L_Det = v3728:FindFirstChild("LeftDetector")
+												R_Det = v3728:FindFirstChild("RightDetector")
+												L_Weld = L_Det and (L_Det:FindFirstChild("LeftWeld") or L_Det:FindFirstChild("RigidConstraint"))
+												R_Weld = R_Det and (R_Det:FindFirstChild("RightWeld") or R_Det:FindFirstChild("RigidConstraint"))
+
+												if L_Weld then
+													L_Weld.Enabled = false
+												end
+
+												if R_Weld then
+													R_Weld.Enabled = false
+												end
+
+												if L_Det and L_Weld then
+													v3729:FireServer(L_Det, HumanoidRootPart, L_Weld)
+												end
+
+												if R_Det and R_Weld then
+													v3729:FireServer(R_Det, HumanoidRootPart, R_Weld)
+												end
+
+												if v3730 then
+													if L_Weld then
+														v3730:FireServer(L_Weld)
+													end
+
+													if R_Weld then
+														v3730:FireServer(R_Weld)
+													end
+												elseif v3731 then
+													if L_Weld then
+														v3731:FireServer(L_Weld, HumanoidRootPart)
+													end
+
+													if R_Weld then
+														v3731:FireServer(R_Weld, HumanoidRootPart)
+													end
+												end
+
+												if IsNetworkOwner(HumanoidRootPart) and DestroyGrabLineRE then
+													DestroyGrabLineRE:FireServer(HumanoidRootPart)
+												end
+											end)
+										end
+									end
+
+									R.Heartbeat:Wait()
 								end
 
 								SetAAKA(false)
-
-								if _blobSpamHoldConn then
-									_blobSpamHoldConn:Disconnect()
-									_blobSpamHoldConn = nil
-								end
 
 								if connection2 then
 									connection2:Disconnect()
 								end
 
-								if HumanoidRootPart.Parent then
-									HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-									HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-								end
+								pcall(function()
+									if HumanoidRootPart and HumanoidRootPart.Parent then
+										HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+										HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+									end
+
+									if Humanoid and Humanoid.Parent then
+										Humanoid.PlatformStand = false
+									end
+
+									if myHRP and myHRP.Parent then
+										myHRP.CFrame = savedPos
+										myHRP.AssemblyLinearVelocity = Vector3.zero
+										myHRP.AssemblyAngularVelocity = Vector3.zero
+									end
+								end)
 
 								SetCollisionObjectOn(Character)
-
-								if myHRP and myHRP.Parent and savedMyCF then
-									myHRP.CFrame = savedMyCF
-									myHRP.AssemblyLinearVelocity = Vector3.zero
-									myHRP.AssemblyAngularVelocity = Vector3.zero
-								end
 							end
 						end
 					end
@@ -48337,32 +48317,21 @@ Y:AddToggle("LoopKickSpamV3", {
 					task.wait()
 				end
 
-				if _blobSpamHoldConn then
-					_blobSpamHoldConn:Disconnect()
-					_blobSpamHoldConn = nil
-				end
+				pcall(function()
+					myCharEnd = GetPlayerCharacter()
+					myHRPEnd = myCharEnd and myCharEnd:FindFirstChild("HumanoidRootPart")
+
+					if myHRPEnd and myHRPEnd.Parent and savedPos then
+						myHRPEnd.CFrame = savedPos
+						myHRPEnd.AssemblyLinearVelocity = Vector3.zero
+						myHRPEnd.AssemblyAngularVelocity = Vector3.zero
+					end
+				end)
 			end)
-		elseif _blobSpamHoldConn then
-			_blobSpamHoldConn:Disconnect()
-			_blobSpamHoldConn = nil
 		end
 	end,
 })
 
-
-		
-
-
-	
-			
-		
-				
-
-
- 
-								
-    
-                         
     v20:AddDivider()
 
     local v21 = v20:AddDependencyBox()
