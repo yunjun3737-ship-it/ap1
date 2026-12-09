@@ -47701,7 +47701,7 @@ end
 
 do
 local Y = tbl15.Blobman:AddRightGroupbox("seatless", "apple")
- 											
+
 PS = game:GetService("Players")
 W = game:GetService("Workspace")
 Workspace = W
@@ -47716,10 +47716,11 @@ LocalPlayer4 = LocalPlayer
 
 t11 = {}
 _G.LoopVoid = false
-_G.LoopBring = false
-_G.LoopKillV3 = false
-_G.LoopAntiNoclip = false
-_G.LoopAntiBlobmanSeat = false
+_G.LoopDeleteSeat = false
+_G.ARG = false
+_G.ABPP = false
+_G.AutoBreakPCLD = false
+_G.KickableBlobman = false
 _G.LoopDeleteGucci = false
 _G.LoopKill = false
 _G.LoopKillV2 = false
@@ -47735,6 +47736,7 @@ _G.LoopKick = false
 _G.AAKA = false
 _G.BangAura = false
 _G.AutoRemoveGucci = true
+_G.HouseBreaked = false
 PCLDKillTarget = nil
 old_posTPfromsafe = nil
 OldPositionDALLG = nil
@@ -47745,6 +47747,13 @@ bang_speed = 1
 bang_forwardDistance = 5
 bang_baseOffset = 1.5
 bangPart = nil
+shurikens_ownership = {}
+BreakPlotAreaToy = {}
+BreakPlotAreaToyCnns = {}
+PlotsAreasToBreak = PlotsAreasToBreak or {}
+NegativeHousesPos = {
+	Plot5 = true
+}
 
 geniter = function(f, s, c)
 	if type(f) ~= "function" then
@@ -47784,6 +47793,16 @@ end
 
 ping = function()
 	return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+end
+
+Coins = function()
+	MenuGui = LocalPlayer:FindFirstChild("PlayerGui") and LocalPlayer.PlayerGui:FindFirstChild("MenuGui")
+
+	if MenuGui then
+		return tonumber(MenuGui.TopRight.CoinsFrame.CoinsDisplay.Coins.Text) or 0
+	end
+
+	return 0
 end
 
 lookAt = function(p106, p107)
@@ -48082,6 +48101,44 @@ IsPlayerInsideSafeZone = function(p131)
 	if typeof(p131) == "Instance" and p131:IsA("Player") then
 		if p131:FindFirstChild("InPlot") and p131.InPlot.Value then
 			return true
+		end
+	end
+end
+
+IsPointInsidePart = function(p143, p144)
+	v402 = p143.CFrame:PointToObjectSpace(p144)
+	v403 = p143.Size / 2
+
+	return math.abs(v402.X) <= v403.X and math.abs(v402.Y) <= v403.Y and math.abs(v402.Z) <= v403.Z
+end
+
+GetPlotPlayerIs = function(p145)
+	Character = p145.Character
+
+	if Character then
+		HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+		LeftArm = Character:FindFirstChild("Left Arm")
+		RightArm = Character:FindFirstChild("Right Arm")
+		LeftLeg = Character:FindFirstChild("Left Leg")
+		RightLeg = Character:FindFirstChild("Right Leg")
+
+		for i = 1, 5 do
+			v411 = workspace.Plots["Plot" .. i]
+			PlotArea = v411:FindFirstChild("PlotArea")
+
+			if PlotArea then
+				for _, v in pairs({
+					HumanoidRootPart,
+					LeftArm,
+					RightArm,
+					LeftLeg,
+					RightLeg
+				}) do
+					if v and IsPointInsidePart(PlotArea, v.Position) then
+						return v411.Name
+					end
+				end
+			end
 		end
 	end
 end
@@ -48931,6 +48988,54 @@ SpawnToy = function(p94)
 	end
 end
 
+ClaimEmptyPlot = function()
+	if not _G.PlotPlayerIsOwner then
+		v1176 = nil
+
+		for _, child in pairs(workspace.Plots:GetChildren()) do
+			for _, child2 in pairs(child:GetChildren()) do
+				if child2.Name == "PlotSign" then
+					if not child2.ThisPlotsOwners:FindFirstChild("Value") then
+						v1176 = child
+					end
+				end
+			end
+		end
+
+		if v1176 then
+			PlotSign = v1176.PlotSign
+
+			v1182 = function()
+				v1183 = false
+
+				for _, child in pairs(PlotSign.ThisPlotsOwners:GetChildren()) do
+					if child.Value ~= LocalPlayer.Name or child.Value == LocalPlayer.Name then
+						v1183 = true
+					end
+				end
+
+				return v1183
+			end
+
+			for _, child in pairs(PlotSign:GetChildren()) do
+				if v1182() or _G.PlotPlayerIsOwner then
+					break
+				end
+
+				if child.Name == "Sign" then
+					PlusGrabPart = child.Plus.PlusGrabPart
+					TeleportPlayer(PlusGrabPart.CFrame * CFrame.new(-5, 0, -5), 3)
+
+					for i = 0, 15 do
+						SNOWship(PlusGrabPart)
+						wait()
+					end
+				end
+			end
+		end
+	end
+end
+
 CheckIfKunaiIsOnPlayer = function(p246)
 	if typeof(p246) == "Instance" and p246:IsA("Model") and p246.Parent then
 		StickyPart = p246:FindFirstChild("StickyPart")
@@ -49063,20 +49168,188 @@ PutShuriken = function(p913, p914, p915, p916, p917)
 	end
 end
 
-MakePartAnchor = function(pos)
-	anchorPart = Instance.new("Part")
-	anchorPart.Name = "AntiNoclipAnchor"
-	anchorPart.Size = Vector3.new(4, 1, 4)
-	anchorPart.CFrame = CFrame.new(pos)
-	anchorPart.Anchored = true
-	anchorPart.CanCollide = false
-	anchorPart.CanQuery = false
-	anchorPart.CanTouch = false
-	anchorPart.Transparency = 1
-	anchorPart.Parent = W
+BlackHole = function(p918, p919, p920)
+	v3396 = p918 or "NinjaShuriken"
 
-	return anchorPart
+	if typeof(v3396) == "Instance" then
+		v3396 = "NinjaShuriken"
+	end
+
+	if not DoesPlayerHasThisToy(v3396) then
+		if v3396 == "NinjaShuriken" then
+			if DoesPlayerHasThisToy("NinjaKunai") then
+				v3396 = "NinjaKunai"
+			else
+				v3396 = "ToolDiggingForkRusty"
+			end
+		end
+	end
+
+	v3397 = typeof(p919) == "CFrame" and p919 or CFrame.new(0, 0, 0)
+	t124 = {
+		"BombDarkMatter",
+		CFrame.new(0, 50, 0),
+		(Vector3.new(0, 0, 0))
+	}
+	v3398 = nil
+
+	if u112 then
+		for _, child in pairs(u112:GetChildren()) do
+			if child.Name == "BombDarkMatter" and child:FindFirstChild("PartHitDetector") and not child:GetAttribute("Connected2") then
+				PartHitDetector = child.PartHitDetector
+
+				if Getdistancefromcharacter(PartHitDetector.Position) < 30 then
+					v3398 = child
+
+					break
+				end
+
+				if DeleteToyRE then
+					DeleteToyRE:FireServer(child)
+				end
+			end
+		end
+	end
+
+	if v3398 then
+		PartHitDetector = v3398.PartHitDetector
+
+		if SNOWshipOnce(PartHitDetector) then
+			targetPart = typeof(p918) == "Instance" and p918 or PartHitDetector
+
+			if PutShuriken(targetPart, v3397, p920, v3396) then
+				if BombEvents and BombEvents:FindFirstChild("BombExplode") then
+					BombEvents.BombExplode:FireServer({
+						Model = v3398,
+						Hitbox = PartHitDetector,
+						PositionPart = v3398.Body
+					}, PartHitDetector.Position)
+				end
+
+				return true
+			end
+		end
+	else
+		SpawnToy(t124, true)
+	end
 end
+
+BreakPlotArea = function(p284)
+	if typeof(p284) ~= "string" then
+		return
+	end
+
+	v1046 = BreakPlotAreaToy[p284]
+	PlotArea = W.Plots[p284].PlotArea
+	cFrame = CFrame.new(8.8221263038030683e+32, 3.4028230607370965e+38 * (NegativeHousesPos[p284] and -1 or 1), 4.3714757637264991e+27)
+
+	if v1046 then
+		v1049, v1050 = CKIsHolding(v1046)
+		v1051 = true
+
+		if not v1046.Parent then
+			v1051 = false
+		elseif v1049 and v1049 ~= PlotArea then
+			v1051 = false
+		elseif v1049 and v1050 and v1049 == PlotArea and not (v1050 < 1000000) and v1046.Parent then
+			if old_posTPfromsafe then
+				TeleportPlayer(old_posTPfromsafe, 5)
+				old_posTPfromsafe = nil
+			end
+
+			return "breaked!"
+		end
+
+		if not v1051 then
+			BreakPlotAreaToy[p284] = nil
+
+			if DeleteToyRE then
+				DeleteToyRE:FireServer(v1046)
+			end
+		end
+	end
+
+	if not BreakPlotAreaToy[p284] then
+		v1052, v1053 = PutShuriken(PlotArea, cFrame, true, "ToolPencil")
+
+		for i = 0, 25 do
+			v1052, v1053 = PutShuriken(PlotArea, cFrame, true, "ToolPencil")
+
+			if not v1052 then
+				task.wait(0.0025)
+
+				continue
+			end
+
+			break
+		end
+
+		if v1052 then
+			BreakPlotAreaToy[p284] = v1053
+		end
+	end
+end
+
+KbleBlob_ST = {}
+KbleBlob_Cnns = {}
+lastPartOwner = {}
+lastSuspectGucci = {}
+
+SetupPOwnerP_2 = function(p922, p923)
+	Head = p922:WaitForChild("Head", 5)
+	Humanoid = p922:WaitForChild("Humanoid", 5)
+
+	lastPartOwner[p923.Name] = os.clock()
+	lastSuspectGucci[p923.Name] = true
+
+	if Head then
+		Head.ChildAdded:Connect(function(child)
+			if child.Name == "PartOwner" then
+				lastPartOwner[p923.Name] = os.clock()
+				lastSuspectGucci[p923.Name] = false
+			end
+		end)
+	end
+
+	if Humanoid then
+		Humanoid:GetPropertyChangedSignal("SeatPart"):Connect(function()
+			SeatPart = Humanoid.SeatPart
+
+			if typeof(SeatPart) == "Instance" and (SeatPart:IsA("VehicleSeat") or SeatPart:IsA("Seat")) then
+				lastSuspectGucci[p923.Name] = true
+			end
+		end)
+	end
+end
+
+SetupPOwnerP_1 = function(p924)
+	p924.CharacterAdded:Connect(function(character)
+		SetupPOwnerP_2(character, p924)
+	end)
+
+	if p924.Character then
+		SetupPOwnerP_2(p924.Character, p924)
+	end
+end
+
+PS.PlayerAdded:Connect(SetupPOwnerP_1)
+task.spawn(function()
+	for _, player in ipairs(PS:GetPlayers()) do
+		if player ~= LocalPlayer4 then
+			task.spawn(SetupPOwnerP_1, player)
+		end
+	end
+end)
+
+PS.PlayerRemoving:Connect(function(player)
+	if lastPartOwner[player.Name] then
+		lastPartOwner[player.Name] = nil
+	end
+
+	if lastSuspectGucci[player.Name] then
+		lastSuspectGucci[player.Name] = nil
+	end
+end)
 
 checkBananaState = function(p250)
 	if p250 then
@@ -49651,7 +49924,7 @@ GetBlobman = function(p261)
 		end
 	end
 
-	if not CreatureBlobman then
+	if not (CreatureBlobman or DoesPlayerHasThisToy("CreatureBlobman") or not (Coins() < 750)) then
 		for _, v in pairs(W:GetChildren()) do
 			if v:IsA("Folder") and string.find(v.Name, "SpawnedInToys") then
 				for _, child in pairs(v:GetChildren()) do
@@ -49895,6 +50168,54 @@ SitOnBlobman = function(p955)
 		end
 	else
 		_G.LastBlobmanWasSeat = GetBlobman()
+	end
+end
+
+CountRealNumberPlayersInLoop = function()
+	n60 = 0
+
+	for _, v in pairs(GetLoopTargets()) do
+		if PS:FindFirstChild(v) then
+			n60 += 1
+		end
+	end
+
+	return n60
+end
+
+IsThereAnyPlayersInLoopAlive = function()
+	v3589 = false
+
+	for _, v in pairs(GetLoopTargets()) do
+		pObj = PS:FindFirstChild(v)
+
+		if pObj and pObj.Character then
+			if pObj.Character:FindFirstChildOfClass("Humanoid") and pObj.Character.Humanoid.Health > 0 then
+				v3589 = true
+			end
+		end
+	end
+
+	return v3589
+end
+
+ResetCharacterStats = function()
+	for _, player in pairs(PS:GetPlayers()) do
+		v3594 = player
+
+		if v3594 and v3594.Character then
+			if v3594.Character:FindFirstChild("HumanoidRootPart") and not v3594.Character.HumanoidRootPart.Massless then
+				HumanoidRootPart = v3594.Character.HumanoidRootPart
+
+				v3594.Character:SetAttribute("Kick", 0)
+				v3594.Character:SetAttribute("Kicking", nil)
+				v3594.Character:SetAttribute("Kicking2", nil)
+
+				if HumanoidRootPart:FindFirstChild("KickAuraVelocity") then
+					HumanoidRootPart.KickAuraVelocity:Destroy()
+				end
+			end
+		end
 	end
 end
 
@@ -50496,6 +50817,12 @@ PCLDFirstMove = {}
 PCLDLastHeld = {}
 PCLDBrokenSince = {}
 
+PCLDDebugPrint = function(...)
+	if PCLD_DEBUG then
+		print("[PCLD]", ...)
+	end
+end
+
 PCLDGetRoot = function(p962)
 	return p962.Character and p962.Character:FindFirstChild("HumanoidRootPart")
 end
@@ -50757,65 +51084,115 @@ task.spawn(function()
 	end
 end)
 
-KillPCLDBreaker = function(p927, p928)
-	if CheckPlayerForLoop(p927, p928, false) then
-		Character = p927.Character
-		HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-		u3441 = GetPlayerCFrame()
-		u3442 = true
-		u3443 = true
+ABPCLD_WAIT_BEFORE_KILL = 2.5
+ABPCLD_KILL_TIMEOUT = 5
+ABPCLDTgglId = 0
 
-		v3444 = function()
-			u3442 = false
-			u3443 = false
-			PCLDKillTarget = nil
-			TeleportPlayer(u3441, 2)
+KillPCLDBreaker = function(p927, p928)
+	Character = p927.Character
+	HumanoidRootPart = Character and Character:FindFirstChild("HumanoidRootPart")
+	Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+
+	if not HumanoidRootPart or not Humanoid then
+		return
+	end
+
+	v3444 = function()
+		return _G.AutoBreakPCLD and ABPCLDTgglId == p928 and p927.Parent and p927.Character == Character and HumanoidRootPart.Parent and Humanoid.Health > 0 and not IsPlayerInsideSafeZone(p927)
+	end
+
+	PCLDKillTarget = p927
+
+	connection2 = R.PreRender:Connect(function()
+		if HumanoidRootPart.Parent and v119 then
+			v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
+		end
+	end)
+
+	pcall(function()
+		v3446 = GetPlayerCFrame()
+		now = os.clock()
+
+		task.wait(0.05)
+
+		while v3444() and os.clock() - now < ABPCLD_KILL_TIMEOUT do
+			noclip()
+
+			if IsNetworkOwner(HumanoidRootPart) and CheckNetworkOwnerShipOnPlayer(p927) then
+				SetCollisionObjectOff(Character)
+				W.FallenPartsDestroyHeight = -50000
+				HumanoidRootPart.CFrame = CFrame.new(0, -49900, 0)
+				task.wait(0.1)
+				HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, -1000000, 0)
+			elseif HumanoidRootPart.AssemblyLinearVelocity.Magnitude < 500 and Getdistancefromcharacter(HumanoidRootPart.Position) > 28 then
+				TeleportPlayer(CFrame.new(HumanoidRootPart.Position + (HumanoidRootPart.Position.Y <= -12 and Vector3.new(0, 5, -15) or Vector3.new(0, -10, -10))), 1.2, true, 0.5)
+			end
+
+			task.wait()
 		end
 
-		connection2 = R.PreRender:Connect(function()
-			if u3443 and HumanoidRootPart then
-				W.CurrentCamera.CFrame = CFrame.new(HumanoidRootPart.Position + Vector3.new(0, 10, 10), HumanoidRootPart.Position)
-			end
-		end)
+		clip()
 
-		pcall(function()
-			while CheckPlayerForLoop(p927, p928, false) and u3442 and DoesPlayerBkPCLD(p927) do
-				if (HumanoidRootPart.Position - _G.UniversalPlayerRoot.Position).Magnitude <= 30 then
-					if Getdistancefromcharacter(u3441.Position) > 10 then
-						TeleportPlayer(u3441, 1)
+		if v3446 and Getdistancefromcharacter(v3446.Position) > 10 then
+			TeleportPlayer(v3446, 1.2)
+		end
+	end)
+	connection2:Disconnect()
+
+	PCLDKillTarget = nil
+end
+
+ParseTargetTable = function(rawVal)
+	resultList = {}
+
+	if type(rawVal) == "string" then
+		if rawVal ~= "" then
+			table.insert(resultList, rawVal)
+		end
+	elseif typeof(rawVal) == "Instance" and rawVal:IsA("Player") then
+		table.insert(resultList, rawVal.Name)
+	elseif type(rawVal) == "table" then
+		for k, v in pairs(rawVal) do
+			if typeof(k) == "Instance" and k:IsA("Player") and v then
+				if not table.find(resultList, k.Name) then
+					table.insert(resultList, k.Name)
+				end
+			elseif type(k) == "string" and v == true then
+				if not table.find(resultList, k) then
+					table.insert(resultList, k)
+				end
+			elseif type(k) == "number" then
+				if typeof(v) == "Instance" and v:IsA("Player") then
+					if not table.find(resultList, v.Name) then
+						table.insert(resultList, v.Name)
 					end
-
-					if CheckNetworkOwnerShipOnPlayer(p927) then
-						if v118 then
-							v118:FireServer(HumanoidRootPart)
-						end
-
-						SetCollisionObjectOff(Character)
-						W.FallenPartsDestroyHeight = -50000
-						HumanoidRootPart.CFrame = CFrame.new(0, -49900, 0)
-						HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, -100000, 0)
-					elseif v119 then
-						v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-					end
-				else
-					TeleportPlayer(CFrame.new(HumanoidRootPart.Position) * CFrame.new(0, -10, 0), 2, false)
-
-					if v119 then
-						v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
+				elseif type(v) == "string" and v ~= "" then
+					if not table.find(resultList, v) then
+						table.insert(resultList, v)
 					end
 				end
-
-				task.wait()
 			end
-		end)
-		v3444()
-
-		if connection2 then
-			connection2:Disconnect()
-			connection2 = nil
 		end
 	end
+
+	return resultList
 end
+
+GetLoopTargets = function()
+	if typeof(Options) == "table" and Options.LoopPlayers and Options.LoopPlayers.Value ~= nil then
+		parsed = ParseTargetTable(Options.LoopPlayers.Value)
+
+		if #parsed > 0 then
+			t11 = parsed
+		end
+	end
+
+	return t11
+end
+
+YTab = (type(tbl15) == "table" and tbl15.Y) or Y
+YLeftGroupbox = (YTab and YTab.AddLeftGroupbox and YTab:AddLeftGroupbox("루프 플레이어 (Loop Players)")) or YTab
+YRightGroupbox = (YTab and YTab.AddRightGroupbox and YTab:AddRightGroupbox("루프 킥 & 기타 (Loop Kick & Misc)")) or YTab
 
 Y:AddDropdown("LoopPlayers", {
 	SpecialType = "Player",
@@ -50824,23 +51201,7 @@ Y:AddDropdown("LoopPlayers", {
 	Text = "타겟 플레이어 선택",
 	Tooltip = "루프 기능을 적용할 대상 플레이어들을 다중 선택합니다.",
 	Callback = function(selectedMap)
-		table.clear(t11)
-
-		if type(selectedMap) == "table" then
-			for k, v in pairs(selectedMap) do
-				if typeof(k) == "Instance" and k:IsA("Player") and v then
-					table.insert(t11, k.Name)
-				elseif type(k) == "string" and v == true then
-					table.insert(t11, k)
-				elseif type(k) == "number" then
-					if typeof(v) == "Instance" and v:IsA("Player") then
-						table.insert(t11, v.Name)
-					elseif type(v) == "string" then
-						table.insert(t11, v)
-					end
-				end
-			end
-		end
+		t11 = ParseTargetTable(selectedMap)
 	end,
 })
 
@@ -50858,7 +51219,7 @@ Y:AddToggle("LoopKillOwnership", {
 				while _G.LoopKill do
 					u3601 = GetPlayerCFrame()
 
-					for _, v in pairs(t11) do
+					for _, v in pairs(GetLoopTargets()) do
 						v3617 = PS:FindFirstChild(v)
 
 						if CheckPlayerForLoop(v3617, _G.LoopKill) then
@@ -50912,7 +51273,7 @@ Y:AddToggle("LoopKillBlobman", {
 		if p960 then
 			task.spawn(function()
 				while _G.LoopKillV2 do
-					for _, v in pairs(t11) do
+					for _, v in pairs(GetLoopTargets()) do
 						v3625 = PS:FindFirstChild(v)
 
 						if CheckPlayerForLoop(v3625, _G.LoopKillV2) then
@@ -50926,6 +51287,221 @@ Y:AddToggle("LoopKillBlobman", {
 				if not _G.LoopKillV2 and BlobPOwnerLastPos then
 					TeleportPlayer(BlobPOwnerLastPos)
 					BlobPOwnerLastPos = nil
+				end
+			end)
+		end
+	end,
+})
+
+Y:AddToggle("LoopSnowball", {
+	Text = "루프 눈덩이 (Loop Snowball)",
+	Default = false,
+	Tooltip = "눈덩이(BallSnowball)를 소환해 대상을 반복으로 넘어뜨립니다.",
+	Callback = function(p983)
+		_G.LoopRagdollSnowball = p983
+
+		if p983 then
+			task.spawn(function()
+				while _G.LoopRagdollSnowball do
+					for _, v in pairs(GetLoopTargets()) do
+						v3733 = PS:FindFirstChild(v)
+
+						if CheckPlayerWF(v3733) then
+							Character = v3733.Character
+							HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+							Humanoid = Character:FindFirstChildOfClass("Humanoid")
+							Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
+
+							if HumanoidRootPart and Ragdolled and not Ragdolled.Value then
+								ExplodeSnowball(HumanoidRootPart)
+							end
+						end
+					end
+
+					task.wait()
+				end
+			end)
+		end
+	end,
+})
+
+Y:AddToggle("LoopRagdoll", {
+	Text = "루프 래그돌 (Loop Ragdoll)",
+	Default = false,
+	Tooltip = "바나나(FoodBanana)를 이용해 대상을 반복 래그돌 상태로 만듭니다.",
+	Callback = function(p984)
+		_G.LoopRagdoll = p984
+
+		if p984 then
+			task.spawn(function()
+				while _G.LoopRagdoll do
+					for _, v in pairs(GetLoopTargets()) do
+						v3740 = PS:FindFirstChild(v)
+
+						if CheckPlayerWF(v3740) then
+							Character = v3740.Character
+							HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+							Humanoid = Character:FindFirstChildOfClass("Humanoid")
+							Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
+
+							if HumanoidRootPart and Ragdolled and not Ragdolled.Value then
+								Ragdoll(HumanoidRootPart)
+								task.wait(0.015)
+							end
+						end
+					end
+
+					task.wait()
+				end
+			end)
+		end
+	end,
+})
+
+Y:AddToggle("LoopFire", {
+	Text = "루프 불 (Loop Fire)",
+	Default = false,
+	Tooltip = "오븐(OvenDarkGray)을 이용해 대상을 반복해서 불태웁니다.",
+	Callback = function(p985)
+		_G.LoopFire = p985
+
+		if p985 then
+			task.spawn(function()
+				while _G.LoopFire do
+					for _, v in pairs(GetLoopTargets()) do
+						v3746 = PS:FindFirstChild(v)
+
+						if CheckPlayerWF(v3746, nil, true) then
+							v3747 = v3746
+							HumanoidRootPart = v3747.Character:FindFirstChild("HumanoidRootPart")
+							Value = nil
+
+							if HumanoidRootPart:FindFirstChild("FirePlayerPart") then
+								if HumanoidRootPart.FirePlayerPart:FindFirstChild("CanBurn") then
+									Value = HumanoidRootPart.FirePlayerPart.CanBurn.Value
+								end
+							end
+
+							if HumanoidRootPart and v3747 and not (IsPlayerInsideSafeZone(v3747) or Value) then
+								Burn(HumanoidRootPart)
+								task.wait(0.015)
+							end
+						end
+					end
+
+					task.wait()
+				end
+			end)
+		end
+	end,
+})
+
+LoopBang_BoolValue = Instance.new("BoolValue")
+
+Y:AddToggle("LoopBang", {
+	Text = "루프 뱅 (Loop Bang)",
+	Default = false,
+	Tooltip = "대상 플레이어를 내 앞쪽으로 끌어당겨 Bang 모션을 반복 실행합니다.",
+	Callback = function(p986)
+		_G.LoopBang = p986
+		LoopBang_BoolValue.Value = p986
+
+		if p986 then
+			task.spawn(function()
+				v3750 = MakeBangPart()
+				LoopBang_BoolValue_ = LoopBang_BoolValue
+
+				while _G.LoopBang do
+					for _, v in pairs(GetLoopTargets()) do
+						v3754 = PS:FindFirstChild(v)
+
+						if CheckPlayerForLoop(v3754, _G.LoopBang) then
+							v3755 = v3754
+							HumanoidRootPart = v3755.Character:FindFirstChild("HumanoidRootPart")
+							Head = v3755.Character:FindFirstChild("Head")
+							Character = v3755.Character
+
+							if v3755 and HumanoidRootPart and Head then
+								for i = 0, 35 do
+									noclip()
+									SNOWshipPlayer(v3755)
+
+									if CheckNetworkOwnerShipOnPlayer(v3755) then
+										MakeBangConnection(Character, HumanoidRootPart, v3755, v3750, LoopBang_BoolValue_)
+
+										break
+									end
+
+									if Getdistancefromcharacter(HumanoidRootPart.Position) > 30 then
+										TeleportPlayer(CFrame.new(HumanoidRootPart.Position + Vector3.new(0, 5, -15)), 0, true, 0.5)
+									end
+
+									task.wait()
+								end
+							end
+						end
+					end
+
+					clip()
+					task.wait(0.2)
+				end
+
+				clip()
+			end)
+		end
+	end,
+})
+
+Y:AddSlider("LoopBangSpeed", {
+	Text = "루프 뱅 속도 (Speed)",
+	Default = 1,
+	Min = 1,
+	Max = 10,
+	Rounding = 1,
+	Tooltip = "루프 뱅 왕복 속도를 조절합니다.",
+	Callback = function(p987)
+		bang_speed = p987
+	end,
+})
+
+Y:AddSlider("LoopBangDistance", {
+	Text = "루프 뱅 거리 (Distance)",
+	Default = 5,
+	Min = 2,
+	Max = 15,
+	Rounding = 0,
+	Tooltip = "루프 뱅 왕복 거리를 조절합니다.",
+	Callback = function(p988)
+		bang_forwardDistance = p988
+	end,
+})
+
+Y:AddToggle("LoopKickBlobman", {
+	Text = "루프 킥 [BLOBMAN]",
+	Default = false,
+	Tooltip = "블롭맨 왼손 그랩/릴리즈 반복으로 대상을 킥합니다.",
+	Callback = function(p992)
+		_G.LoopKick = p992
+
+		if p992 then
+			task.spawn(function()
+				while _G.LoopKick do
+					for _, v in pairs(GetLoopTargets()) do
+						v3796 = PS:FindFirstChild(v)
+						Character = v3796 and v3796.Character
+						attribute = Character and Character:GetAttribute("Kicking")
+
+						if v3796 and Character and not attribute then
+							while v3796.Parent and Character.Parent and not Character:GetAttribute("Kicking") and _G.LoopKick do
+								Blobman_Kick(v3796)
+								task.wait()
+							end
+
+							task.wait(1)
+						end
+					end
+
+					task.wait()
 				end
 			end)
 		end
@@ -50950,6 +51526,16 @@ loopkickownertoggle = Y:AddToggle("LoopKickOwnership", {
 				end)
 			end
 
+			if loopkickownerspamv3toggle then
+				pcall(function()
+					if loopkickownerspamv3toggle.SetValue then
+						loopkickownerspamv3toggle:SetValue(false)
+					elseif loopkickownerspamv3toggle.Set then
+						loopkickownerspamv3toggle:Set(false)
+					end
+				end)
+			end
+
 			task.spawn(function()
 				clip()
 
@@ -50958,7 +51544,7 @@ loopkickownertoggle = Y:AddToggle("LoopKickOwnership", {
 				vector3 = Vector3.new(0, 2000000000, 0)
 
 				while _G.LoopKickOwnership do
-					for _, v in pairs(t11) do
+					for _, v in pairs(GetLoopTargets()) do
 						v3630 = PS:FindFirstChild(v)
 
 						if CheckPlayerForLoop(v3630, _G.LoopKickOwnership, false) then
@@ -51034,6 +51620,8 @@ loopkickownertoggle = Y:AddToggle("LoopKickOwnership", {
 	end,
 })
 
+LoopKickV2SavedPos = nil
+
 loopkickownerspamtoggle = Y:AddToggle("LoopKickSpamOwnership", {
 	Text = "루프 킥 V2 [SPAM OWNERSHIP]",
 	Default = false,
@@ -51080,7 +51668,7 @@ loopkickownerspamtoggle = Y:AddToggle("LoopKickSpamOwnership", {
 				end)
 
 				while _G.LoopKickOwnershipSpam do
-					for _, v in pairs(t11) do
+					for _, v in pairs(GetLoopTargets()) do
 						v3688 = PS:FindFirstChild(v)
 
 						if CheckPlayerForLoop(v3688, _G.LoopKickOwnershipSpam and not PCLDKillTarget, false) then
@@ -51307,7 +51895,7 @@ loopkickownerspamv3toggle = Y:AddToggle("LoopKickSpamBlobmanV3", {
 				end)
 
 				while _G.LoopKickOwnershipV3 do
-					for _, v in pairs(t11) do
+					for _, v in pairs(GetLoopTargets()) do
 						v3714 = PS:FindFirstChild(v)
 
 						if CheckPlayerForLoop(v3714, _G.LoopKickOwnershipV3 and not PCLDKillTarget, false) then
@@ -51490,491 +52078,186 @@ loopkickownerspamv3toggle = Y:AddToggle("LoopKickSpamBlobmanV3", {
 	end,
 })
 
-Y:AddToggle("LoopKickBlobman", {
-	Text = "루프 킥 [BLOBMAN]",
+PlayersToRemoveGucci = PlayersToRemoveGucci or {}
+ARGTgglId = 0
+
+Y:AddToggle("AutoRemoveGucci", {
+	Text = "오토 구찌 제거 (Auto Remove Gucci)",
 	Default = false,
-	Tooltip = "블롭맨 왼손 그랩/릴리즈 반복으로 대상을 킥합니다.",
-	Callback = function(p992)
-		_G.LoopKick = p992
+	Tooltip = "대상 플레이어가 블롭맨/좌석을 사용해 구찌 상태가 되면 자동으로 해제합니다.",
+	Callback = function(p925)
+		_G.ARG = p925
 
-		if p992 then
+		if p925 then
+			ARGTgglId += 1
+
+			ARGTgglId_ = ARGTgglId
+
 			task.spawn(function()
-				while _G.LoopKick do
-					for _, v in pairs(t11) do
-						v3796 = PS:FindFirstChild(v)
-						Character = v3796 and v3796.Character
-						attribute = Character and Character:GetAttribute("Kicking")
+				while _G.ARG and ARGTgglId == ARGTgglId_ do
+					for _, v in pairs(GetLoopTargets()) do
+						v3422 = lastPartOwner[v]
+						v3423 = lastSuspectGucci[v]
 
-						if v3796 and Character and not attribute then
-							while v3796.Parent and Character.Parent and not Character:GetAttribute("Kicking") and _G.LoopKick do
-								Blobman_Kick(v3796)
-								task.wait()
-							end
-
-							task.wait(1)
+						if v3422 and os.clock() - v3422 > 5 then
+							lastSuspectGucci[v] = true
 						end
-					end
 
-					task.wait()
-				end
-			end)
-		end
-	end,
-})
+						if v3423 and v3422 and os.clock() - v3422 >= 0.75 then
+							table.insert(PlayersToRemoveGucci, v)
 
-Y:AddToggle("LoopSnowball", {
-	Text = "루프 눈덩이 (Loop Snowball)",
-	Default = false,
-	Tooltip = "눈덩이(BallSnowball)를 소환해 대상을 반복으로 넘어뜨립니다.",
-	Callback = function(p983)
-		_G.LoopRagdollSnowball = p983
+							v3424 = PS:FindFirstChild(v)
+							Character = v3424 and v3424.Character
+							HumanoidRootPart = Character and Character:FindFirstChild("HumanoidRootPart")
+							Head = Character and Character:FindFirstChild("Head")
+							UniversalPlayerRoot = _G.UniversalPlayerRoot
 
-		if p983 then
-			task.spawn(function()
-				while _G.LoopRagdollSnowball do
-					for _, v in pairs(t11) do
-						v3733 = PS:FindFirstChild(v)
+							if HumanoidRootPart and UniversalPlayerRoot and Head then
+								for i = 0, 10 do
+									Magnitude = (HumanoidRootPart.Position - UniversalPlayerRoot.Position).Magnitude
 
-						if CheckPlayerWF(v3733) then
-							Character = v3733.Character
-							HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-							Humanoid = Character:FindFirstChildOfClass("Humanoid")
-							Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
+									if v119 then
+										v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
+									end
 
-							if HumanoidRootPart and Ragdolled and not Ragdolled.Value then
-								ExplodeSnowball(HumanoidRootPart)
-							end
-						end
-					end
-
-					task.wait()
-				end
-			end)
-		end
-	end,
-})
-
-Y:AddToggle("LoopRagdoll", {
-	Text = "루프 래그돌 (Loop Ragdoll)",
-	Default = false,
-	Tooltip = "바나나(FoodBanana)를 이용해 대상을 반복 래그돌 상태로 만듭니다.",
-	Callback = function(p984)
-		_G.LoopRagdoll = p984
-
-		if p984 then
-			task.spawn(function()
-				while _G.LoopRagdoll do
-					for _, v in pairs(t11) do
-						v3740 = PS:FindFirstChild(v)
-
-						if CheckPlayerWF(v3740) then
-							Character = v3740.Character
-							HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-							Humanoid = Character:FindFirstChildOfClass("Humanoid")
-							Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
-
-							if HumanoidRootPart and Ragdolled and not Ragdolled.Value then
-								Ragdoll(HumanoidRootPart)
-								task.wait(0.015)
-							end
-						end
-					end
-
-					task.wait()
-				end
-			end)
-		end
-	end,
-})
-
-Y:AddToggle("LoopFire", {
-	Text = "루프 불 (Loop Fire)",
-	Default = false,
-	Tooltip = "오븐(OvenDarkGray)을 이용해 대상을 반복해서 불태웁니다.",
-	Callback = function(p985)
-		_G.LoopFire = p985
-
-		if p985 then
-			task.spawn(function()
-				while _G.LoopFire do
-					for _, v in pairs(t11) do
-						v3746 = PS:FindFirstChild(v)
-
-						if CheckPlayerWF(v3746, nil, true) then
-							v3747 = v3746
-							HumanoidRootPart = v3747.Character:FindFirstChild("HumanoidRootPart")
-							Value = nil
-
-							if HumanoidRootPart:FindFirstChild("FirePlayerPart") then
-								if HumanoidRootPart.FirePlayerPart:FindFirstChild("CanBurn") then
-									Value = HumanoidRootPart.FirePlayerPart.CanBurn.Value
-								end
-							end
-
-							if HumanoidRootPart and v3747 and not (IsPlayerInsideSafeZone(v3747) or Value) then
-								Burn(HumanoidRootPart)
-								task.wait(0.015)
-							end
-						end
-					end
-
-					task.wait()
-				end
-			end)
-		end
-	end,
-})
-
-LoopBang_BoolValue = Instance.new("BoolValue")
-
-Y:AddToggle("LoopBang", {
-	Text = "루프 뱅 (Loop Bang)",
-	Default = false,
-	Tooltip = "대상 플레이어를 내 앞쪽으로 끌어당겨 Bang 모션을 반복 실행합니다.",
-	Callback = function(p986)
-		_G.LoopBang = p986
-		LoopBang_BoolValue.Value = p986
-
-		if p986 then
-			task.spawn(function()
-				v3750 = MakeBangPart()
-				LoopBang_BoolValue_ = LoopBang_BoolValue
-
-				while _G.LoopBang do
-					u3601 = GetPlayerCFrame()
-
-					for _, v in pairs(t11) do
-						v3754 = PS:FindFirstChild(v)
-
-						if CheckPlayerForLoop(v3754, _G.LoopBang) then
-							v3755 = v3754
-							HumanoidRootPart = v3755.Character:FindFirstChild("HumanoidRootPart")
-							Head = v3755.Character:FindFirstChild("Head")
-							Character = v3755.Character
-
-							if v3755 and HumanoidRootPart and Head then
-								for i = 0, 35 do
-									noclip()
-									SNOWshipPlayer(v3755)
-
-									if CheckNetworkOwnerShipOnPlayer(v3755) then
-										MakeBangConnection(Character, HumanoidRootPart, v3755, v3750, LoopBang_BoolValue_)
-
+									if CheckNetworkOwnerShipOnPart(Head) then
 										break
 									end
 
-									if Getdistancefromcharacter(HumanoidRootPart.Position) > 30 then
-										TeleportPlayer(CFrame.new(HumanoidRootPart.Position + Vector3.new(0, 5, -15)), 0, true, 0.5)
+									if Magnitude > 30 then
+										TeleportPlayer(CFrame.new(predictPos(HumanoidRootPart)) * CFrame.new(0, 10, 0), 1, true, 0.25)
 									end
 
-									task.wait()
+									task.wait(0.025)
 								end
+
+								task.wait(0.3)
 							end
 						end
 					end
 
-					clip()
-					task.wait(0.2)
-				end
-
-				clip()
-			end)
-		end
-	end,
-})
-
-Y:AddSlider("LoopBangSpeed", {
-	Text = "루프 뱅 속도 (Speed)",
-	Default = 1,
-	Min = 1,
-	Max = 10,
-	Rounding = 1,
-	Tooltip = "루프 뱅 왕복 속도를 조절합니다.",
-	Callback = function(p987)
-		bang_speed = p987
-	end,
-})
-
-Y:AddSlider("LoopBangDistance", {
-	Text = "루프 뱅 거리 (Distance)",
-	Default = 5,
-	Min = 2,
-	Max = 15,
-	Rounding = 0,
-	Tooltip = "루프 뱅 왕복 거리를 조절합니다.",
-	Callback = function(p988)
-		bang_forwardDistance = p988
-	end,
-})
-
-Y:AddToggle("LoopBring", {
-	Text = "루프 브링 (Loop Bring)",
-	Default = false,
-	Tooltip = "선택한 대상 플레이어들을 내 앞쪽으로 계속 소환합니다.",
-	Callback = function(p925)
-		_G.LoopBring = p925
-
-		if p925 then
-			v3424 = GetPlayerCFrame()
-
-			task.spawn(function()
-				while _G.LoopBring do
-					v3425 = GetPlayerCFrame()
-
-					if v3425 then
-						for _, v in pairs(t11) do
-							v3428 = PS:FindFirstChild(v)
-
-							if CheckPlayerForLoop(v3428, _G.LoopBring) then
-								HumanoidRootPart = v3428.Character:FindFirstChild("HumanoidRootPart")
-
-								if HumanoidRootPart then
-									if (v3425.Position - HumanoidRootPart.Position).Magnitude > 15 then
-										if CheckNetworkOwnerShipOnPlayer(v3428) then
-											HumanoidRootPart.CFrame = v3425 * CFrame.new(0, 0, -5)
-											HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-											HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-										else
-											TeleportPlayer(CFrame.new(HumanoidRootPart.Position) * CFrame.new(0, -10, 0), 2)
-
-											if v119 then
-												v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-											end
-										end
-									elseif Getdistancefromcharacter(v3424.Position) > 10 then
-										TeleportPlayer(v3424, 1)
-									end
-								end
-							end
-						end
-					end
-
-					task.wait()
-				end
-
-				if not _G.LoopBring and v3424 then
-					TeleportPlayer(v3424, 2)
+					DestroyGucci(PlayersToRemoveGucci)
+					table.clear(PlayersToRemoveGucci)
+					task.wait(0.1)
 				end
 			end)
 		end
 	end,
 })
 
-Y:AddToggle("LoopKillPCLDBreaker", {
-	Text = "루프 킬 (PCLD Breaker)",
+ABPPTgglId = 0
+
+Y:AddToggle("AutoBreakPlayerPlot", {
+	Text = "오토 플롯 파괴 (Auto Break Player Plot)",
 	Default = false,
-	Tooltip = "PCLD 감지를 회피하며 대상을 반복 낙사시킵니다.",
+	Tooltip = "대상 플레이어가 플롯(안전구역)에 들어가면 연필로 해당 플롯 보호구역을 파괴합니다.",
 	Callback = function(p926)
-		_G.LoopKillV3 = p926
+		_G.ABPP = p926
 
 		if p926 then
-			v3431 = GetPlayerCFrame()
-			n57 = 0
+			ABPPTgglId += 1
+
+			ABPPTgglId_ = ABPPTgglId
 			t125 = {}
 			t126 = {}
 
 			task.spawn(function()
-				while _G.LoopKillV3 do
-					for _, v in pairs(t11) do
-						v3434 = PS:FindFirstChild(v)
+				while _G.ABPP and ABPPTgglId == ABPPTgglId_ do
+					task.wait(0.1)
+					table.clear(t126)
 
-						if CheckPlayerForLoop(v3434, _G.LoopKillV3) then
-							v3435 = v3434
-							HumanoidRootPart = v3435.Character:FindFirstChild("HumanoidRootPart")
+					for _, v in pairs(GetLoopTargets()) do
+						v3436 = PS:FindFirstChild(v)
 
-							if HumanoidRootPart then
-								if (HumanoidRootPart.Position - _G.UniversalPlayerRoot.Position).Magnitude <= 30 then
-									t125[v3435.Name] = true
-								elseif not t126[v3435.Name] then
-									t126[v3435.Name] = true
+						if v3436 then
+							v3437 = GetPlotPlayerIs(v3436)
 
+							if v3437 then
+								t126[v3436.Name] = true
+
+								if t125[v3436.Name] ~= v3437 then
+									t125[v3436.Name] = v3437
 									task.spawn(function()
-										while CheckPlayerForLoop(v3435, _G.LoopKillV3) and not t125[v3435.Name] do
-											if (HumanoidRootPart.Position - _G.UniversalPlayerRoot.Position).Magnitude <= 30 then
-												t125[v3435.Name] = true
-
-												break
+										for i = 0, 30 do
+											if not _G.ABPP or t125[v3436.Name] ~= v3437 then
+												return
 											end
 
-											TeleportPlayer(CFrame.new(HumanoidRootPart.Position) * CFrame.new(0, -10, 0), 2, true)
-											task.wait(0.25)
-										end
+											if IsPlayerInsideSafeZone(v3436) then
+												if BreakPlotArea(v3437) == "breaked!" then
+													break
+												end
 
-										t126[v3435.Name] = nil
+												task.wait(0.0025)
+
+												continue
+											end
+
+											if t125[v3436.Name] == v3437 then
+												t125[v3436.Name] = nil
+											end
+
+											break
+										end
 									end)
 								end
-
-								if t125[v3435.Name] then
-									if Getdistancefromcharacter(v3431.Position) > 10 and os.clock() - n57 > 0.1 then
-										TeleportPlayer(v3431, 1)
-										n57 = os.clock()
-									end
-
-									if CheckNetworkOwnerShipOnPlayer(v3435) then
-										if v118 then
-											v118:FireServer(HumanoidRootPart)
-										end
-
-										SetCollisionObjectOff(v3435.Character)
-										W.FallenPartsDestroyHeight = -50000
-										HumanoidRootPart.CFrame = CFrame.new(0, -49900, 0)
-										HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, -100000, 0)
-									elseif v119 then
-										v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-									end
-								end
+							else
+								t125[v3436.Name] = nil
 							end
-						else
-							t125[v] = nil
 						end
 					end
 
-					task.wait()
-				end
+					if next(t126) == nil then
+						table.clear(t125)
 
-				if not _G.LoopKillV3 and v3431 then
-					TeleportPlayer(v3431, 2)
+						for k, v in pairs(BreakPlotAreaToy) do
+							if not table.find(PlotsAreasToBreak, k) then
+								if DeleteToyRE then
+									DeleteToyRE:FireServer(v)
+								end
+
+								BreakPlotAreaToy[k] = nil
+							end
+						end
+					end
 				end
 			end)
 		end
 	end,
 })
 
-Y:AddToggle("LoopAntiNoclip", {
-	Text = "루프 안티 노클립 (Loop Anti-Noclip)",
+Y:AddToggle("AutoBreakAutoPCLD", {
+	Text = "오토 PCLD 브레이커 킬 (Auto Break PCLD)",
 	Default = false,
-	Tooltip = "상공에 고정 발판을 생성해 대상의 노클립 이동을 봉쇄합니다.",
+	Tooltip = "PCLD를 끊고 이동하는 대상을 자동 감지하여 추격 낙사시킵니다.",
 	Callback = function(p929)
-		_G.LoopAntiNoclip = p929
+		_G.AutoBreakPCLD = p929
 
 		if p929 then
-			v3447 = GetPlayerCFrame()
-			u3448 = nil
+			ABPCLDTgglId += 1
+
+			ABPCLDTgglId_ = ABPCLDTgglId
+			obj = setmetatable({}, {
+				__mode = "k"
+			})
 
 			task.spawn(function()
-				while _G.LoopAntiNoclip do
-					for _, v in pairs(t11) do
-						v3451 = PS:FindFirstChild(v)
-
-						if CheckPlayerForLoop(v3451, _G.LoopAntiNoclip) then
-							HumanoidRootPart = v3451.Character:FindFirstChild("HumanoidRootPart")
-
-							if HumanoidRootPart and (not u3448 or u3448 and not u3448.Parent) then
-								u3448 = MakePartAnchor(v3447.Position + Vector3.new(0, 20, 0))
-							end
-
-							if HumanoidRootPart and u3448 and u3448.Parent then
-								if CheckNetworkOwnerShipOnPlayer(v3451) then
-									HumanoidRootPart.CFrame = u3448.CFrame
-									HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-									HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
-								elseif (HumanoidRootPart.Position - _G.UniversalPlayerRoot.Position).Magnitude > 30 then
-									TeleportPlayer(CFrame.new(HumanoidRootPart.Position) * CFrame.new(0, -10, 0), 2)
-
-									if v119 then
-										v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-									end
-								else
-									if v119 then
-										v119:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-									end
-
-									if Getdistancefromcharacter(v3447.Position) > 10 then
-										TeleportPlayer(v3447, 1)
-									end
-								end
-							end
+				while _G.AutoBreakPCLD and ABPCLDTgglId == ABPCLDTgglId_ do
+					for _, v in pairs(GetLoopTargets()) do
+						if not _G.AutoBreakPCLD or ABPCLDTgglId ~= ABPCLDTgglId_ then
+							break
 						end
-					end
 
-					task.wait()
-				end
+						v3452 = PS:FindFirstChild(v)
 
-				if not _G.LoopAntiNoclip then
-					if u3448 and u3448.Parent then
-						u3448:Destroy()
-						u3448 = nil
-					end
+						if CheckPlayerForLoop(v3452, true) then
+							Character = v3452.Character
+							obj[Character] = obj[Character] or os.clock()
 
-					if v3447 then
-						TeleportPlayer(v3447, 2)
-					end
-				end
-			end)
-		end
-	end,
-})
-
-Y:AddToggle("LoopAntiBlobmanSeat", {
-	Text = "루프 안티 블롭맨 (Seat)",
-	Default = false,
-	Tooltip = "대상이 블롭맨 운전석에 앉아 있으면 자동으로 시트를 빼앗아 내리게 만듭니다.",
-	Callback = function(p930)
-		_G.LoopAntiBlobmanSeat = p930
-
-		if p930 then
-			task.spawn(function()
-				v3455 = GetPlayerCFrame()
-				t127 = {}
-
-				while _G.LoopAntiBlobmanSeat do
-					for _, v in pairs(t11) do
-						v3458 = PS:FindFirstChild(v)
-
-						if CheckPlayerForLoop(v3458, _G.LoopAntiBlobmanSeat, false) then
-							Humanoid = v3458.Character:FindFirstChild("Humanoid")
-							SeatPart = Humanoid and Humanoid.SeatPart
-
-							if SeatPart and SeatPart.Parent and SeatPart.Parent.Name == "CreatureBlobman" then
-								Parent = SeatPart.Parent
-								v3461 = Parent:FindFirstChild("VehicleSeat") or Parent:FindFirstChildWhichIsA("VehicleSeat")
-
-								if v3461 and not table.find(t127, v3461) then
-									connection2 = nil
-									connection3 = nil
-
-									connection2 = Parent:GetPropertyChangedSignal("Parent"):Connect(function()
-										if not Parent.Parent then
-											v3464 = table.find(t127, v3461)
-
-											if v3464 then
-												table.remove(t127, v3464)
-											end
-
-											connection2:Disconnect()
-											connection3:Disconnect()
-										end
-									end)
-									connection3 = v3461:GetPropertyChangedSignal("Parent"):Connect(function()
-										if not v3461.Parent then
-											v3464 = table.find(t127, v3461)
-
-											if v3464 then
-												table.remove(t127, v3464)
-											end
-
-											connection2:Disconnect()
-											connection3:Disconnect()
-										end
-									end)
-									table.insert(t127, v3461)
-								end
+							if DoesPlayerBkPCLD(v3452) and ABPCLD_WAIT_BEFORE_KILL <= os.clock() - obj[Character] then
+								KillPCLDBreaker(v3452, ABPCLDTgglId_)
+								obj[Character] = os.clock()
 							end
-						end
-					end
-
-					for i = #t127, 1, -1 do
-						v3466 = t127[i]
-
-						if v3466 and v3466.Parent then
-							SitOnVS(v3466, true)
-
-							if _G.UniversalPlayerHumanoid.SeatPart == v3466 then
-								_G.UniversalPlayerHumanoid.Sit = false
-								TeleportPlayer(v3455, 2)
-							end
-						else
-							table.remove(t127, i)
 						end
 					end
 
@@ -51985,67 +52268,131 @@ Y:AddToggle("LoopAntiBlobmanSeat", {
 	end,
 })
 
-Y:AddButton({
-	Text = "구찌 제거 (Remove Gucci)",
-	Tooltip = "선택된 타겟 플레이어들이 사용 중인 구찌 좌석을 강제로 무력화합니다.",
-	Func = function()
-		t129 = {}
-
-		for _, v in pairs(t11) do
-			v3585 = PS:FindFirstChild(v)
-
-			if v3585 then
-				table.insert(t129, v3585)
-			end
-		end
-
-		DestroyGucci(t129)
-	end,
-})
-
-Y:AddToggle("LoopVoid", {
-	Text = "루프 보이드 (Loop Void)",
+Y:AddToggle("KickableBlobman", {
+	Text = "키커블 블롭맨 (Kickable Blobman)",
 	Default = false,
-	Tooltip = "지형에 수리검 앵커를 설치하고 대상들을 공허(-499)로 반복 낙사시킵니다.",
-	Callback = function(p921)
-		_G.LoopVoid = p921
+	Tooltip = "대상이 탑승한 블롭맨 왼손에 연필을 고정해 킥이 가능하도록 만듭니다.",
+	Callback = function(p930)
+		_G.KickableBlobman = p930
 
-		if p921 then
+		if p930 then
 			task.spawn(function()
-				v3405 = nil
+				while _G.KickableBlobman do
+					for _, v in pairs(GetLoopTargets()) do
+						v3456 = PS:FindFirstChild(v)
 
-				while _G.LoopVoid do
-					if (not v3405 or not v3405.Parent) and W.Terrain then
-						for i = 0, 100 do
-							if not _G.LoopVoid then
-								break
-							end
+						if CheckPlayer(v3456) then
+							Humanoid = v3456.Character:FindFirstChildOfClass("Humanoid")
+							Parent = nil
 
-							v3407, v3408 = PutShuriken(W.Terrain, CFrame.new(0, -1000000000, 0), true)
+							if v3456 and Humanoid and Humanoid.SeatPart and tostring(Humanoid.SeatPart.Parent) == "CreatureBlobman" then
+								Parent = Humanoid.SeatPart.Parent
 
-							if v3407 then
-								v3405 = v3408
-
-								if old_posTPfromsafe then
-									TeleportPlayer(old_posTPfromsafe, 5)
-									old_posTPfromsafe = nil
+								if KbleBlob_ST[Parent] then
+									continue
 								end
 
-								break
-							end
+								LeftDetector = Parent:FindFirstChild("LeftDetector")
+								v3460 = nil
+								v3461 = nil
 
-							task.wait()
+								for i = 0, 25 do
+									if _G.KickableBlobman then
+										v3460, v3461 = PutShuriken(LeftDetector, CFrame.new(1e45, math.huge, 1e98), true, "ToolPencil")
+
+										if v3460 then
+											break
+										end
+
+										task.wait(0.0025)
+
+										continue
+									end
+
+									return
+								end
+
+								if v3460 then
+									KbleBlob_ST[Parent] = v3461
+									KbleBlob_Cnns[Parent] = KbleBlob_Cnns[Parent] or {}
+
+									connection2 = nil
+									connection3 = nil
+
+									connection2 = Parent:GetPropertyChangedSignal("Parent"):Connect(function()
+										if not Parent.Parent then
+											if DeleteToyRE then
+												DeleteToyRE:FireServer(v3461)
+											end
+
+											KbleBlob_ST[Parent] = nil
+											connection2:Disconnect()
+										end
+									end)
+									connection3 = v3461:GetPropertyChangedSignal("Parent"):Connect(function()
+										if not v3461.Parent then
+											KbleBlob_ST[Parent] = nil
+											connection3:Disconnect()
+										end
+									end)
+									table.insert(KbleBlob_Cnns[Parent], connection2)
+									table.insert(KbleBlob_Cnns[Parent], connection3)
+								end
+
+								task.wait()
+							end
 						end
 					end
 
-					for _, v in pairs(t11) do
-						v3411 = PS:FindFirstChild(v)
+					task.wait()
+				end
+			end)
+		end
+	end,
+})
 
-						if CheckPlayerForLoop(v3411, _G.LoopVoid) then
-							HumanoidRootPart = v3411.Character:FindFirstChild("HumanoidRootPart")
+Y:AddToggle("BlackholeBlobman", {
+	Text = "블랙홀 블롭맨 (Blackhole Blobman)",
+	Default = false,
+	Tooltip = "대상이 탑승한 블롭맨의 Weight에 다크매터 블랙홀을 부착해 날려버립니다.",
+	Callback = function(p921)
+		_G.LoopDeleteSeat = p921
 
-							if HumanoidRootPart and IsNetworkOwner(HumanoidRootPart) then
-								HumanoidRootPart.CFrame = CFrame.new(0, -499, 0)
+		if p921 then
+			task.spawn(function()
+				while _G.LoopDeleteSeat do
+					for _, v in pairs(GetLoopTargets()) do
+						v3409 = PS:FindFirstChild(v)
+
+						if CheckPlayer(v3409) then
+							v3410 = v3409
+							Humanoid = v3410.Character:FindFirstChildOfClass("Humanoid")
+							Parent = nil
+
+							if v3410 and Humanoid and Humanoid.SeatPart then
+								while _G.LoopDeleteSeat and Humanoid.SeatPart and tostring(Humanoid.SeatPart.Parent) == "CreatureBlobman" do
+									if Humanoid.SeatPart and tostring(Humanoid.SeatPart.Parent) == "CreatureBlobman" then
+										Parent = Humanoid.SeatPart.Parent
+									end
+
+									Weight = Parent and Parent:FindFirstChild("Weight")
+
+									if IsPlayerInsideSafeZone(v3410) then
+										if v113 and not v113.Value and _G.PlotPlayerIsOwner then
+											TeleportPlayer(W.Plots[tostring(_G.PlotPlayerIsOwner)].PlotArea.CFrame * CFrame.new(10, 0, 10) + Vector3.new(0, -5, 0))
+										end
+
+										ClaimEmptyPlot()
+									elseif v113 and v113.Value then
+										TeleportPlayer(CFrame.new(workspace.SpawnLocation.Position + Vector3.new(0, 5, 0)))
+									end
+
+									if Weight then
+										BlackHole(Weight)
+									end
+
+									task.wait()
+								end
 							end
 						end
 					end
@@ -52059,51 +52406,43 @@ Y:AddToggle("LoopVoid", {
 
 BlobmanAddedC = nil
 
-Y:AddToggle("LoopDeleteBlobman", {
-	Text = "루프 블롭맨 삭제 (Loop Delete Blobman)",
+Y:AddToggle("DeleteAllBlobmansToy", {
+	Text = "대상 블롭맨 전체 삭제 (Toy Method)",
 	Default = false,
-	Tooltip = "다른 플레이어가 소환한 블롭맨의 Weight 소유권을 빼앗아 무력화합니다.",
+	Tooltip = "대상 플레이어가 소환한 모든 블롭맨에 블랙홀을 부착해 제거합니다.",
 	Callback = function(p931)
 		_G.LoopDeleteGucci = p931
 
 		if p931 then
-			v3467 = GetPlayerCFrame()
-
 			v3465 = function()
-				for _, player in ipairs(PS:GetPlayers()) do
-					if player ~= LocalPlayer4 then
-						v3470 = W:FindFirstChild(player.Name .. "SpawnedInToys")
+				for _, v in pairs(GetLoopTargets()) do
+					v3468 = PS:FindFirstChild(v)
 
-						if v3470 then
-							for _, child in ipairs(v3470:GetChildren()) do
-								if child.Name == "CreatureBlobman" and child:FindFirstChild("Weight") then
-									v3471 = child
+					if v3468 and W:FindFirstChild(v .. "SpawnedInToys") then
+						for _, child in pairs(W[v .. "SpawnedInToys"]:GetChildren()) do
+							if child.Name == "CreatureBlobman" and child:WaitForChild("PlayerValue", 1) and child.PlayerValue.Value == v3468 then
+								v3471 = child
+								Weight = v3471:FindFirstChild("Weight")
 
-									while _G.LoopDeleteGucci and v3471.Parent and v3471:FindFirstChild("Weight") do
-										TeleportPlayer(v3471.Weight.CFrame * CFrame.new(0, 5, 0), 2)
-										SNOWshipOnce(v3471.Weight)
-										task.wait(0.05)
-									end
+								while _G.LoopDeleteGucci and v3471.Parent and v3471:FindFirstChild("Weight") do
+									BlackHole(Weight)
+									task.wait(0.1)
 								end
 							end
 						end
 					end
 				end
-
-				if v3467 then
-					TeleportPlayer(v3467, 2)
-				end
 			end
 
-			task.spawn(v3465)
+			thread = task.spawn(v3465)
 
 			BlobmanAddedC = W.DescendantAdded:Connect(function(descendant)
-				if descendant.Name == "CreatureBlobman" and descendant.Parent and descendant.Parent.Name ~= LocalPlayer4.Name .. "SpawnedInToys" then
-					task.wait(0.2)
-
-					if _G.LoopDeleteGucci then
-						v3465()
+				if descendant.Name == "CreatureBlobman" then
+					if thread then
+						task.cancel(thread)
 					end
+
+					thread = task.spawn(v3465)
 				end
 			end)
 		elseif BlobmanAddedC then
@@ -52112,6 +52451,25 @@ Y:AddToggle("LoopDeleteBlobman", {
 		end
 	end,
 })
+
+Y:AddButton({
+	Text = "구찌 제거 (Remove Gucci)",
+	Tooltip = "선택된 타겟 플레이어들이 사용 중인 구찌 좌석을 강제로 무력화합니다.",
+	Func = function()
+		t129 = {}
+
+		for _, v in pairs(GetLoopTargets()) do
+			v3585 = PS:FindFirstChild(v)
+
+			if v3585 then
+				table.insert(t129, v3585)
+			end
+		end
+
+		DestroyGucci(t129)
+	end,
+})
+
 
 end
 
