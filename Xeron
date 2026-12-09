@@ -39597,6 +39597,542 @@ Antis:AddToggle("InvisibleSeatlessBlob", {
 		end
 	end,
 })
+PS = game:GetService("Players")
+W = game:GetService("Workspace")
+Workspace = W
+RS = game:GetService("ReplicatedStorage")
+R = game:GetService("RunService")
+
+LocalPlayer = PS.LocalPlayer
+
+_G.AutoSeatlessBlobman = false
+AutoSeatlessBlobmanId = 0
+BlobmanV2 = BlobmanV2 or nil
+_blobmanRunning = false
+_blobmanDestroyConn = nil
+
+SafeGetC = function(p35, p36, p37)
+	if not p35 then
+		return nil
+	end
+
+	return p35:WaitForChild(p36, p37 or 3)
+end
+
+CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
+RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
+SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
+InPlotValue = SafeGetC(LocalPlayer, "InPlot")
+MenuToysF = SafeGetC(RS, "MenuToys")
+SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
+
+setupSeatlessBlobCharacter = function()
+	Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
+	HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+	_G.UniversalPlayerRoot = HumanoidRootPart
+	_G.UniversalPlayerHumanoid = Humanoid
+	_G.UniverChar = Character
+end
+
+task.spawn(setupSeatlessBlobCharacter)
+LocalPlayer.CharacterAdded:Connect(setupSeatlessBlobCharacter)
+
+task.spawn(function()
+	for _, descendant in pairs(W.Plots:GetDescendants()) do
+		if descendant.Name == "Value" and tostring(descendant.Parent) == "ThisPlotsOwners" and descendant.Value == LocalPlayer.Name then
+			_G.PlotPlayerIsOwner = descendant.Parent.Parent.Parent
+			SpawnedInToysFolder = W.PlotItems[tostring(_G.PlotPlayerIsOwner)]
+		end
+	end
+
+	W.Plots.DescendantAdded:Connect(function(descendant)
+		if descendant.Name == "Value" and tostring(descendant.Parent) == "ThisPlotsOwners" and descendant.Value == LocalPlayer.Name then
+			_G.PlotPlayerIsOwner = descendant.Parent.Parent.Parent
+			plotName = tostring(_G.PlotPlayerIsOwner)
+			SpawnedInToysFolder = W.PlotItems[plotName]
+
+			connection = InPlotValue.Changed:Connect(function(inPlot)
+				if inPlot then
+					if descendant.Parent then
+						SpawnedInToysFolder = W.PlotItems[plotName]
+					end
+				else
+					SpawnedInToysFolder = W[LocalPlayer.Name .. "SpawnedInToys"]
+				end
+			end)
+
+			descendant:GetPropertyChangedSignal("Parent"):Connect(function()
+				if not descendant.Parent then
+					connection:Disconnect()
+					SpawnedInToysFolder = W[LocalPlayer.Name .. "SpawnedInToys"]
+					_G.PlotPlayerIsOwner = nil
+				end
+			end)
+		end
+	end)
+end)
+
+fsearch = function(p8, p9, p10)
+	now = os.clock()
+
+	while p8.Parent do
+		v26 = p8:FindFirstChild(p9)
+
+		if v26 then
+			return v26
+		end
+
+		if (p10 or 30) <= os.clock() - now then
+			return false
+		end
+
+		task.wait()
+	end
+
+	return false
+end
+
+GetDestroyFrameToyNumber = function(p5)
+	MenuGui = PS.LocalPlayer.PlayerGui:FindFirstChild("MenuGui")
+
+	if not MenuGui then
+		return nil
+	end
+
+	Contents = MenuGui:FindFirstChild("Menu") and MenuGui.Menu:FindFirstChild("TabContents") and MenuGui.Menu.TabContents:FindFirstChild("ToyDestroy") and MenuGui.Menu.TabContents.ToyDestroy:FindFirstChild("Contents")
+
+	if not Contents then
+		return nil
+	end
+
+	v17 = p5 * -1
+
+	for _, child in ipairs(Contents:GetChildren()) do
+		if child:IsA("Frame") then
+			if child.LayoutOrder == v17 then
+				return child
+			end
+		end
+	end
+
+	return nil
+end
+
+DoesPlayerHasThisToy = function(p78)
+	if LocalPlayer:FindFirstChild("PlayerGui") then
+		if LocalPlayer.PlayerGui:FindFirstChild("MenuGui") then
+			if LocalPlayer.PlayerGui.MenuGui:FindFirstChild("Menu") then
+				if LocalPlayer.PlayerGui.MenuGui.Menu:FindFirstChild("TabContents") then
+					if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents:FindFirstChild("Toys") then
+						if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys:FindFirstChild("Contents") then
+							return LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys.Contents:FindFirstChild(p78)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+ToysQueue = ToysQueue or {}
+ToysQueueTime = ToysQueueTime or setmetatable({}, {
+	__mode = "k"
+})
+
+RemoveToyFromQueueList = function(p76)
+	Name = typeof(p76) == "Instance" and p76.Name or typeof(p76) == "string" and p76 or nil
+
+	if Name then
+		for i = #ToysQueue, 1, -1 do
+			if ToysQueue[i][1] == Name then
+				table.remove(ToysQueue, i)
+			end
+		end
+	end
+end
+
+PruneToysQueue = function(p77)
+	now = os.clock()
+
+	for i = #ToysQueue, 1, -1 do
+		v155 = ToysQueueTime[ToysQueue[i]]
+
+		if v155 and p77 < now - v155 then
+			table.remove(ToysQueue, i)
+		end
+	end
+end
+
+if SpawnedInToysFolder then
+	SpawnedInToysFolder.ChildAdded:Connect(RemoveToyFromQueueList)
+end
+
+SpawnToyCooldown = os.clock()
+
+SpawnToy = function(p94)
+	v288 = p94[1]
+	v289 = false
+
+	if InPlotValue and InPlotValue.Value then
+		if _G.PlotPlayerIsOwner then
+			PlotArea = W.Plots[tostring(_G.PlotPlayerIsOwner)]:FindFirstChild("PlotArea")
+			partsInPart = W:GetPartsInPart(PlotArea)
+
+			for _, v in pairs(partsInPart) do
+				if v:IsA("BasePart") and v.Parent then
+					if v.Parent:FindFirstChildOfClass("Humanoid") then
+						if PS:GetPlayerFromCharacter(v.Parent) == LocalPlayer then
+							v289 = true
+
+							break
+						end
+					end
+				end
+			end
+		end
+
+		if not v289 then
+			return
+		end
+	end
+
+	if not DoesPlayerHasThisToy(v288) then
+		return
+	end
+
+	v297 = function(p95)
+		for k, v in pairs(ToysQueue) do
+			if v[1] == p95 then
+				ToysQueue[k] = p94
+				ToysQueueTime[p94] = os.clock()
+
+				return k
+			end
+		end
+	end
+
+	PruneToysQueue(5)
+
+	v300 = v297(v288)
+
+	if v300 then
+		if v300 == #ToysQueue then
+			v289 = true
+		else
+			p94 = ToysQueue[#ToysQueue]
+			v289 = true
+		end
+	else
+		table.insert(ToysQueue, 1, p94)
+		ToysQueueTime[p94] = os.clock()
+	end
+
+	if os.clock() - SpawnToyCooldown < 0.15 then
+		return
+	end
+
+	if v289 then
+		if typeof(p94) == "table" and SpawnToyRF then
+			task.spawn(function()
+				SpawnToyRF:InvokeServer(unpack(p94))
+			end)
+		end
+
+		SpawnToyCooldown = os.clock()
+	end
+end
+
+CheckBlobman = function(p260)
+	if typeof(p260) == "Instance" and p260.Name == "CreatureBlobman" and p260:FindFirstChild("VehicleSeat") and p260.Parent and p260:FindFirstChild("LeftDetector") and p260:FindFirstChild("RightDetector") then
+		return true
+	end
+end
+
+GetBlobmanV2 = function()
+	if _blobmanRunning then
+		return nil
+	end
+
+	_blobmanRunning = true
+
+	ok, result2 = pcall(function()
+		if not CheckBlobman(BlobmanV2) then
+			if SpawnedInToysFolder then
+				for _, child in pairs(SpawnedInToysFolder:GetChildren()) do
+					if child.Name == "CreatureBlobman" and child ~= gucci_toy then
+						BlobmanV2 = child
+					end
+				end
+			end
+
+			if not BlobmanV2 then
+				SpawnToy({
+					"CreatureBlobman",
+					CFrame.new(0, 50, 0),
+					(Vector3.new(0, 0, 0))
+				}, true)
+				task.wait(0.1)
+			end
+
+			if CheckBlobman(BlobmanV2) then
+				if _blobmanDestroyConn then
+					_blobmanDestroyConn:Disconnect()
+				end
+
+				_blobmanDestroyConn = BlobmanV2.Destroying:Connect(function()
+					BlobmanV2 = nil
+					_blobmanDestroyConn = nil
+				end)
+
+				VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+
+				if VehicleSeat then
+					v164 = false
+					now = tick()
+
+					while tick() - now < 7 do
+						R.Heartbeat:Wait()
+
+						if VehicleSeat.Occupant then
+							if VehicleSeat.Occupant:IsDescendantOf(Workspace) then
+								_G.UniversalPlayerHumanoid.Health = 0
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+								_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+
+								if not v164 and RagdollRemote then
+									RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
+									v164 = true
+								end
+
+								if not _G.UniversalPlayerHumanoid.SeatPart then
+									_G.UniversalPlayerHumanoid.Sit = false
+								end
+
+								VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+								fireproximityprompt(VehicleSeat.ProximityPrompt)
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+
+								continue
+							end
+						else
+							_G.UniversalPlayerHumanoid.Health = 0
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+							_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+
+							if not v164 and RagdollRemote then
+								RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
+								v164 = true
+							end
+
+							if not _G.UniversalPlayerHumanoid.SeatPart then
+								_G.UniversalPlayerHumanoid.Sit = false
+							end
+
+							VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+							fireproximityprompt(VehicleSeat.ProximityPrompt)
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+
+							continue
+						end
+
+						break
+					end
+				end
+			end
+		end
+
+		ok2 = not CheckBlobman(BlobmanV2)
+		VehicleSeat = nil
+
+		if not ok2 then
+			VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+			ok2 = not VehicleSeat
+		end
+
+		if ok2 then
+			if CheckBlobman(BlobmanV2) then
+				PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+
+				if PrimaryPart then
+					BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
+					v169 = fsearch(BlobmanV2, "ThisToysNumber")
+					Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
+					LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+
+					if LowResImage and not LowResImage:FindFirstChild("ToyType") then
+						TextLabel = Instance.new("TextLabel")
+						TextLabel.Name = "ToyType"
+						TextLabel.Position = UDim2.new(0, 0, 0, 0)
+						TextLabel.Size = UDim2.new(1, 0, 1, 0)
+						TextLabel.AnchorPoint = Vector2.new(0, 0)
+						TextLabel.AutomaticSize = Enum.AutomaticSize.None
+						TextLabel.SizeConstraint = Enum.SizeConstraint.RelativeXY
+						TextLabel.LayoutOrder = 0
+						TextLabel.ZIndex = 1
+						TextLabel.Rotation = 0
+						TextLabel.BackgroundColor3 = Color3.new(0.639216, 0.635294, 0.647059)
+						TextLabel.BackgroundTransparency = 1
+						TextLabel.BorderColor3 = Color3.new(0.105882, 0.164706, 0.207843)
+						TextLabel.BorderMode = Enum.BorderMode.Outline
+						TextLabel.BorderSizePixel = 1
+						TextLabel.ClipsDescendants = false
+						TextLabel.Visible = true
+						TextLabel.Text = "Seatless"
+						TextLabel.TextColor3 = Color3.new(1, 1, 1)
+						TextLabel.TextSize = 14
+						TextLabel.TextTransparency = 0
+						TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+						TextLabel.TextStrokeTransparency = 0
+						TextLabel.TextScaled = false
+						TextLabel.TextWrapped = false
+						TextLabel.TextTruncate = Enum.TextTruncate.None
+						TextLabel.TextXAlignment = Enum.TextXAlignment.Center
+						TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+						TextLabel.TextDirection = Enum.TextDirection.Auto
+						TextLabel.RichText = false
+						TextLabel.LineHeight = 1
+						TextLabel.MaxVisibleGraphemes = -1
+						TextLabel.FontFace = Font.new("rbxasset://fonts/families/LegacyArial.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+						TextLabel.Active = true
+						TextLabel.Interactable = true
+						TextLabel.Selectable = false
+						TextLabel.Draggable = false
+						TextLabel.SelectionGroup = false
+						TextLabel.SelectionOrder = 0
+						TextLabel.SelectionBehaviorDown = Enum.SelectionBehavior.Escape
+						TextLabel.SelectionBehaviorUp = Enum.SelectionBehavior.Escape
+						TextLabel.SelectionBehaviorLeft = Enum.SelectionBehavior.Escape
+						TextLabel.SelectionBehaviorRight = Enum.SelectionBehavior.Escape
+						TextLabel.InputSink = Enum.InputSink.None
+						TextLabel.AutoLocalize = true
+						TextLabel.Localize = true
+						TextLabel.Archivable = true
+						TextLabel.Parent = LowResImage
+						BodyVelocity = Instance.new("BodyVelocity")
+						BodyVelocity.Name = "BlobmanFreeze"
+						BodyVelocity.Velocity = Vector3.zero
+						BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						BodyVelocity.P = math.huge
+						BodyVelocity.Parent = PrimaryPart
+					end
+				end
+			end
+
+			return BlobmanV2
+		end
+
+		if VehicleSeat.Occupant then
+			if not VehicleSeat.Occupant:IsDescendantOf(Workspace) then
+				if CheckBlobman(BlobmanV2) then
+					PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+
+					if PrimaryPart then
+						BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
+						v169 = fsearch(BlobmanV2, "ThisToysNumber")
+						Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
+						LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+
+						if LowResImage and not LowResImage:FindFirstChild("ToyType") then
+							TextLabel = Instance.new("TextLabel")
+							TextLabel.Name = "ToyType"
+							TextLabel.Position = UDim2.new(0, 0, 0, 0)
+							TextLabel.Size = UDim2.new(1, 0, 1, 0)
+							TextLabel.AnchorPoint = Vector2.new(0, 0)
+							TextLabel.AutomaticSize = Enum.AutomaticSize.None
+							TextLabel.SizeConstraint = Enum.SizeConstraint.RelativeXY
+							TextLabel.LayoutOrder = 0
+							TextLabel.ZIndex = 1
+							TextLabel.Rotation = 0
+							TextLabel.BackgroundColor3 = Color3.new(0.639216, 0.635294, 0.647059)
+							TextLabel.BackgroundTransparency = 1
+							TextLabel.BorderColor3 = Color3.new(0.105882, 0.164706, 0.207843)
+							TextLabel.BorderMode = Enum.BorderMode.Outline
+							TextLabel.BorderSizePixel = 1
+							TextLabel.ClipsDescendants = false
+							TextLabel.Visible = true
+							TextLabel.Text = "Seatless"
+							TextLabel.TextColor3 = Color3.new(1, 1, 1)
+							TextLabel.TextSize = 14
+							TextLabel.TextTransparency = 0
+							TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+							TextLabel.TextStrokeTransparency = 0
+							TextLabel.TextScaled = false
+							TextLabel.TextWrapped = false
+							TextLabel.TextTruncate = Enum.TextTruncate.None
+							TextLabel.TextXAlignment = Enum.TextXAlignment.Center
+							TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+							TextLabel.TextDirection = Enum.TextDirection.Auto
+							TextLabel.RichText = false
+							TextLabel.LineHeight = 1
+							TextLabel.MaxVisibleGraphemes = -1
+							TextLabel.FontFace = Font.new("rbxasset://fonts/families/LegacyArial.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+							TextLabel.Active = true
+							TextLabel.Interactable = true
+							TextLabel.Selectable = false
+							TextLabel.Draggable = false
+							TextLabel.SelectionGroup = false
+							TextLabel.SelectionOrder = 0
+							TextLabel.SelectionBehaviorDown = Enum.SelectionBehavior.Escape
+							TextLabel.SelectionBehaviorUp = Enum.SelectionBehavior.Escape
+							TextLabel.SelectionBehaviorLeft = Enum.SelectionBehavior.Escape
+							TextLabel.SelectionBehaviorRight = Enum.SelectionBehavior.Escape
+							TextLabel.InputSink = Enum.InputSink.None
+							TextLabel.AutoLocalize = true
+							TextLabel.Localize = true
+							TextLabel.Archivable = true
+							TextLabel.Parent = LowResImage
+							BodyVelocity = Instance.new("BodyVelocity")
+							BodyVelocity.Name = "BlobmanFreeze"
+							BodyVelocity.Velocity = Vector3.zero
+							BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+							BodyVelocity.P = math.huge
+							BodyVelocity.Parent = PrimaryPart
+						end
+					end
+				end
+
+				return BlobmanV2
+			end
+		end
+
+		BlobmanV2 = nil
+
+		return nil
+	end)
+
+	_blobmanRunning = false
+
+	if ok then
+		return result2
+	end
+
+	warn("GetBlobmanV2 falhou:", result2)
+
+	return nil
+end
+
+Antis:AddToggle("AutoSeatlessBlobman", {
+	Text = "오토 시트리스 블롭맨 (Auto Seatless Blobman)",
+	Default = false,
+	Tooltip = "블롭맨을 자동 소환해 탑승 판정을 제거한 뒤 상공(Y = 2e9)에 고정합니다.",
+	Callback = function(p894)
+		_G.AutoSeatlessBlobman = p894
+		AutoSeatlessBlobmanId += 1
+
+		AutoSeatlessBlobmanId_ = AutoSeatlessBlobmanId
+
+		if p894 then
+			task.spawn(function()
+				while _G.AutoSeatlessBlobman and AutoSeatlessBlobmanId == AutoSeatlessBlobmanId_ do
+					GetBlobmanV2()
+					task.wait(0.1)
+				end
+			end)
+		end
+	end,
+})
 
 		
 
