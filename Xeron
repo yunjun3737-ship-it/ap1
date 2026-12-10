@@ -41140,7 +41140,8 @@ Antis:AddToggle("AntiGrabVV", {
 			end,
 		})
 
-	local Players = game:GetService("Players")
+		
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -41166,8 +41167,6 @@ local featureState = {
 local configValues = {
 	AGType = "Normal",
 	WalkSpeed = 16,
-	SnapbackDistanceThreshold = 10,
-	SnapbackVelocityThreshold = 95,
 	SessionMemoryWindow = 1.5,
 	RecoveryMinFrames = 12,
 	RecoveryMaxDuration = 0.45,
@@ -41179,8 +41178,8 @@ local sharedState = {
 	SpawnQueue = {},
 	SpawnOrder = 0,
 	ToyAuraReserved = setmetatable({}, { __mode = "k" }),
-	LastSafeCFrame = nil,
-	LastSafeTick = 0,
+	OwnershipVerified = false,
+	SafeHistory = {},
 	SessionOriginCFrame = nil,
 	LastAttackEndedTick = 0,
 	LimbOffsetsRL = {
@@ -41266,12 +41265,12 @@ api.Char = function(arg)
 end
 
 api.IsOwnedByMe = function(part)
-	if not part or not part:IsA("BasePart") then
+	if not part or not part:IsA("BasePart") or not part:IsDescendantOf(workspace) then
 		return true
 	end
 	if type(_isnetworkowner) == "function" then
 		local ok, owned = pcall(_isnetworkowner, part)
-		if ok then
+		if ok and type(owned) == "boolean" then
 			return owned
 		end
 	end
@@ -41342,24 +41341,16 @@ api.ResetCharacterVelocity = function(character)
 end
 
 api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
-api.PassiveHeavyPhysicalProperties = PhysicalProperties.new(100, 0.7, 0, 1, 100)
 api.HeavyPhysicalProperties = PhysicalProperties.new(100, 2, 0, 100, 100)
 
-api.ApplyHeavyPhysics = function(character, mode)
+api.ApplyHeavyPhysics = function(character, enabled)
 	if not character then
 		return
 	end
 
-	local targetProps = nil
-	if mode == "Active" then
-		targetProps = api.HeavyPhysicalProperties
-	elseif mode == "Passive" then
-		targetProps = api.PassiveHeavyPhysicalProperties
-	end
-
 	for _, obj in ipairs(character:GetDescendants()) do
 		if obj:IsA("BasePart") then
-			if targetProps then
+			if enabled then
 				if not originalPhysicsCache[obj] then
 					originalPhysicsCache[obj] = {
 						Props = obj.CustomPhysicalProperties,
@@ -41369,8 +41360,8 @@ api.ApplyHeavyPhysics = function(character, mode)
 				if obj.Massless ~= false then
 					obj.Massless = false
 				end
-				if obj.CustomPhysicalProperties ~= targetProps then
-					obj.CustomPhysicalProperties = targetProps
+				if obj.CustomPhysicalProperties ~= api.HeavyPhysicalProperties then
+					obj.CustomPhysicalProperties = api.HeavyPhysicalProperties
 				end
 			else
 				local orig = originalPhysicsCache[obj]
@@ -41508,6 +41499,17 @@ api.ForceReturnToCFrame = function(character, rootPart, torso, targetCF, stabili
 	end
 end
 
+api.RecordSafeCFrame = function(cf, now)
+	if not isFiniteCFrame(cf) then
+		return
+	end
+	local hist = sharedState.SafeHistory
+	table.insert(hist, { CF = cf, Tick = now })
+	while #hist > 6 do
+		table.remove(hist, 1)
+	end
+end
+
 api.ResolveOriginCFrame = function(rootPart, torso)
 	local now = tick()
 	local currentCF = (rootPart and rootPart.CFrame) or (torso and torso.CFrame)
@@ -41520,15 +41522,31 @@ api.ResolveOriginCFrame = function(rootPart, torso)
 		return sharedState.SessionOriginCFrame
 	end
 
-	if sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) and (now - sharedState.LastSafeTick) <= 2.0 then
-		if currentCF then
-			local dist = (currentCF.Position - sharedState.LastSafeCFrame.Position).Magnitude
-			local vel = rootPart and rootPart.AssemblyLinearVelocity.Magnitude or 0
-			if dist > 2.5 or vel > 35 then
-				return sharedState.LastSafeCFrame
+	local hist = sharedState.SafeHistory
+	if #hist > 0 then
+		local chosen = hist[#hist]
+		for i = #hist, 2, -1 do
+			local newer = hist[i]
+			local older = hist[i - 1]
+			if (now - older.Tick) <= 0.5 then
+				local jump = (newer.CF.Position - older.CF.Position).Magnitude
+				if jump > 6 then
+					chosen = older
+				else
+					break
+				end
 			end
-		else
-			return sharedState.LastSafeCFrame
+		end
+		if chosen and isFiniteCFrame(chosen.CF) and (now - chosen.Tick) <= 2.0 then
+			if currentCF then
+				local dist = (currentCF.Position - chosen.CF.Position).Magnitude
+				local vel = rootPart and rootPart.AssemblyLinearVelocity.Magnitude or 0
+				if dist > 2.5 or vel > 35 then
+					return chosen.CF
+				end
+			else
+				return chosen.CF
+			end
 		end
 	end
 
@@ -41847,7 +41865,7 @@ api.ExtraEscape = function()
 	return api.DestroyToy(TractorGreen)
 end
 
-api.AntiGrab = function(forcedTrigger, customReturnCF)
+api.AntiGrab = function(forcedTrigger)
 	if unloaded then
 		return
 	end
@@ -41863,11 +41881,11 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 		end
 
 		local root = value24 or torso
+		local ownerPart = value23:FindFirstChild("HumanoidRootPart") or root
 		value25.RequiresNeck = false
 		value25.AutoRotate = false
 
-		local originCF = (customReturnCF and isFiniteCFrame(customReturnCF)) and customReturnCF
-			or api.ResolveOriginCFrame(root, torso)
+		local originCF = api.ResolveOriginCFrame(root, torso)
 		if not isFiniteCFrame(originCF) then
 			originCF = torso.CFrame
 		end
@@ -41880,7 +41898,7 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 		sharedState.States["Anti Grab"] = true
 
 		api.BoostNetworkControl(value23)
-		api.ApplyHeavyPhysics(value23, "Active")
+		api.ApplyHeavyPhysics(value23, true)
 		api.NeutralizeGrabForces(value23)
 
 		pcall(function()
@@ -41959,16 +41977,11 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			sharedState.States["Anti Grab"] = false
 			sharedState.LastAttackEndedTick = tick()
 			sharedState.SessionOriginCFrame = currentTargetCFrame
-			sharedState.LastSafeCFrame = currentTargetCFrame
-			sharedState.LastSafeTick = tick()
+			sharedState.SafeHistory = { { CF = currentTargetCFrame, Tick = tick() } }
 
 			if value23 and value23.Parent then
 				api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, nil)
-				if featureState.AntiGrab and not unloaded then
-					api.ApplyHeavyPhysics(value23, "Passive")
-				else
-					api.ApplyHeavyPhysics(value23, false)
-				end
+				api.ApplyHeavyPhysics(value23, false)
 			end
 
 			if value25 and value25.Parent then
@@ -41996,7 +42009,7 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 				cleanup()
 				return
 			end
-			api.ApplyHeavyPhysics(value23, "Active")
+			api.ApplyHeavyPhysics(value23, true)
 			api.NeutralizeGrabForces(value23)
 			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, stabilizer)
 		end)
@@ -42008,7 +42021,7 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			end
 
 			local now4 = tick()
-			local owned = api.IsOwnedByMe(root)
+			local owned = api.IsOwnedByMe(ownerPart)
 			local distError = (root.Position - currentTargetCFrame.Position).Magnitude
 
 			if (isHeld.Value or not owned or distError > 2.0) and now4 >= nextStruggleTick then
@@ -42104,7 +42117,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 				unit = safeFlatUnit(value22.LookVector, unit)
 				currentTargetCFrame = value22
 				sharedState.SessionOriginCFrame = value22
-				sharedState.LastSafeCFrame = value22
 				value22 = nil
 			else
 				currentTargetCFrame = CFrame.lookAt(position, position + unit)
@@ -42128,48 +42140,7 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 	end
 end
 
-workspace.ChildAdded:Connect(function(child)
-	if unloaded or not featureState.AntiGrab then
-		return
-	end
-	if child.Name ~= "GrabParts" then
-		return
-	end
-
-	task.defer(function()
-		local character = api.Char()
-		if not character or not child.Parent then
-			return
-		end
-
-		local targetingMe = false
-		for _, desc in ipairs(child:GetDescendants()) do
-			if desc:IsA("WeldConstraint") or desc:IsA("Weld") then
-				if (desc.Part0 and desc.Part0:IsDescendantOf(character)) or (desc.Part1 and desc.Part1:IsDescendantOf(character)) then
-					targetingMe = true
-					break
-				end
-			elseif desc:IsA("ObjectValue") and desc.Value and desc.Value:IsDescendantOf(character) then
-				targetingMe = true
-				break
-			end
-		end
-
-		if targetingMe then
-			api.FireStruggle(3)
-			api.AntiGrab(true)
-		end
-	end)
-end)
-
-local lastPassiveBoost = 0
-local lastHeartbeatTick = tick()
-
 RunService.Heartbeat:Connect(function()
-	local now = tick()
-	local dt = math.clamp(now - lastHeartbeatTick, 0.001, 0.25)
-	lastHeartbeatTick = now
-
 	if unloaded or not featureState.AntiGrab then
 		return
 	end
@@ -42179,76 +42150,32 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	if now - lastPassiveBoost >= 0.25 then
-		api.BoostNetworkControl(character)
-		lastPassiveBoost = now
-	end
-
-	if sharedState.States.Owning or sharedState.States.Escaping then
+	if sharedState.States.Owning or sharedState.States.Escaping or sharedState.States["Anti Grab"] then
 		return
 	end
 
-	if not sharedState.States["Anti Grab"] then
-		api.ApplyHeavyPhysics(character, "Passive")
+	local ownerPart = character:FindFirstChild("HumanoidRootPart") or rootPart
+	local owned = api.IsOwnedByMe(ownerPart)
+	local seated = humanoid.SeatPart ~= nil
+	local now = tick()
 
-		local owned = api.IsOwnedByMe(rootPart)
-		local seated = humanoid.SeatPart ~= nil
+	if isHeld.Value or (sharedState.OwnershipVerified and not owned and not seated) then
+		api.AntiGrab(true)
+		return
+	end
 
-		if not owned and not seated then
-			api.FireStruggle(3)
-			api.AntiGrab(true, sharedState.LastSafeCFrame)
-			return
-		end
-
-		local currentCF = rootPart.CFrame
-		local vel = rootPart.AssemblyLinearVelocity
-		local horizVel = Vector3.new(vel.X, 0, vel.Z).Magnitude
-
-		if not seated and sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) then
-			local delta = currentCF.Position - sharedState.LastSafeCFrame.Position
-			local horizDist = Vector3.new(delta.X, 0, delta.Z).Magnitude
-			local totalDist = delta.Magnitude
-
-			local walkSpeed = (featureState.WalkSpeed and configValues.WalkSpeed > 16) and configValues.WalkSpeed or math.max(humanoid.WalkSpeed, 16)
-			local maxExpectedHoriz = math.max(configValues.SnapbackDistanceThreshold, walkSpeed * dt * 3 + 6)
-			local isNormalFalling = vel.Y < -10 and horizDist < maxExpectedHoriz and horizVel < (walkSpeed + 25)
-
-			local abnormalTP = (horizDist > maxExpectedHoriz) or (delta.Y > 14 and not isNormalFalling) or (totalDist > 28 and not isNormalFalling)
-			local abnormalFling = (horizVel > configValues.SnapbackVelocityThreshold) or (vel.Y > configValues.SnapbackVelocityThreshold)
-
-			if (abnormalTP or abnormalFling) and (now - sharedState.LastSafeTick) < 1.5 then
-				local returnTarget = (
-					sharedState.SessionOriginCFrame
-					and (now - sharedState.LastAttackEndedTick) <= configValues.SessionMemoryWindow
-				) and sharedState.SessionOriginCFrame or sharedState.LastSafeCFrame
-
-				api.FireStruggle(3)
-				api.AntiGrab(true, returnTarget)
-				return
-			end
-		end
-
-		if not isHeld.Value and owned and isFiniteCFrame(currentCF) then
-			local safeVelocity = horizVel < 60 and math.abs(vel.Y) < 95
-			if safeVelocity then
-				if not sharedState.LastSafeCFrame then
-					sharedState.LastSafeCFrame = currentCF
-					sharedState.LastSafeTick = now
-				else
-					local dist = (currentCF.Position - sharedState.LastSafeCFrame.Position).Magnitude
-					if dist < 14 or (now - sharedState.LastSafeTick) > 0.6 then
-						sharedState.LastSafeCFrame = currentCF
-						sharedState.LastSafeTick = now
-					end
-				end
-			end
+	if owned and not isHeld.Value then
+		sharedState.OwnershipVerified = true
+		api.RecordSafeCFrame(rootPart.CFrame, now)
+		if humanoid.MoveDirection.Magnitude > 0.1 and (now - sharedState.LastAttackEndedTick) > 0.35 then
+			sharedState.SessionOriginCFrame = nil
 		end
 	end
 end)
 
 localPlayer.CharacterAdded:Connect(function()
-	sharedState.LastSafeCFrame = nil
-	sharedState.LastSafeTick = 0
+	sharedState.OwnershipVerified = false
+	sharedState.SafeHistory = {}
 	sharedState.SessionOriginCFrame = nil
 	sharedState.LastAttackEndedTick = 0
 	sharedState.States["Anti Grab"] = false
@@ -42259,23 +42186,21 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 end)
 
 Antis:AddToggle("AntiGrab11", {
-	Text = "안티 그랩(실험적)",
+	Text = "안티 그랩 (실험적)",
 	Default = false,
-	Tooltip = "실험적인",
+	Tooltip = "실험적인 모드",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
 		local character, rootPart = api.Char()
 		if antiGrab then
-			if character then
-				api.BoostNetworkControl(character)
-				api.ApplyHeavyPhysics(character, "Passive")
-				if rootPart and isFiniteCFrame(rootPart.CFrame) then
-					sharedState.LastSafeCFrame = rootPart.CFrame
-					sharedState.LastSafeTick = tick()
-				end
+			sharedState.OwnershipVerified = false
+			sharedState.SafeHistory = {}
+			if character and rootPart and isFiniteCFrame(rootPart.CFrame) then
+				api.RecordSafeCFrame(rootPart.CFrame, tick())
 			end
 			api.AntiGrab(false)
 		else
+			sharedState.OwnershipVerified = false
 			sharedState.SessionOriginCFrame = nil
 			if character and not sharedState.States["Anti Grab"] then
 				api.ApplyHeavyPhysics(character, false)
@@ -42284,7 +42209,7 @@ Antis:AddToggle("AntiGrab11", {
 	end,
 })
 
-Antis:AddDropdown("AGTDropdown1", {
+Antis:AddDropdown("AGTDropdown11", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
 	ValueImages = {
 		["Normal"] = "shield",
@@ -42300,6 +42225,9 @@ Antis:AddDropdown("AGTDropdown1", {
 		configValues.AGType = agType
 	end,
 })
+
+		
+
 
 end
 	
