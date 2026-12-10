@@ -42515,110 +42515,102 @@ end
 do
 Antis:AddDivider("안티 오너쉽 스팸 계열")
 
-PS = game:GetService("Players")
-W = game:GetService("Workspace")
-RS = game:GetService("ReplicatedStorage")
-R = game:GetService("RunService")
-StatsService = game:GetService("Stats")
+AOS_Players = game:GetService("Players")
+AOS_Workspace = game:GetService("Workspace")
+AOS_ReplicatedStorage = game:GetService("ReplicatedStorage")
+AOS_RunService = game:GetService("RunService")
+AOS_StatsService = game:GetService("Stats")
 
-LocalPlayer = PS.LocalPlayer
+AOS_LocalPlayer = AOS_Players.LocalPlayer
 
 _G.AntiOwnershipSpam = true
 
-DisconnectAll = function(p34)
-	if typeof(p34) == "table" then
-		for _, v in pairs(p34) do
-			if typeof(v) == "RBXScriptConnection" then
-				v:Disconnect()
+AOS_DisconnectAll = function(connTable)
+	if typeof(connTable) == "table" then
+		for _, conn in pairs(connTable) do
+			if typeof(conn) == "RBXScriptConnection" then
+				conn:Disconnect()
 			end
 		end
 
-		table.clear(p34)
+		table.clear(connTable)
 	end
 end
 
-SafeGetC = function(p35, p36, p37)
-	if not p35 then
-		warn("SafeGet: parent é nil ao procurar '" .. p36 .. "'")
-
+AOS_SafeGetChild = function(parentObj, childName, timeoutSec)
+	if not parentObj then
 		return nil
 	end
 
-	local v55 = p35:WaitForChild(p36, p37 or 3)
-
-	if not v55 then
-		warn("SafeGet: '" .. p36 .. "' não foi encontrado após " .. (p37 or 3) .. " segundos.")
-	end
-
-	return v55
+	return parentObj:WaitForChild(childName, timeoutSec or 3)
 end
 
-WaitForChildrenAddedOnce = function(p38, p39, p40)
-	if typeof(p38) ~= "Instance" then
+AOS_WaitForChildrenOnce = function(parentObj, delaySec, callbackFn)
+	if typeof(parentObj) ~= "Instance" then
 		return
 	end
 
-	local v56 = p39 or 1
-	local now = tick()
-	local connection
+	waitSpan = delaySec or 1
+	lastTick = tick()
+	childConn = nil
 
-	local function v59()
-		if v56 <= tick() - now then
-			if connection then
-				connection:Disconnect()
+	checkSettled = function()
+		if waitSpan <= tick() - lastTick then
+			if childConn then
+				childConn:Disconnect()
 			end
 
-			p40(p38:GetChildren())
+			callbackFn(parentObj:GetChildren())
 		end
 	end
 
-	connection = p38.ChildAdded:Connect(function()
-		now = tick()
-		task.delay(v56, v59)
+	childConn = parentObj.ChildAdded:Connect(function()
+		lastTick = tick()
+		task.delay(waitSpan, checkSettled)
 	end)
 
-	if #p38:GetChildren() > 0 then
-		now = tick()
-		task.delay(v56, v59)
+	if #parentObj:GetChildren() > 0 then
+		lastTick = tick()
+		task.delay(waitSpan, checkSettled)
 	end
 end
 
-ping = function()
-	return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+AOS_GetPing = function()
+	return AOS_StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
 end
 
-lookAt = function(p106, p107)
-	local Unit = (p107 - p106).Unit
-	local vector3 = Vector3.new(0, 1, 0)
-	local v334 = Unit:Cross(vector3)
-	local v335 = v334:Cross(Unit)
+AOS_LookAt = function(fromPos, toPos)
+	unitVec = (toPos - fromPos).Unit
+	upVec = Vector3.new(0, 1, 0)
+	rightVec = unitVec:Cross(upVec)
+	orthoUp = rightVec:Cross(unitVec)
 
-	return CFrame.fromMatrix(p106, v334, v335)
+	return CFrame.fromMatrix(fromPos, rightVec, orthoUp)
 end
 
-predictPos = function(p50)
-	local AssemblyLinearVelocity = p50.AssemblyLinearVelocity
+AOS_PredictPos = function(targetPart)
+	linVel = targetPart.AssemblyLinearVelocity
 
-	if AssemblyLinearVelocity.Magnitude < 2 then
-		return p50.Position
+	if linVel.Magnitude < 2 then
+		return targetPart.Position
 	end
 
-	local v91 = (ping() or 0) / 1000 * 0.8 + 0.05
+	leadTime = (AOS_GetPing() or 0) / 1000 * 0.8 + 0.05
 
-	return p50.Position + AssemblyLinearVelocity * v91 + Vector3.new(0, -workspace.Gravity * 0.5, 0) * v91 * v91 * 0.5
+	return targetPart.Position + linVel * leadTime + Vector3.new(0, -workspace.Gravity * 0.5, 0) * leadTime * leadTime * 0.5
 end
 
-fsearch = function(p8, p9, p10)
-	local now = os.clock()
+AOS_FindChildWait = function(parentObj, childName, maxWait)
+	startClock = os.clock()
 
-	while p8.Parent do
-		local v26 = p8:FindFirstChild(p9)
+	while parentObj.Parent do
+		foundChild = parentObj:FindFirstChild(childName)
 
-		if v26 then
-			return v26
+		if foundChild then
+			return foundChild
 		end
 
-		if (p10 or 30) <= os.clock() - now then
+		if (maxWait or 30) <= os.clock() - startClock then
 			return false
 		end
 
@@ -42628,549 +42620,542 @@ fsearch = function(p8, p9, p10)
 	return false
 end
 
-GetDestroyFrameToyNumber = function(p5)
-	local MenuGui = PS.LocalPlayer.PlayerGui:FindFirstChild("MenuGui")
+AOS_GetDestroyFrameToy = function(toyNum)
+	menuGui = AOS_LocalPlayer:FindFirstChild("PlayerGui") and AOS_LocalPlayer.PlayerGui:FindFirstChild("MenuGui")
 
-	if not MenuGui then
+	if not menuGui then
 		return nil
 	end
 
-	local Contents = MenuGui:FindFirstChild("Menu") and MenuGui.Menu:FindFirstChild("TabContents") and MenuGui.Menu.TabContents:FindFirstChild("ToyDestroy") and MenuGui.Menu.TabContents.ToyDestroy:FindFirstChild("Contents")
+	contents = menuGui:FindFirstChild("Menu") and menuGui.Menu:FindFirstChild("TabContents") and menuGui.Menu.TabContents:FindFirstChild("ToyDestroy") and menuGui.Menu.TabContents.ToyDestroy:FindFirstChild("Contents")
 
-	if not Contents then
+	if not contents then
 		return nil
 	end
 
-	local v17 = p5 * -1
+	targetOrder = toyNum * -1
 
-	for _, child in ipairs(Contents:GetChildren()) do
-		if child:IsA("Frame") then
-			if child.LayoutOrder == v17 then
-				return child
-			end
+	for _, child in ipairs(contents:GetChildren()) do
+		if child:IsA("Frame") and child.LayoutOrder == targetOrder then
+			return child
 		end
 	end
 
 	return nil
 end
 
-CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
-RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
-SpawnedInToysFolder = SafeGetC(W, LocalPlayer.Name .. "SpawnedInToys")
-InPlotValue = SafeGetC(LocalPlayer, "InPlot")
-GrabEventsFolder = SafeGetC(RS, "GrabEvents")
-SetNetworkOwnerRE = GrabEventsFolder and SafeGetC(GrabEventsFolder, "SetNetworkOwner")
-MenuToysF = SafeGetC(RS, "MenuToys")
-SpawnToyRF = MenuToysF and SafeGetC(MenuToysF, "SpawnToyRemoteFunction")
-DeleteToyRE = MenuToysF and SafeGetC(MenuToysF, "DestroyToy")
+AOS_CharEvents = AOS_SafeGetChild(AOS_ReplicatedStorage, "CharacterEvents")
+AOS_RagdollRemote = AOS_CharEvents and AOS_SafeGetChild(AOS_CharEvents, "RagdollRemote")
+AOS_ToysFolder = AOS_SafeGetChild(AOS_Workspace, AOS_LocalPlayer.Name .. "SpawnedInToys")
+AOS_InPlotVal = AOS_SafeGetChild(AOS_LocalPlayer, "InPlot")
+AOS_GrabEvents = AOS_SafeGetChild(AOS_ReplicatedStorage, "GrabEvents")
+AOS_SetOwnerRemote = AOS_GrabEvents and AOS_SafeGetChild(AOS_GrabEvents, "SetNetworkOwner")
+AOS_MenuToysFolder = AOS_SafeGetChild(AOS_ReplicatedStorage, "MenuToys")
+AOS_SpawnToyRemote = AOS_MenuToysFolder and AOS_SafeGetChild(AOS_MenuToysFolder, "SpawnToyRemoteFunction")
 
-IsNetworkOwner = function(p27)
-	if p27 and p27.AssemblyRootPart then
-		return not p27:IsGrounded() and p27.AssemblyRootPart.ReceiveAge == 0
+task.spawn(function()
+	for _, descendant in pairs(AOS_Workspace.Plots:GetDescendants()) do
+		if descendant.Name == "Value" and tostring(descendant.Parent) == "ThisPlotsOwners" and descendant.Value == AOS_LocalPlayer.Name then
+			AOS_OwnedPlot = descendant.Parent.Parent.Parent
+			AOS_ToysFolder = AOS_Workspace.PlotItems[tostring(AOS_OwnedPlot)]
+		end
+	end
+
+	AOS_Workspace.Plots.DescendantAdded:Connect(function(descendant)
+		if descendant.Name == "Value" and tostring(descendant.Parent) == "ThisPlotsOwners" and descendant.Value == AOS_LocalPlayer.Name then
+			AOS_OwnedPlot = descendant.Parent.Parent.Parent
+			plotKey = tostring(AOS_OwnedPlot)
+			AOS_ToysFolder = AOS_Workspace.PlotItems[plotKey]
+
+			plotConn = AOS_InPlotVal.Changed:Connect(function(isInPlot)
+				if isInPlot then
+					if descendant.Parent then
+						AOS_ToysFolder = AOS_Workspace.PlotItems[plotKey]
+					end
+				else
+					AOS_ToysFolder = AOS_Workspace[AOS_LocalPlayer.Name .. "SpawnedInToys"]
+				end
+			end)
+
+			descendant:GetPropertyChangedSignal("Parent"):Connect(function()
+				if not descendant.Parent then
+					plotConn:Disconnect()
+					AOS_ToysFolder = AOS_Workspace[AOS_LocalPlayer.Name .. "SpawnedInToys"]
+					AOS_OwnedPlot = nil
+				end
+			end)
+		end
+	end)
+end)
+
+AOS_IsNetworkOwner = function(partObj)
+	if partObj and partObj.AssemblyRootPart then
+		return not partObj:IsGrounded() and partObj.AssemblyRootPart.ReceiveAge == 0
 	end
 
 	return false
 end
 
-CheckNetworkOwnerShipOnPlayer = function(p124, p125)
-	if typeof(p124) == "Instance" then
-		if p124:IsA("Player") and p124.Character then
-			if p124.Character:FindFirstChild("Head") then
-				if p124.Character.Head:FindFirstChild("PartOwner") and p124.Character.Head.PartOwner.Value == LocalPlayer.Name then
-					if p125 then
-						return p124.Character.Head.PartOwner
-					end
+AOS_HasPlayerOwnership = function(targetPlayer, returnTag)
+	if typeof(targetPlayer) == "Instance" and targetPlayer:IsA("Player") and targetPlayer.Character then
+		headPart = targetPlayer.Character:FindFirstChild("Head")
 
-					return true
-				end
-			end
-		end
-	end
-end
-
-CheckNetworkOwnerShipOnPart = function(p128, p129)
-	if typeof(p128) == "Instance" then
-		if p128:FindFirstChild("PartOwner") and p128.PartOwner.Value == LocalPlayer.Name then
-			if p129 then
-				return p128.PartOwner
+		if headPart and headPart:FindFirstChild("PartOwner") and headPart.PartOwner.Value == AOS_LocalPlayer.Name then
+			if returnTag then
+				return headPart.PartOwner
 			end
 
 			return true
 		end
 	end
+
+	return false
 end
 
-SNOWship = function(p130)
-	if p130 and typeof(p130) == "Instance" then
-		local v383 = LocalPlayer:DistanceFromCharacter(p130.Position)
+AOS_HasPartOwnership = function(partObj, returnTag)
+	if typeof(partObj) == "Instance" and partObj:FindFirstChild("PartOwner") and partObj.PartOwner.Value == AOS_LocalPlayer.Name then
+		if returnTag then
+			return partObj.PartOwner
+		end
 
-		if LocalPlayer.Character then
-			if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v383 <= 30 then
-				SetNetworkOwnerRE:FireServer(p130, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p130.Position))
-			end
+		return true
+	end
+
+	return false
+end
+
+AOS_ClaimPartOwner = function(partObj)
+	if partObj and typeof(partObj) == "Instance" and AOS_LocalPlayer.Character then
+		hrp = AOS_LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+		if hrp and AOS_LocalPlayer:DistanceFromCharacter(partObj.Position) <= 30 and AOS_SetOwnerRemote then
+			AOS_SetOwnerRemote:FireServer(partObj, AOS_LookAt(hrp.Position, partObj.Position))
 		end
 	end
 end
 
-SNOWshipOnce = function(p134)
-	if typeof(p134) ~= "Instance" then
-		return
+AOS_ClaimPartOwnerOnce = function(partObj)
+	if typeof(partObj) ~= "Instance" then
+		return false
 	end
 
-	local v384 = LocalPlayer:DistanceFromCharacter(p134.Position)
+	if AOS_LocalPlayer.Character and AOS_LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+		if AOS_HasPartOwnership(partObj) then
+			return true
+		end
 
-	if LocalPlayer.Character then
-		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-			if CheckNetworkOwnerShipOnPart(p134) then
-				return true
-			end
-
-			if v384 <= 30 then
-				SetNetworkOwnerRE:FireServer(p134, lookAt(LocalPlayer.Character.HumanoidRootPart.Position, p134.Position))
-			end
+		if AOS_LocalPlayer:DistanceFromCharacter(partObj.Position) <= 30 and AOS_SetOwnerRemote then
+			AOS_SetOwnerRemote:FireServer(partObj, AOS_LookAt(AOS_LocalPlayer.Character.HumanoidRootPart.Position, partObj.Position))
 		end
 	end
+
+	return false
 end
 
-IsPlayerInsideSafeZone = function(p131)
-	if typeof(p131) == "Instance" and p131:IsA("Player") then
-		if p131:FindFirstChild("InPlot") and p131.InPlot.Value then
+AOS_IsInSafeZone = function(targetPlayer)
+	if typeof(targetPlayer) == "Instance" and targetPlayer:IsA("Player") then
+		if targetPlayer:FindFirstChild("InPlot") and targetPlayer.InPlot.Value then
 			return true
 		end
 	end
+
+	return false
 end
 
-GetPlayerCharacter = function()
-	if LocalPlayer.Character then
-		if LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-			if LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
-				return LocalPlayer.Character
-			end
-		end
-	end
-end
+AOS_GetCharacter = function()
+	charModel = AOS_LocalPlayer.Character
 
-GetPlayerCFrame = function()
-	return _G.UniversalPlayerRoot.CFrame
-end
-
-Getdistancefromcharacter = function(p154)
-	return LocalPlayer:DistanceFromCharacter(p154)
-end
-
-_G.TP_Priority = -math.huge
-TeleportingF_Var = false
-TeleportId = 0
-
-TeleportPlayer = function(p148, p149, p150, p151, p152)
-	local tpPriority = tonumber(p149) or 0
-
-	if p152 == nil then
-		p152 = true
+	if charModel and charModel:FindFirstChild("HumanoidRootPart") and charModel:FindFirstChildOfClass("Humanoid") then
+		return charModel
 	end
 
-	if TeleportingF_Var and tpPriority < _G.TP_Priority then
+	return nil
+end
+
+AOS_GetCFrame = function()
+	if AOS_PlayerRoot and AOS_PlayerRoot.Parent then
+		return AOS_PlayerRoot.CFrame
+	end
+
+	charModel = AOS_GetCharacter()
+
+	if charModel then
+		return charModel.HumanoidRootPart.CFrame
+	end
+
+	return nil
+end
+
+AOS_TpPriority = -math.huge
+AOS_IsTeleporting = false
+AOS_LastSafeCFrame = nil
+
+AOS_Teleport = function(destCFrame, priorityVal, zeroVel)
+	prio = tonumber(priorityVal) or 0
+
+	if zeroVel == nil then
+		zeroVel = true
+	end
+
+	if AOS_IsTeleporting and prio < AOS_TpPriority then
 		return
 	end
 
-	local v419 = GetPlayerCharacter()
-	local HumanoidRootPart = v419 and v419:FindFirstChild("HumanoidRootPart")
-	local Humanoid = v419 and v419:FindFirstChildOfClass("Humanoid")
+	charModel = AOS_GetCharacter()
+	hrp = charModel and charModel:FindFirstChild("HumanoidRootPart")
+	hum = charModel and charModel:FindFirstChildOfClass("Humanoid")
 
-	if not v419 or not HumanoidRootPart or not Humanoid or typeof(p148) ~= "CFrame" then
+	if not charModel or not hrp or not hum or typeof(destCFrame) ~= "CFrame" then
 		return
 	end
 
-	TeleportId += 1
-	TeleportingF_Var = true
-	_G.TP_Priority = tpPriority
-	TeleportResetDeadline = os.clock() + 2
+	AOS_IsTeleporting = true
+	AOS_TpPriority = prio
+	AOS_TpDeadline = os.clock() + 2
 
-	if not TeleportResetThread then
-		TeleportResetThread = task.spawn(function()
-			while os.clock() < TeleportResetDeadline do
-				task.wait(TeleportResetDeadline - os.clock())
+	if not AOS_TpResetThread then
+		AOS_TpResetThread = task.spawn(function()
+			while os.clock() < AOS_TpDeadline do
+				task.wait(AOS_TpDeadline - os.clock())
 			end
 
-			TeleportResetThread = nil
-			_G.TP_Priority = -math.huge
-			TeleportingF_Var = false
+			AOS_TpResetThread = nil
+			AOS_TpPriority = -math.huge
+			AOS_IsTeleporting = false
 		end)
 	end
 
-	HumanoidRootPart.CFrame = HumanoidRootPart.CFrame.Rotation + p148.Position
-	_G.LastValidCFrame = HumanoidRootPart.CFrame
+	hrp.CFrame = hrp.CFrame.Rotation + destCFrame.Position
+	AOS_LastSafeCFrame = hrp.CFrame
 
-	if Humanoid.SeatPart == nil or tostring(Humanoid.SeatPart.Parent) ~= "CreatureBlobman" then
-		Humanoid.Sit = false
+	if hum.SeatPart == nil or tostring(hum.SeatPart.Parent) ~= "CreatureBlobman" then
+		hum.Sit = false
 	end
 
-	if _G.IsCharacterInRagdoll then
-		for _, child in pairs(v419:GetChildren()) do
-			if child.Name == "Head" or child.Name == "Right Arm" or child.Name == "Left Arm" or child.Name == "Left Leg" or child.Name == "Right Leg" or child.Name == "Torso" then
-				child.CFrame = HumanoidRootPart.CFrame
-			end
-		end
-	end
-
-	if p152 then
-		HumanoidRootPart.Velocity = Vector3.new(HumanoidRootPart.Velocity.X, 0, HumanoidRootPart.Velocity.Z)
+	if zeroVel then
+		hrp.Velocity = Vector3.new(hrp.Velocity.X, 0, hrp.Velocity.Z)
 	end
 end
 
-GroupCollisionData = {}
+AOS_CollisionCache = {}
 
-SetCollisionObjectOff = function(p417)
-	if not p417:IsA("Model") or p417:GetAttribute("ObjectCollisions") then
+AOS_DisableCollision = function(targetModel)
+	if not targetModel:IsA("Model") or targetModel:GetAttribute("AOS_NoCollide") then
 		return
 	end
 
-	local function v1555(p418)
-		local t60 = {}
+	targetModel:SetAttribute("AOS_NoCollide", true)
 
-		for _, descendant in ipairs(p418:GetDescendants()) do
-			if descendant:IsA("BasePart") then
-				table.insert(t60, descendant)
-			end
-		end
+	origCollide = {}
+	collideConns = {}
 
-		return t60
-	end
-
-	p417:SetAttribute("ObjectCollisions", true)
-
-	local t61 = {}
-	local t62 = {}
-	local v1561 = v1555(p417)
-
-	local function v1562(p419)
-		if t61[p419] ~= nil then
+	stripPart = function(partObj)
+		if origCollide[partObj] ~= nil then
 			return
 		end
 
-		t61[p419] = p419.CanCollide
-		p419.CanCollide = false
+		origCollide[partObj] = partObj.CanCollide
+		partObj.CanCollide = false
 
-		local connection = p419:GetPropertyChangedSignal("CanCollide"):Connect(function()
-			if p419.CanCollide then
-				p419.CanCollide = false
+		conn = partObj:GetPropertyChangedSignal("CanCollide"):Connect(function()
+			if partObj.CanCollide then
+				partObj.CanCollide = false
 			end
 		end)
 
-		table.insert(t62, connection)
+		table.insert(collideConns, conn)
 	end
 
-	for _, v in ipairs(v1561) do
-		v1562(v)
-	end
-
-	table.insert(t62, p417.DescendantAdded:Connect(function(descendant)
+	for _, descendant in ipairs(targetModel:GetDescendants()) do
 		if descendant:IsA("BasePart") then
-			v1562(descendant)
+			stripPart(descendant)
+		end
+	end
+
+	table.insert(collideConns, targetModel.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("BasePart") then
+			stripPart(descendant)
 		end
 	end))
-	table.insert(GroupCollisionData, {
-		Model = p417,
-		OldValues = t61,
-		Connections = t62
+	table.insert(AOS_CollisionCache, {
+		Model = targetModel,
+		OldValues = origCollide,
+		Connections = collideConns
 	})
 
-	local connection
-
-	connection = p417.Destroying:Connect(function()
-		for _, v in ipairs(t62) do
-			v:Disconnect()
+	destroyConn = nil
+	destroyConn = targetModel.Destroying:Connect(function()
+		for _, conn in ipairs(collideConns) do
+			conn:Disconnect()
 		end
 
-		for i, v in ipairs(GroupCollisionData) do
-			if v.Model == p417 then
-				table.remove(GroupCollisionData, i)
+		for idx, entry in ipairs(AOS_CollisionCache) do
+			if entry.Model == targetModel then
+				table.remove(AOS_CollisionCache, idx)
 			end
 		end
 
-		connection:Disconnect()
+		destroyConn:Disconnect()
 	end)
-	table.insert(t62, connection)
+	table.insert(collideConns, destroyConn)
 end
 
-SetCollisionObjectOn = function(p420)
-	if not p420:IsA("Model") or not p420:GetAttribute("ObjectCollisions") then
-		return
-	end
-
-	for i, v in ipairs(GroupCollisionData) do
-		if v.Model == p420 then
-			for _, connection in ipairs(v.Connections) do
-				connection:Disconnect()
-			end
-
-			for k, oldValue in pairs(v.OldValues) do
-				if k and k.Parent then
-					k.CanCollide = oldValue
-				end
-			end
-
-			p420:SetAttribute("ObjectCollisions", false)
-			table.remove(GroupCollisionData, i)
-
-			return
-		end
-	end
-end
-
-ToysQueue = {}
-ToysQueueTime = setmetatable({}, {
+AOS_ToysQueue = {}
+AOS_ToysQueueTime = setmetatable({}, {
 	__mode = "k"
 })
 
-RemoveToyFromQueueList = function(p76)
-	local Name = typeof(p76) == "Instance" and p76.Name or typeof(p76) == "string" and p76 or nil
+AOS_RemoveToyQueue = function(toyObj)
+	toyName = typeof(toyObj) == "Instance" and toyObj.Name or typeof(toyObj) == "string" and toyObj or nil
 
-	if Name then
-		for i = #ToysQueue, 1, -1 do
-			if ToysQueue[i][1] == Name then
-				table.remove(ToysQueue, i)
+	if toyName then
+		for idx = #AOS_ToysQueue, 1, -1 do
+			if AOS_ToysQueue[idx][1] == toyName then
+				table.remove(AOS_ToysQueue, idx)
 			end
 		end
 	end
 end
 
-PruneToysQueue = function(p77)
-	local now = os.clock()
+AOS_PruneToyQueue = function(maxAge)
+	nowClock = os.clock()
 
-	for i = #ToysQueue, 1, -1 do
-		local v155 = ToysQueueTime[ToysQueue[i]]
+	for idx = #AOS_ToysQueue, 1, -1 do
+		enqueuedAt = AOS_ToysQueueTime[AOS_ToysQueue[idx]]
 
-		if v155 and p77 < now - v155 then
-			table.remove(ToysQueue, i)
+		if enqueuedAt and maxAge < nowClock - enqueuedAt then
+			table.remove(AOS_ToysQueue, idx)
 		end
 	end
 end
 
-if SpawnedInToysFolder then
-	SpawnedInToysFolder.ChildAdded:Connect(RemoveToyFromQueueList)
+if AOS_ToysFolder then
+	AOS_ToysFolder.ChildAdded:Connect(AOS_RemoveToyQueue)
 end
 
-DoesPlayerHasThisToy = function(p78)
-	if LocalPlayer:FindFirstChild("PlayerGui") then
-		if LocalPlayer.PlayerGui:FindFirstChild("MenuGui") then
-			if LocalPlayer.PlayerGui.MenuGui:FindFirstChild("Menu") then
-				if LocalPlayer.PlayerGui.MenuGui.Menu:FindFirstChild("TabContents") then
-					if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents:FindFirstChild("Toys") then
-						if LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys:FindFirstChild("Contents") then
-							return LocalPlayer.PlayerGui.MenuGui.Menu.TabContents.Toys.Contents:FindFirstChild(p78)
-						end
+AOS_HasToy = function(toyName)
+	playerGui = AOS_LocalPlayer:FindFirstChild("PlayerGui")
+
+	if playerGui then
+		menuGui = playerGui:FindFirstChild("MenuGui")
+		menuFrame = menuGui and menuGui:FindFirstChild("Menu")
+		tabContents = menuFrame and menuFrame:FindFirstChild("TabContents")
+		toysTab = tabContents and tabContents:FindFirstChild("Toys")
+		contents = toysTab and toysTab:FindFirstChild("Contents")
+
+		if contents then
+			return contents:FindFirstChild(toyName)
+		end
+	end
+
+	return nil
+end
+
+AOS_SpawnCooldown = os.clock()
+
+AOS_SpawnToy = function(spawnArgs)
+	toyName = spawnArgs[1]
+	canSpawn = false
+
+	if AOS_InPlotVal and AOS_InPlotVal.Value then
+		if AOS_OwnedPlot then
+			plotArea = AOS_Workspace.Plots[tostring(AOS_OwnedPlot)]:FindFirstChild("PlotArea")
+			partsInArea = AOS_Workspace:GetPartsInPart(plotArea)
+
+			for _, partObj in pairs(partsInArea) do
+				if partObj:IsA("BasePart") and partObj.Parent and partObj.Parent:FindFirstChildOfClass("Humanoid") then
+					if AOS_Players:GetPlayerFromCharacter(partObj.Parent) == AOS_LocalPlayer then
+						canSpawn = true
+
+						break
 					end
 				end
 			end
 		end
-	end
-end
 
-SpawnToyCooldown = os.clock()
-
-SpawnToy = function(p94)
-	local v288 = p94[1]
-	local v289 = false
-
-	if InPlotValue and InPlotValue.Value then
-		if _G.PlotPlayerIsOwner then
-			local PlotArea = W.Plots[tostring(_G.PlotPlayerIsOwner)]:FindFirstChild("PlotArea")
-			local partsInPart = W:GetPartsInPart(PlotArea)
-
-			for _, v in pairs(partsInPart) do
-				if v:IsA("BasePart") and v.Parent then
-					if v.Parent:FindFirstChildOfClass("Humanoid") then
-						if PS:GetPlayerFromCharacter(v.Parent) == LocalPlayer then
-							v289 = true
-
-							break
-						end
-					end
-				end
-			end
-		end
-
-		if not v289 then
+		if not canSpawn then
 			return
 		end
 	end
 
-	if not DoesPlayerHasThisToy(v288) then
+	if not AOS_HasToy(toyName) then
 		return
 	end
 
-	local function v297(p95)
-		for k, v in pairs(ToysQueue) do
-			if v[1] == p95 then
-				ToysQueue[k] = p94
-				ToysQueueTime[p94] = os.clock()
+	findQueued = function(nameKey)
+		for idx, item in pairs(AOS_ToysQueue) do
+			if item[1] == nameKey then
+				AOS_ToysQueue[idx] = spawnArgs
+				AOS_ToysQueueTime[spawnArgs] = os.clock()
 
-				return k
+				return idx
 			end
 		end
-	end
 
-	PruneToysQueue(5)
-
-	local v300 = v297(v288)
-
-	if v300 then
-		if v300 == #ToysQueue then
-			v289 = true
-		else
-			p94 = ToysQueue[#ToysQueue]
-			v289 = true
-		end
-	else
-		table.insert(ToysQueue, 1, p94)
-		ToysQueueTime[p94] = os.clock()
-	end
-
-	if os.clock() - SpawnToyCooldown < 0.15 then
-		return
-	end
-
-	if v289 then
-		if typeof(p94) == "table" then
-			task.spawn(function()
-				SpawnToyRF:InvokeServer(unpack(p94))
-			end)
-		end
-
-		SpawnToyCooldown = os.clock()
-	end
-end
-
-SitOnVS = function(p21, p22, p23)
-	if not p21 then
-		return
-	end
-
-	if not (typeof(p21) == "Instance" and p21:IsA("VehicleSeat") or not not p21:IsA("Seat") and p21.Parent) then
-		return
-	end
-
-	if typeof(_G.UniversalPlayerHumanoid) == "Instance" then
-		if _G.UniversalPlayerHumanoid:IsA("Humanoid") and _G.UniversalPlayerHumanoid.Parent and _G.UniversalPlayerHumanoid.Health > 0 then
-			if p21.Occupant then
-				local Occupant = p21.Occupant
-
-				if Occupant ~= _G.UniversalPlayerHumanoid then
-					local Parent = Occupant.Parent
-					local HumanoidRootPart = Parent and Parent:FindFirstChild("HumanoidRootPart")
-
-					if HumanoidRootPart and p22 == true then
-						TeleportPlayer(CFrame.new(HumanoidRootPart.CFrame.Position + Vector3.new(0, 5, 0)))
-						task.wait(0.1)
-						SNOWshipOnce(HumanoidRootPart)
-					end
-
-					return
-				end
-			end
-
-			if replicatesignal then
-				replicatesignal(p21.RemoteCreateSeatWeld, _G.UniversalPlayerHumanoid)
-			else
-				p21:Sit(_G.UniversalPlayerHumanoid)
-			end
-
-			return
-		end
-	end
-end
-
-CheckBlobman = function(p260)
-	if typeof(p260) == "Instance" and p260.Name == "CreatureBlobman" and p260:FindFirstChild("VehicleSeat") and p260.Parent and p260:FindFirstChild("LeftDetector") and p260:FindFirstChild("RightDetector") then
-		return true
-	end
-end
-
-_blobmanRunning = false
-_blobmanDestroyConn = nil
-
-GetBlobmanV2 = function()
-	if _blobmanRunning then
 		return nil
 	end
 
-	_blobmanRunning = true
+	AOS_PruneToyQueue(5)
 
-	local ok, result2 = pcall(function()
-		if not CheckBlobman(BlobmanV2) then
-			for _, child in pairs(SpawnedInToysFolder:GetChildren()) do
-				if child.Name == "CreatureBlobman" and child ~= gucci_toy then
-					BlobmanV2 = child
+	foundIdx = findQueued(toyName)
+
+	if foundIdx then
+		if foundIdx == #AOS_ToysQueue then
+			canSpawn = true
+		else
+			spawnArgs = AOS_ToysQueue[#AOS_ToysQueue]
+			canSpawn = true
+		end
+	else
+		table.insert(AOS_ToysQueue, 1, spawnArgs)
+		AOS_ToysQueueTime[spawnArgs] = os.clock()
+	end
+
+	if os.clock() - AOS_SpawnCooldown < 0.15 then
+		return
+	end
+
+	if canSpawn then
+		if typeof(spawnArgs) == "table" and AOS_SpawnToyRemote then
+			task.spawn(function()
+				AOS_SpawnToyRemote:InvokeServer(unpack(spawnArgs))
+			end)
+		end
+
+		AOS_SpawnCooldown = os.clock()
+	end
+end
+
+AOS_SitOnSeat = function(seatObj, ejectOccupant)
+	if not seatObj then
+		return
+	end
+
+	if not (typeof(seatObj) == "Instance" and (seatObj:IsA("VehicleSeat") or seatObj:IsA("Seat")) and seatObj.Parent) then
+		return
+	end
+
+	if typeof(AOS_PlayerHumanoid) == "Instance" and AOS_PlayerHumanoid:IsA("Humanoid") and AOS_PlayerHumanoid.Parent and AOS_PlayerHumanoid.Health > 0 then
+		if seatObj.Occupant then
+			occ = seatObj.Occupant
+
+			if occ ~= AOS_PlayerHumanoid then
+				occChar = occ.Parent
+				occRoot = occChar and occChar:FindFirstChild("HumanoidRootPart")
+
+				if occRoot and ejectOccupant == true then
+					AOS_Teleport(CFrame.new(occRoot.CFrame.Position + Vector3.new(0, 5, 0)))
+					task.wait(0.1)
+					AOS_ClaimPartOwnerOnce(occRoot)
+				end
+
+				return
+			end
+		end
+
+		if replicatesignal then
+			replicatesignal(seatObj.RemoteCreateSeatWeld, AOS_PlayerHumanoid)
+		else
+			seatObj:Sit(AOS_PlayerHumanoid)
+		end
+	end
+end
+
+AOS_IsValidBlobman = function(blobObj)
+	if typeof(blobObj) == "Instance" and blobObj.Name == "CreatureBlobman" and blobObj:FindFirstChild("VehicleSeat") and blobObj.Parent and blobObj:FindFirstChild("LeftDetector") and blobObj:FindFirstChild("RightDetector") then
+		return true
+	end
+
+	return false
+end
+
+AOS_BlobmanModel = nil
+AOS_BlobmanBusy = false
+AOS_BlobmanDestroyConn = nil
+
+AOS_AcquireSeatlessBlobman = function()
+	if AOS_BlobmanBusy then
+		return nil
+	end
+
+	AOS_BlobmanBusy = true
+
+	ok, resBlob = pcall(function()
+		if not AOS_IsValidBlobman(AOS_BlobmanModel) then
+			if AOS_ToysFolder then
+				for _, child in pairs(AOS_ToysFolder:GetChildren()) do
+					if child.Name == "CreatureBlobman" then
+						AOS_BlobmanModel = child
+					end
 				end
 			end
 
-			if not BlobmanV2 then
-				SpawnToy({
+			if not AOS_BlobmanModel then
+				AOS_SpawnToy({
 					"CreatureBlobman",
 					CFrame.new(0, 50, 0),
 					(Vector3.new(0, 0, 0))
-				}, true)
+				})
 				task.wait(0.1)
 			end
 
-			if CheckBlobman(BlobmanV2) then
-				if _blobmanDestroyConn then
-					_blobmanDestroyConn:Disconnect()
+			if AOS_IsValidBlobman(AOS_BlobmanModel) then
+				if AOS_BlobmanDestroyConn then
+					AOS_BlobmanDestroyConn:Disconnect()
 				end
 
-				_blobmanDestroyConn = BlobmanV2.Destroying:Connect(function()
-					BlobmanV2 = nil
-					_blobmanDestroyConn = nil
+				AOS_BlobmanDestroyConn = AOS_BlobmanModel.Destroying:Connect(function()
+					AOS_BlobmanModel = nil
+					AOS_BlobmanDestroyConn = nil
 				end)
 
-				local VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+				vSeat = AOS_BlobmanModel:FindFirstChild("VehicleSeat")
 
-				if VehicleSeat then
-					local v164 = false
-					local now = tick()
+				if vSeat then
+					ragdollSent = false
+					startTick = tick()
 
-					while tick() - now < 7 do
-						R.Heartbeat:Wait()
+					while tick() - startTick < 7 do
+						AOS_RunService.Heartbeat:Wait()
 
-						if VehicleSeat.Occupant then
-							if VehicleSeat.Occupant:IsDescendantOf(W) then
-								_G.UniversalPlayerHumanoid.Health = 0
-								_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
-								_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+						if vSeat.Occupant then
+							if vSeat.Occupant:IsDescendantOf(AOS_Workspace) then
+								AOS_PlayerHumanoid.Health = 0
+								AOS_PlayerHumanoid.EvaluateStateMachine = false
+								AOS_PlayerHumanoid.BreakJointsOnDeath = false
 
-								if not v164 and RagdollRemote then
-									RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
-									v164 = true
+								if not ragdollSent and AOS_RagdollRemote then
+									AOS_RagdollRemote:FireServer(AOS_PlayerRoot, math.huge)
+									ragdollSent = true
 								end
 
-								if not _G.UniversalPlayerHumanoid.SeatPart then
-									_G.UniversalPlayerHumanoid.Sit = false
+								if not AOS_PlayerHumanoid.SeatPart then
+									AOS_PlayerHumanoid.Sit = false
 								end
 
-								VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
-								fireproximityprompt(VehicleSeat.ProximityPrompt)
-								_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+								vSeat:Sit(AOS_PlayerHumanoid)
+								fireproximityprompt(vSeat.ProximityPrompt)
+								AOS_PlayerHumanoid.EvaluateStateMachine = true
 
 								continue
 							end
 						else
-							_G.UniversalPlayerHumanoid.Health = 0
-							_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
-							_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+							AOS_PlayerHumanoid.Health = 0
+							AOS_PlayerHumanoid.EvaluateStateMachine = false
+							AOS_PlayerHumanoid.BreakJointsOnDeath = false
 
-							if not v164 and RagdollRemote then
-								RagdollRemote:FireServer(_G.UniversalPlayerRoot, math.huge)
-								v164 = true
+							if not ragdollSent and AOS_RagdollRemote then
+								AOS_RagdollRemote:FireServer(AOS_PlayerRoot, math.huge)
+								ragdollSent = true
 							end
 
-							if not _G.UniversalPlayerHumanoid.SeatPart then
-								_G.UniversalPlayerHumanoid.Sit = false
+							if not AOS_PlayerHumanoid.SeatPart then
+								AOS_PlayerHumanoid.Sit = false
 							end
 
-							VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
-							fireproximityprompt(VehicleSeat.ProximityPrompt)
-							_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+							vSeat:Sit(AOS_PlayerHumanoid)
+							fireproximityprompt(vSeat.ProximityPrompt)
+							AOS_PlayerHumanoid.EvaluateStateMachine = true
 
 							continue
 						end
@@ -43181,201 +43166,198 @@ GetBlobmanV2 = function()
 			end
 		end
 
-		local ok = not CheckBlobman(BlobmanV2)
-		local VehicleSeat
+		invalidOrSeatless = not AOS_IsValidBlobman(AOS_BlobmanModel)
+		vSeat = nil
 
-		if not ok then
-			VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
-			ok = not VehicleSeat
+		if not invalidOrSeatless then
+			vSeat = AOS_BlobmanModel:FindFirstChild("VehicleSeat")
+			invalidOrSeatless = not vSeat
 		end
 
-		local PrimaryPart, v169, Value, LowResImage, TextLabel, BodyVelocity
+		if invalidOrSeatless then
+			if AOS_IsValidBlobman(AOS_BlobmanModel) then
+				primPart = AOS_BlobmanModel.PrimaryPart or AOS_BlobmanModel:FindFirstChild("VehicleSeat")
 
-		if ok then
-			if CheckBlobman(BlobmanV2) then
-				PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+				if primPart then
+					AOS_BlobmanModel:PivotTo(CFrame.new(primPart.Position.X, 2e9, primPart.Position.Z))
+					toyNumObj = AOS_FindChildWait(AOS_BlobmanModel, "ThisToysNumber")
+					frameObj = toyNumObj and toyNumObj.Value and AOS_GetDestroyFrameToy(toyNumObj.Value)
+					lowResImg = frameObj and frameObj:FindFirstChild("ViewItemButton") and frameObj.ViewItemButton:FindFirstChild("LowResImage")
 
-				if PrimaryPart then
-					BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
-					v169 = fsearch(BlobmanV2, "ThisToysNumber")
-					Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
-					LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+					if lowResImg and not lowResImg:FindFirstChild("ToyType") then
+						badgeLabel = Instance.new("TextLabel")
+						badgeLabel.Name = "ToyType"
+						badgeLabel.Position = UDim2.new(0, 0, 0, 0)
+						badgeLabel.Size = UDim2.new(1, 0, 1, 0)
+						badgeLabel.BackgroundTransparency = 1
+						badgeLabel.Text = "Seatless"
+						badgeLabel.TextColor3 = Color3.new(1, 1, 1)
+						badgeLabel.TextSize = 14
+						badgeLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+						badgeLabel.TextStrokeTransparency = 0
+						badgeLabel.TextXAlignment = Enum.TextXAlignment.Center
+						badgeLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+						badgeLabel.Parent = lowResImg
 
-					if LowResImage and not LowResImage:FindFirstChild("ToyType") then
-						TextLabel = Instance.new("TextLabel")
-						TextLabel.Name = "ToyType"
-						TextLabel.Position = UDim2.new(0, 0, 0, 0)
-						TextLabel.Size = UDim2.new(1, 0, 1, 0)
-						TextLabel.BackgroundTransparency = 1
-						TextLabel.Text = "Seatless"
-						TextLabel.TextColor3 = Color3.new(1, 1, 1)
-						TextLabel.TextSize = 14
-						TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-						TextLabel.TextStrokeTransparency = 0
-						TextLabel.TextXAlignment = Enum.TextXAlignment.Center
-						TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
-						TextLabel.Parent = LowResImage
-						BodyVelocity = Instance.new("BodyVelocity")
-						BodyVelocity.Name = "BlobmanFreeze"
-						BodyVelocity.Velocity = Vector3.zero
-						BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-						BodyVelocity.P = math.huge
-						BodyVelocity.Parent = PrimaryPart
+						freezeVel = Instance.new("BodyVelocity")
+						freezeVel.Name = "BlobmanFreeze"
+						freezeVel.Velocity = Vector3.zero
+						freezeVel.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						freezeVel.P = math.huge
+						freezeVel.Parent = primPart
 					end
 				end
 			end
 
-			return BlobmanV2
+			return AOS_BlobmanModel
 		end
 
-		if VehicleSeat.Occupant then
-			if not VehicleSeat.Occupant:IsDescendantOf(W) then
-				if CheckBlobman(BlobmanV2) then
-					PrimaryPart = BlobmanV2.PrimaryPart or BlobmanV2:FindFirstChild("VehicleSeat")
+		if vSeat.Occupant and not vSeat.Occupant:IsDescendantOf(AOS_Workspace) then
+			if AOS_IsValidBlobman(AOS_BlobmanModel) then
+				primPart = AOS_BlobmanModel.PrimaryPart or AOS_BlobmanModel:FindFirstChild("VehicleSeat")
 
-					if PrimaryPart then
-						BlobmanV2:PivotTo(CFrame.new(PrimaryPart.Position.X, 2e9, PrimaryPart.Position.Z))
-						v169 = fsearch(BlobmanV2, "ThisToysNumber")
-						Value = v169 and v169.Value and GetDestroyFrameToyNumber(v169.Value)
-						LowResImage = Value and Value:FindFirstChild("ViewItemButton") and Value.ViewItemButton:FindFirstChild("LowResImage")
+				if primPart then
+					AOS_BlobmanModel:PivotTo(CFrame.new(primPart.Position.X, 2e9, primPart.Position.Z))
+					toyNumObj = AOS_FindChildWait(AOS_BlobmanModel, "ThisToysNumber")
+					frameObj = toyNumObj and toyNumObj.Value and AOS_GetDestroyFrameToy(toyNumObj.Value)
+					lowResImg = frameObj and frameObj:FindFirstChild("ViewItemButton") and frameObj.ViewItemButton:FindFirstChild("LowResImage")
 
-						if LowResImage and not LowResImage:FindFirstChild("ToyType") then
-							TextLabel = Instance.new("TextLabel")
-							TextLabel.Name = "ToyType"
-							TextLabel.Position = UDim2.new(0, 0, 0, 0)
-							TextLabel.Size = UDim2.new(1, 0, 1, 0)
-							TextLabel.BackgroundTransparency = 1
-							TextLabel.Text = "Seatless"
-							TextLabel.TextColor3 = Color3.new(1, 1, 1)
-							TextLabel.TextSize = 14
-							TextLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-							TextLabel.TextStrokeTransparency = 0
-							TextLabel.TextXAlignment = Enum.TextXAlignment.Center
-							TextLabel.TextYAlignment = Enum.TextYAlignment.Bottom
-							TextLabel.Parent = LowResImage
-							BodyVelocity = Instance.new("BodyVelocity")
-							BodyVelocity.Name = "BlobmanFreeze"
-							BodyVelocity.Velocity = Vector3.zero
-							BodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-							BodyVelocity.P = math.huge
-							BodyVelocity.Parent = PrimaryPart
-						end
+					if lowResImg and not lowResImg:FindFirstChild("ToyType") then
+						badgeLabel = Instance.new("TextLabel")
+						badgeLabel.Name = "ToyType"
+						badgeLabel.Position = UDim2.new(0, 0, 0, 0)
+						badgeLabel.Size = UDim2.new(1, 0, 1, 0)
+						badgeLabel.BackgroundTransparency = 1
+						badgeLabel.Text = "Seatless"
+						badgeLabel.TextColor3 = Color3.new(1, 1, 1)
+						badgeLabel.TextSize = 14
+						badgeLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+						badgeLabel.TextStrokeTransparency = 0
+						badgeLabel.TextXAlignment = Enum.TextXAlignment.Center
+						badgeLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+						badgeLabel.Parent = lowResImg
+
+						freezeVel = Instance.new("BodyVelocity")
+						freezeVel.Name = "BlobmanFreeze"
+						freezeVel.Velocity = Vector3.zero
+						freezeVel.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						freezeVel.P = math.huge
+						freezeVel.Parent = primPart
 					end
 				end
-
-				return BlobmanV2
 			end
+
+			return AOS_BlobmanModel
 		end
 
-		BlobmanV2 = nil
+		AOS_BlobmanModel = nil
 
 		return nil
 	end)
 
-	_blobmanRunning = false
+	AOS_BlobmanBusy = false
 
 	if ok then
-		return result2
+		return resBlob
 	end
-
-	warn("GetBlobmanV2 falhou:", result2)
 
 	return nil
 end
 
-SitOnBlobman = function(p955)
-	if p955 then
-		GetBlobmanV2()
-
-		return
+AOS_TriggerSeatlessBlobman = function(shouldActivate)
+	if shouldActivate then
+		AOS_AcquireSeatlessBlobman()
 	end
 end
 
-GetBlobmanFunctions = function()
-	local Parent = _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.SeatPart and _G.UniversalPlayerHumanoid.SeatPart.Parent
+AOS_GetBlobmanRemotes = function()
+	seatParent = AOS_PlayerHumanoid and AOS_PlayerHumanoid.SeatPart and AOS_PlayerHumanoid.SeatPart.Parent
 
-	if CheckBlobman(BlobmanV2) and _G.UniversalPlayerHumanoid and _G.UniversalPlayerHumanoid.Health > 0 then
-		return BlobmanV2, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureGrab, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureDrop, BlobmanV2.BlobmanSeatAndOwnerScript.CreatureRelease
+	if AOS_IsValidBlobman(AOS_BlobmanModel) and AOS_PlayerHumanoid and AOS_PlayerHumanoid.Health > 0 then
+		return AOS_BlobmanModel, AOS_BlobmanModel.BlobmanSeatAndOwnerScript.CreatureGrab, AOS_BlobmanModel.BlobmanSeatAndOwnerScript.CreatureDrop, AOS_BlobmanModel.BlobmanSeatAndOwnerScript.CreatureRelease
 	end
 
-	if tostring(Parent) == "CreatureBlobman" and Parent:FindFirstChild("BlobmanSeatAndOwnerScript") then
-		return Parent, Parent.BlobmanSeatAndOwnerScript.CreatureGrab, Parent.BlobmanSeatAndOwnerScript.CreatureDrop, Parent.BlobmanSeatAndOwnerScript.CreatureRelease
+	if tostring(seatParent) == "CreatureBlobman" and seatParent:FindFirstChild("BlobmanSeatAndOwnerScript") then
+		return seatParent, seatParent.BlobmanSeatAndOwnerScript.CreatureGrab, seatParent.BlobmanSeatAndOwnerScript.CreatureDrop, seatParent.BlobmanSeatAndOwnerScript.CreatureRelease
 	end
+
+	return nil
 end
 
-BlobPOwnerLastPos = nil
+AOS_BlobOwnerSavedPos = nil
 
-BlobPOwner = function(p956, p957, p958)
-	if not p956 or not p956.Character then
-		return
+AOS_BlobmanGrabOwner = function(targetPlayer, actionMode, restorePos)
+	if not targetPlayer or not targetPlayer.Character then
+		return false
 	end
 
-	if p958 == nil then
-		p958 = true
+	if restorePos == nil then
+		restorePos = true
 	end
 
-	local Character = p956.Character
+	targetChar = targetPlayer.Character
+	AOS_IsInSafeZone(targetPlayer)
 
-	IsPlayerInsideSafeZone(p956)
+	targetHum = targetChar:FindFirstChildOfClass("Humanoid")
+	targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+	targetTorso = targetChar:FindFirstChild("Torso")
 
-	local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-	local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-	local Torso = Character:FindFirstChild("Torso")
-
-	if not Humanoid or not HumanoidRootPart or not Torso or not _G.UniversalPlayerRoot then
-		return
+	if not targetHum or not targetRoot or not targetTorso or not AOS_PlayerRoot then
+		return false
 	end
 
-	local v3606, v3607, _, v3609 = GetBlobmanFunctions()
+	blobModel, grabRemote, _, releaseRemote = AOS_GetBlobmanRemotes()
 
-	if not v3606 then
-		SitOnBlobman(true)
+	if not blobModel then
+		AOS_TriggerSeatlessBlobman(true)
 
-		return
+		return false
 	end
 
-	local HumanoidRootPart2 = v3606:FindFirstChild("HumanoidRootPart")
-	local RightDetector = v3606:FindFirstChild("RightDetector")
-	local RightWeld = RightDetector and RightDetector:FindFirstChild("RightWeld")
+	blobRoot = blobModel:FindFirstChild("HumanoidRootPart")
+	rightDet = blobModel:FindFirstChild("RightDetector")
+	rightWeld = rightDet and rightDet:FindFirstChild("RightWeld")
 
-	if not HumanoidRootPart2 or not RightDetector or not RightWeld then
-		SitOnBlobman(true)
+	if not blobRoot or not rightDet or not rightWeld then
+		AOS_TriggerSeatlessBlobman(true)
 
-		return
+		return false
 	end
 
-	local Magnitude = (Torso.Position - _G.UniversalPlayerRoot.Position).Magnitude
-	local v3614 = IsNetworkOwner(HumanoidRootPart)
+	dist = (targetTorso.Position - AOS_PlayerRoot.Position).Magnitude
+	hasOwner = AOS_IsNetworkOwner(targetRoot)
 
-	if not (Magnitude < 30) or v3614 then
-		if v3614 then
-			if p957 == "Kill" then
-				Humanoid.BreakJointsOnDeath = false
-				Humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+	if not (dist < 30) or hasOwner then
+		if hasOwner then
+			if actionMode == "Kill" then
+				targetHum.BreakJointsOnDeath = false
+				targetHum:ChangeState(Enum.HumanoidStateType.Dead)
 			end
 
-			if BlobPOwnerLastPos and p958 then
-				TeleportPlayer(BlobPOwnerLastPos)
-				BlobPOwnerLastPos = nil
+			if AOS_BlobOwnerSavedPos and restorePos then
+				AOS_Teleport(AOS_BlobOwnerSavedPos)
+				AOS_BlobOwnerSavedPos = nil
 			end
 
 			return true
 		end
 
-		if p958 and not BlobPOwnerLastPos then
-			BlobPOwnerLastPos = GetPlayerCFrame()
+		if restorePos and not AOS_BlobOwnerSavedPos then
+			AOS_BlobOwnerSavedPos = AOS_GetCFrame()
 		end
 
-		TeleportPlayer(CFrame.new(predictPos(Torso)) * CFrame.new(0, 10, 0))
+		AOS_Teleport(CFrame.new(AOS_PredictPos(targetTorso)) * CFrame.new(0, 10, 0))
 	else
-		v3607:FireServer(RightDetector, HumanoidRootPart, RightWeld)
+		grabRemote:FireServer(rightDet, targetRoot, rightWeld)
 		task.wait()
-		v3609:FireServer(RightWeld)
+		releaseRemote:FireServer(rightWeld)
 	end
+
+	return false
 end
 
-ConnectionsTF = ConnectionsTF or {}
-OutsideFToys = {
+AOS_FolderConns = {}
+AOS_WorldToyFolders = {
 	"Lincoln Planks",
 	"Pallets",
 	"Cubes",
@@ -43396,159 +43378,152 @@ OutsideFToys = {
 	"Drawers"
 }
 
-ConnectPlayersTF = function(p45, p46, p47, p48)
-	if p46 == "Add" then
-		if typeof(ConnectionsTF[p45]) == "table" then
+AOS_ConnectToyFolders = function(keyName, modeStr, itemCallback, includeWorld)
+	if modeStr == "Add" then
+		if typeof(AOS_FolderConns[keyName]) == "table" or typeof(itemCallback) ~= "function" then
 			return
 		end
 
-		if typeof(p47) ~= "function" then
-			return
-		end
+		AOS_FolderConns[keyName] = {}
 
-		ConnectionsTF[p45] = {}
-
-		local function v75(p49)
-			if not p49 then
+		bindFolder = function(folderObj)
+			if not folderObj then
 				return
 			end
 
-			local connection = p49.ChildAdded:Connect(p47)
+			conn = folderObj.ChildAdded:Connect(itemCallback)
+			table.insert(AOS_FolderConns[keyName], conn)
 
-			table.insert(ConnectionsTF[p45], connection)
-
-			for _, child in ipairs(p49:GetChildren()) do
+			for _, child in ipairs(folderObj:GetChildren()) do
 				task.spawn(function()
-					p47(child)
+					itemCallback(child)
 				end)
 			end
 		end
 
-		for _, player in ipairs(PS:GetPlayers()) do
-			v75(W:FindFirstChild(player.Name .. "SpawnedInToys"))
+		for _, player in ipairs(AOS_Players:GetPlayers()) do
+			bindFolder(AOS_Workspace:FindFirstChild(player.Name .. "SpawnedInToys"))
 		end
 
-		if p48 == true then
-			local connection = W.ChildAdded:Connect(function(child)
-				if table.find(OutsideFToys, child.Name) then
-					WaitForChildrenAddedOnce(child, 0.25, function()
-						v75(child)
+		if includeWorld == true then
+			worldConn = AOS_Workspace.ChildAdded:Connect(function(child)
+				if table.find(AOS_WorldToyFolders, child.Name) then
+					AOS_WaitForChildrenOnce(child, 0.25, function()
+						bindFolder(child)
 					end)
 				end
 			end)
 
-			table.insert(ConnectionsTF[p45], connection)
+			table.insert(AOS_FolderConns[keyName], worldConn)
 
-			for _, v in pairs(OutsideFToys) do
-				local v84 = W:FindFirstChild(v)
+			for _, folderName in pairs(AOS_WorldToyFolders) do
+				foundFolder = AOS_Workspace:FindFirstChild(folderName)
 
-				if v84 then
-					v75(v84)
+				if foundFolder then
+					bindFolder(foundFolder)
 				end
 			end
 		end
 
-		local PlotItems = W:FindFirstChild("PlotItems")
+		plotItems = AOS_Workspace:FindFirstChild("PlotItems")
 
-		if PlotItems then
-			for i = 1, 5 do
-				v75(PlotItems:FindFirstChild("Plot" .. i))
+		if plotItems then
+			for idx = 1, 5 do
+				bindFolder(plotItems:FindFirstChild("Plot" .. idx))
 			end
 		end
 
-		local connection = workspace.ChildAdded:Connect(function(child)
-			if child:IsA("Folder") then
-				if child.Name:find("SpawnedInToys") then
-					v75(child)
-				end
+		spawnFolderConn = workspace.ChildAdded:Connect(function(child)
+			if child:IsA("Folder") and child.Name:find("SpawnedInToys") then
+				bindFolder(child)
 			end
 		end)
 
-		table.insert(ConnectionsTF[p45], 1, connection)
-	elseif typeof(ConnectionsTF[p45]) == "table" then
-		for _, v in ipairs(ConnectionsTF[p45]) do
-			if v and v.Disconnect then
-				v:Disconnect()
+		table.insert(AOS_FolderConns[keyName], 1, spawnFolderConn)
+	elseif typeof(AOS_FolderConns[keyName]) == "table" then
+		for _, conn in ipairs(AOS_FolderConns[keyName]) do
+			if conn and conn.Disconnect then
+				conn:Disconnect()
 			end
 		end
 
-		ConnectionsTF[p45] = nil
+		AOS_FolderConns[keyName] = nil
 	end
 end
 
-PlayersLastSeat = {}
+AOS_PlayersLastSeat = {}
 
-SetupSpySeatCharacter = function(p941, p942)
-	local Humanoid = p942:WaitForChild("Humanoid")
+AOS_TrackSeatCharacter = function(playerObj, charModel)
+	hum = charModel:WaitForChild("Humanoid")
 
-	local function v3500()
-		local SeatPart = Humanoid.SeatPart
+	onSeatChanged = function()
+		seatObj = hum.SeatPart
 
-		if SeatPart then
-			PlayersLastSeat[p941] = SeatPart
+		if seatObj then
+			AOS_PlayersLastSeat[playerObj] = seatObj
 		end
 	end
 
-	v3500()
+	onSeatChanged()
 
-	local connection2 = Humanoid:GetPropertyChangedSignal("SeatPart"):Connect(v3500)
+	seatConn = hum:GetPropertyChangedSignal("SeatPart"):Connect(onSeatChanged)
 
-	p942.Destroying:Connect(function()
-		if connection2 then
-			connection2:Disconnect()
+	charModel.Destroying:Connect(function()
+		if seatConn then
+			seatConn:Disconnect()
 		end
 	end)
 end
 
-SetupSpyPlayerSeat = function(p943)
-	if p943.Character then
-		SetupSpySeatCharacter(p943, p943.Character)
+AOS_TrackSeatPlayer = function(playerObj)
+	if playerObj.Character then
+		AOS_TrackSeatCharacter(playerObj, playerObj.Character)
 	end
 
-	p943.CharacterAdded:Connect(function(character)
-		SetupSpySeatCharacter(p943, character)
+	playerObj.CharacterAdded:Connect(function(charModel)
+		AOS_TrackSeatCharacter(playerObj, charModel)
 	end)
 end
 
-for _, player in pairs(PS:GetPlayers()) do
-	SetupSpyPlayerSeat(player)
+for _, player in pairs(AOS_Players:GetPlayers()) do
+	AOS_TrackSeatPlayer(player)
 end
 
-PS.PlayerAdded:Connect(SetupSpyPlayerSeat)
-PS.PlayerRemoving:Connect(function(player)
-	PlayersLastSeat[player] = nil
+AOS_Players.PlayerAdded:Connect(AOS_TrackSeatPlayer)
+AOS_Players.PlayerRemoving:Connect(function(player)
+	AOS_PlayersLastSeat[player] = nil
 end)
 
-CapturedSeatsIG = {}
+AOS_CapturedSeats = {}
 
 task.spawn(function()
-	ConnectPlayersTF("GetSeats", "Add", function(p944)
-		if p944.Name == "SantaSleigh" or p944.Name == "CreatureBlobman" or string.find(p944.Name, "Tractor") then
-			local function v3505(p945, p946, p947)
-				if not p945.Parent then
-					local v3506 = table.find(CapturedSeatsIG, p947)
+	AOS_ConnectToyFolders("AOS_GetSeats", "Add", function(toyModel)
+		if toyModel.Name == "SantaSleigh" or toyModel.Name == "CreatureBlobman" or string.find(toyModel.Name, "Tractor") then
+			watchRemove = function(instObj, connObj, seatObj)
+				if not instObj.Parent then
+					foundIdx = table.find(AOS_CapturedSeats, seatObj)
 
-					if v3506 then
-						table.remove(CapturedSeatsIG, v3506)
-						p946:Disconnect()
+					if foundIdx then
+						table.remove(AOS_CapturedSeats, foundIdx)
+						connObj:Disconnect()
 					end
 				end
 			end
 
-			for i = 0, 50 do
-				local VehicleSeat = p944:FindFirstChildWhichIsA("VehicleSeat")
+			for _ = 0, 50 do
+				vSeat = toyModel:FindFirstChildWhichIsA("VehicleSeat")
 
-				if VehicleSeat then
-					local connection2
-					local connection3
+				if vSeat then
+					connA = nil
+					connB = nil
 
-					connection2 = p944:GetPropertyChangedSignal("Parent"):Connect(function()
-						v3505(p944, connection2, VehicleSeat)
+					connA = toyModel:GetPropertyChangedSignal("Parent"):Connect(function()
+						watchRemove(toyModel, connA, vSeat)
 					end)
-					connection3 = VehicleSeat:GetPropertyChangedSignal("Parent"):Connect(function()
-						v3505(VehicleSeat, connection3, VehicleSeat)
+					connB = vSeat:GetPropertyChangedSignal("Parent"):Connect(function()
+						watchRemove(vSeat, connB, vSeat)
 					end)
-					table.insert(CapturedSeatsIG, VehicleSeat)
+					table.insert(AOS_CapturedSeats, vSeat)
 
 					break
 				end
@@ -43558,61 +43533,50 @@ task.spawn(function()
 		end
 	end, true)
 
-	local ObjectModel = workspace.Map.AlwaysHereTweenedObjects.Train.Object:FindFirstChild("ObjectModel")
+	trainObj = workspace.Map.AlwaysHereTweenedObjects.Train.Object:FindFirstChild("ObjectModel")
 
-	if ObjectModel then
-		for _, child in pairs(ObjectModel:GetChildren()) do
+	if trainObj then
+		for _, child in pairs(trainObj:GetChildren()) do
 			if child:IsA("Seat") then
-				table.insert(CapturedSeatsIG, child)
+				table.insert(AOS_CapturedSeats, child)
 			end
 		end
 	end
 end)
 
-DestroyGucciId = 0
-DGp_CD = {}
-DestroyGucciLock = false
-_G.LastValidCFrame = nil
+AOS_BreakGucciCooldown = {}
+AOS_BreakGucciBusy = false
 
-DestroyGucci = function(p948)
-	if type(p948) == "string" or typeof(p948) == "Instance" then
-		p948 = { p948 }
+AOS_BreakGucci = function(targetInput)
+	if type(targetInput) == "string" or typeof(targetInput) == "Instance" then
+		targetInput = { targetInput }
 	end
 
-	if type(p948) ~= "table" then
+	if type(targetInput) ~= "table" or AOS_BreakGucciBusy then
 		return
 	end
 
-	if DestroyGucciLock then
-		return
-	end
+	AOS_BreakGucciBusy = true
 
-	DestroyGucciLock = true
-	DestroyGucciId += 1
+	for _, entry in ipairs(targetInput) do
+		targetPlayer = type(entry) == "string" and AOS_Players:FindFirstChild(entry) or entry
 
-	for _, v in ipairs(p948) do
-		local v3520 = v
+		if typeof(targetPlayer) == "Instance" and targetPlayer:IsA("Player") and targetPlayer ~= AOS_LocalPlayer then
+			lastTime = AOS_BreakGucciCooldown[targetPlayer.UserId] or 0
 
-		if type(v) == "string" then
-			v3520 = PS:FindFirstChild(v)
-		end
+			if os.clock() - lastTime >= 0.1 then
+				AOS_BreakGucciCooldown[targetPlayer.UserId] = os.clock()
 
-		if typeof(v3520) == "Instance" and v3520:IsA("Player") and v3520 ~= LocalPlayer then
-			local v3521 = DGp_CD[v3520.UserId] or 0
+				targetChar = targetPlayer.Character
+				targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+				myHum = AOS_PlayerHumanoid
+				myRoot = AOS_PlayerRoot
 
-			if os.clock() - v3521 >= 0.1 then
-				DGp_CD[v3520.UserId] = os.clock()
+				if targetChar and targetRoot and AOS_IsValidBlobman(AOS_BlobmanModel) then
+					targetHum = targetChar:FindFirstChildOfClass("Humanoid")
 
-				local Character = v3520.Character
-				local HumanoidRootPart = Character and Character:FindFirstChild("HumanoidRootPart")
-				local UniversalPlayerHumanoid = _G.UniversalPlayerHumanoid
-				local UniversalPlayerRoot = _G.UniversalPlayerRoot
-
-				if Character and HumanoidRootPart and CheckBlobman(BlobmanV2) then
-					local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-
-					for i = 1, 10 do
-						if not BlobPOwner(v3520, nil, false) then
+					for _ = 1, 10 do
+						if not AOS_BlobmanGrabOwner(targetPlayer, nil, false) then
 							task.wait(0.05)
 
 							continue
@@ -43621,81 +43585,79 @@ DestroyGucci = function(p948)
 						break
 					end
 
-					for i = 0, 100 do
-						Humanoid:ChangeState("Seated")
+					for _ = 0, 100 do
+						targetHum:ChangeState("Seated")
 						task.wait()
 					end
 
-					SetNetworkOwnerRE:FireServer(HumanoidRootPart, HumanoidRootPart.CFrame)
-				elseif Character and HumanoidRootPart and UniversalPlayerRoot and UniversalPlayerHumanoid then
-					local t128 = {}
+					if AOS_SetOwnerRemote then
+						AOS_SetOwnerRemote:FireServer(targetRoot, targetRoot.CFrame)
+					end
+				elseif targetChar and targetRoot and myRoot and myHum then
+					tempConns = {}
 
-					table.insert(t128, R.Heartbeat:Connect(function()
-						local Character2 = LocalPlayer.Character
-						local HumanoidRootPart2 = Character2 and Character2:FindFirstChild("HumanoidRootPart")
+					table.insert(tempConns, AOS_RunService.Heartbeat:Connect(function()
+						curChar = AOS_LocalPlayer.Character
+						curRoot = curChar and curChar:FindFirstChild("HumanoidRootPart")
 
-						if HumanoidRootPart2 then
-							if not _G.LastValidCFrame then
-								_G.LastValidCFrame = HumanoidRootPart2.CFrame
+						if curRoot then
+							if not AOS_LastSafeCFrame then
+								AOS_LastSafeCFrame = curRoot.CFrame
 
 								return
 							end
 
-							if (HumanoidRootPart2.Position - _G.LastValidCFrame.Position).Magnitude > 100 then
-								HumanoidRootPart2.CFrame = _G.LastValidCFrame
+							if (curRoot.Position - AOS_LastSafeCFrame.Position).Magnitude > 100 then
+								curRoot.CFrame = AOS_LastSafeCFrame
 							else
-								_G.LastValidCFrame = HumanoidRootPart2.CFrame
+								AOS_LastSafeCFrame = curRoot.CFrame
 							end
 						else
-							_G.LastValidCFrame = nil
+							AOS_LastSafeCFrame = nil
 						end
 					end))
 
-					local function v3532(p949)
-						if p949 and p949.Parent then
-							local u3533 = false
-							local WeldConstraint = p949:FindFirstChild("WeldConstraint")
+					hijackSeat = function(seatObj)
+						if seatObj and seatObj.Parent then
+							didSit = false
+							weldObj = seatObj:FindFirstChild("WeldConstraint")
 
-							if WeldConstraint then
-								WeldConstraint:Destroy()
+							if weldObj then
+								weldObj:Destroy()
 							end
 
-							local thread = task.delay(0.1, function()
-								for i = 0, 30 do
-									if p949.Occupant == UniversalPlayerHumanoid then
+							sitThread = task.delay(0.1, function()
+								for _ = 0, 30 do
+									if seatObj.Occupant == myHum then
 										break
 									end
 
-									SitOnVS(p949)
+									AOS_SitOnSeat(seatObj)
 									task.wait()
 								end
 							end)
 
-							table.insert(t128, p949.ChildAdded:Connect(function(child)
-								if thread then
-									task.cancel(thread)
-									thread = nil
+							table.insert(tempConns, seatObj.ChildAdded:Connect(function(child)
+								if sitThread then
+									task.cancel(sitThread)
+									sitThread = nil
 								end
 
 								child.Enabled = false
 								task.wait()
-								UniversalPlayerHumanoid.Sit = false
-								u3533 = true
+								myHum.Sit = false
+								didSit = true
 							end))
 
-							if _G.IsGodModeOn and typeof(StopAntiGrabGucci) == "function" then
-								StopAntiGrabGucci()
+							seatParent = seatObj.Parent
+							rightDet = seatParent and seatParent.Name == "CreatureBlobman" and seatParent:FindFirstChild("RightDetector")
+
+							if rightDet then
+								rightDet.Name = "RD"
 							end
 
-							local Parent = p949.Parent
-							local RightDetector = Parent and Parent.Name == "CreatureBlobman" and Parent:FindFirstChild("RightDetector")
-
-							if RightDetector then
-								RightDetector.Name = "RD"
-							end
-
-							for i = 0, 80 do
-								if not (u3533 or UniversalPlayerHumanoid.SeatPart == p949) then
+							for _ = 0, 80 do
+								if not (didSit or myHum.SeatPart == seatObj) then
 									task.wait()
 
 									continue
@@ -43704,133 +43666,139 @@ DestroyGucci = function(p948)
 								break
 							end
 
-							if thread then
-								task.cancel(thread)
-								thread = nil
+							if sitThread then
+								task.cancel(sitThread)
+								sitThread = nil
 							end
 
-							UniversalPlayerHumanoid.Sit = false
+							myHum.Sit = false
 						end
 					end
 
-					local v3540 = PlayersLastSeat[v3520]
+					lastSeat = AOS_PlayersLastSeat[targetPlayer]
 
-					for i = 0, 100 do
-						UniversalPlayerHumanoid:ChangeState("Seated")
+					for _ = 0, 100 do
+						myHum:ChangeState("Seated")
 						task.wait()
 					end
 
-					if v3540 then
-						v3532(v3540)
+					if lastSeat then
+						hijackSeat(lastSeat)
 					else
-						for _, v2 in pairs(CapturedSeatsIG) do
-							v3532(v2)
+						for _, seatItem in pairs(AOS_CapturedSeats) do
+							hijackSeat(seatItem)
 						end
 					end
 
-					for _, v2 in ipairs(t128) do
-						if v2.Connected then
-							v2:Disconnect()
+					for _, conn in ipairs(tempConns) do
+						if conn.Connected then
+							conn:Disconnect()
 						end
 					end
 
-					table.clear(t128)
-					UniversalPlayerHumanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+					table.clear(tempConns)
+					myHum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 				end
 			end
 		end
 	end
 
 	task.delay(0.25, function()
-		DestroyGucciLock = false
+		AOS_BreakGucciBusy = false
 	end)
 end
 
-antiOwnershipConns = {}
+AOS_CharConns = {}
 
-setupAntiOwnershipSpam = function()
-	DisconnectAll(antiOwnershipConns)
+AOS_BindCharacterDefense = function()
+	AOS_DisconnectAll(AOS_CharConns)
 
-	local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	local Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
-	local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+	charModel = AOS_LocalPlayer.Character or AOS_LocalPlayer.CharacterAdded:Wait()
+	hum = charModel:FindFirstChildWhichIsA("Humanoid") or charModel:WaitForChild("Humanoid")
+	hrp = charModel:WaitForChild("HumanoidRootPart")
 
-	_G.UniversalPlayerRoot = HumanoidRootPart
-	_G.UniversalPlayerHumanoid = Humanoid
-	_G.UniverChar = Character
+	AOS_PlayerRoot = hrp
+	AOS_PlayerHumanoid = hum
+	AOS_PlayerChar = charModel
 
-	local t140 = {}
-	local t141 = {}
-	local u3993 = false
+	lastOwnerTick = {}
+	spamHitCount = {}
+	isPunishing = false
 
-	antiOwnershipConns[#antiOwnershipConns + 1] = Character.DescendantAdded:Connect(function(descendant)
+	AOS_CharConns[#AOS_CharConns + 1] = charModel.DescendantAdded:Connect(function(descendant)
 		if not _G.AntiOwnershipSpam then
 			return
 		end
 
-		if descendant.Name ~= "PartOwner" or not descendant:IsA("StringValue") or u3993 then
+		if descendant.Name ~= "PartOwner" or not descendant:IsA("StringValue") or isPunishing then
 			return
 		end
 
-		local Value = descendant.Value
-		local now = os.clock()
+		attackerName = descendant.Value
+		nowClock = os.clock()
 
-		if t140[Value] then
-			if now - t140[Value] < 0.05 then
-				t141[Value] = (t141[Value] or 0) + 1
+		if lastOwnerTick[attackerName] then
+			if nowClock - lastOwnerTick[attackerName] < 0.05 then
+				spamHitCount[attackerName] = (spamHitCount[attackerName] or 0) + 1
 
-				if t141[Value] >= 15 then
-					u3993 = true
-					t141[Value] = 0
-					warn(Value .. " provável autoclicker")
+				if spamHitCount[attackerName] >= 15 then
+					isPunishing = true
+					spamHitCount[attackerName] = 0
 
-					local v3996 = PS:FindFirstChild(Value)
-					local Character2 = v3996 and v3996.Character
-					local Humanoid2 = Character2 and Character2:FindFirstChildOfClass("Humanoid")
-					local HumanoidRootPart2 = Character2 and Character2:FindFirstChild("HumanoidRootPart")
+					attackerPlayer = AOS_Players:FindFirstChild(attackerName)
+					attackerChar = attackerPlayer and attackerPlayer.Character
+					attackerHum = attackerChar and attackerChar:FindFirstChildOfClass("Humanoid")
+					attackerRoot = attackerChar and attackerChar:FindFirstChild("HumanoidRootPart")
 
-					if Character2 and Humanoid2 and HumanoidRootPart2 then
-						for i = 0, 20 do
-							if IsNetworkOwner(HumanoidRootPart2) and CheckNetworkOwnerShipOnPlayer(v3996) then
-								SetCollisionObjectOff(Character2)
-								W.FallenPartsDestroyHeight = -50000
-								HumanoidRootPart2.CFrame = CFrame.new(0, -49900, 0)
+					if attackerChar and attackerHum and attackerRoot then
+						for stepIdx = 0, 20 do
+							if AOS_IsNetworkOwner(attackerRoot) and AOS_HasPlayerOwnership(attackerPlayer) then
+								AOS_DisableCollision(attackerChar)
+								AOS_Workspace.FallenPartsDestroyHeight = -50000
+								attackerRoot.CFrame = CFrame.new(0, -49900, 0)
 								task.wait(0.1)
-								HumanoidRootPart2.AssemblyLinearVelocity = Vector3.new(0, -1000000, 0)
+								attackerRoot.AssemblyLinearVelocity = Vector3.new(0, -1000000, 0)
 							end
 
-							if i == 5 or i == 10 or i == 15 then
-								DestroyGucci(v3996)
+							if stepIdx == 5 or stepIdx == 10 or stepIdx == 15 then
+								AOS_BreakGucci(attackerPlayer)
 							end
 
-							SetNetworkOwnerRE:FireServer(HumanoidRootPart2, HumanoidRootPart2.CFrame)
+							if AOS_SetOwnerRemote then
+								AOS_SetOwnerRemote:FireServer(attackerRoot, attackerRoot.CFrame)
+							end
+
 							wait(0.015)
 						end
 					end
 
-					u3993 = false
+					isPunishing = false
 				end
 			else
-				t141[Value] = 0
+				spamHitCount[attackerName] = 0
 			end
 		end
 
-		t140[Value] = now
+		lastOwnerTick[attackerName] = nowClock
 	end)
 end
 
-task.spawn(setupAntiOwnershipSpam)
-LocalPlayer.CharacterAdded:Connect(setupAntiOwnershipSpam)
+task.spawn(AOS_BindCharacterDefense)
+AOS_LocalPlayer.CharacterAdded:Connect(AOS_BindCharacterDefense)
 
-Antis:AddToggle("AntiOwnershipSpam1", {
-			Text = "안티 오너쉽 스팸(공격형)",
-			Default = true,
-			Tooltip = "오토클릭 등으로 네트워크 소유권을 빠르게 뺏는 스팸 공격을 감지하고 반격합니다.",
-			Callback = function(antiOwnershipSpam)
-				_G.AntiOwnershipSpam = antiOwnershipSpam
-			end,
-		})
+Antis:AddToggle("AntiOwnewrshipSpwam", {
+	Text = "안티 오너쉽 스팸",
+	Default = true,
+	Tooltip = "오토클릭 등으로 네트워크 소유권을 빠르게 뺏는 스팸 공격을 감지하고 반격합니다.",
+	Callback = function(antiOwnershipSpam)
+		_G.AntiOwnershipSpam = antiOwnershipSpam
+	end,
+})
 
+		
+					
+		
+	
 if not State then State = {} end
 if not State.antiOwnershipConns then State.antiOwnershipConns = {} end
 if not Settings then Settings = {} end
