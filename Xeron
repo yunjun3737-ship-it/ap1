@@ -41139,7 +41139,8 @@ Antis:AddToggle("AntiGrabVV", {
 				end
 			end,
 		})
-local Players = game:GetService("Players")
+
+	local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -41150,7 +41151,6 @@ local isHeld = localPlayer:WaitForChild("IsHeld")
 local inPlot = localPlayer:WaitForChild("InPlot")
 local inOwnedPlot = localPlayer:WaitForChild("InOwnedPlot")
 
--- 숨겨진 함수 / 실행기 함수 안전 바인딩 (미지원 환경에서도 오류 없이 동작)
 local _sethidden = sethiddenproperty or set_hidden_property or set_hidden_prop
 local _setsimradius = setsimulationradius
 local _isnetworkowner = isnetworkowner
@@ -41160,18 +41160,17 @@ local value22 = nil
 
 local featureState = {
 	AntiGrab = false,
-	PositionCorrection = true,
 	WalkSpeed = false,
 }
 
 local configValues = {
 	AGType = "Normal",
 	WalkSpeed = 16,
-	SnapbackDistanceThreshold = 10, -- 패시브 순간이동 감지 거리 (스터드)
-	SnapbackVelocityThreshold = 95, -- 패시브 플링/강제 가속 감지 속도
-	SessionMemoryWindow = 1.5, -- DestroyLine 스팸 시 원래 자리 유지 시간 (초)
-	RecoveryMinFrames = 12, -- 소유권 복귀 후 서버 복제 확정 유지 프레임
-	RecoveryMaxDuration = 0.45, -- 복귀 잠금 최대 유지 시간 (초)
+	SnapbackDistanceThreshold = 10,
+	SnapbackVelocityThreshold = 95,
+	SessionMemoryWindow = 1.5,
+	RecoveryMinFrames = 12,
+	RecoveryMaxDuration = 0.45,
 }
 
 local sharedState = {
@@ -41184,8 +41183,6 @@ local sharedState = {
 	LastSafeTick = 0,
 	SessionOriginCFrame = nil,
 	LastAttackEndedTick = 0,
-	RecoveryUntilTick = 0,
-	RecoveryTargetCFrame = nil,
 	LimbOffsetsRL = {
 		Head = CFrame.new(0, 1.5, 0),
 		["Left Arm"] = CFrame.new(-1.5, 0, 0),
@@ -41327,7 +41324,6 @@ api.ResetVelocity = function(arg)
 	return true
 end
 
--- 캐릭터 전체 BasePart 속도 초기화 + 물리 슬립 해제
 api.ResetCharacterVelocity = function(character)
 	if not character then
 		return false
@@ -41346,9 +41342,7 @@ api.ResetCharacterVelocity = function(character)
 end
 
 api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
--- 평소 안티그랩 ON 시 선제 저항용 (이동감 유지 + 최대 밀도로 끌림 억제)
 api.PassiveHeavyPhysicalProperties = PhysicalProperties.new(100, 0.7, 0, 1, 100)
--- 그랩/스팸/위치보정 시 최대 물리 저항 (최대 밀도 + 최대 마찰 + 무반발)
 api.HeavyPhysicalProperties = PhysicalProperties.new(100, 2, 0, 100, 100)
 
 api.ApplyHeavyPhysics = function(character, mode)
@@ -41390,7 +41384,6 @@ api.ApplyHeavyPhysics = function(character, mode)
 	end
 end
 
--- 상대 그랩에 의해 캐릭터에 붙는 외부 물리 힘/제약 무력화 (내부 안정기 제외)
 api.NeutralizeGrabForces = function(character)
 	if not character then
 		return
@@ -41421,7 +41414,6 @@ api.NeutralizeGrabForces = function(character)
 	end
 end
 
--- 앵커(Anchored) 없이 물리 솔버 레벨에서 원위치로 강하게 복원하는 안정기
 api.CreateStabilizer = function(rootPart, targetCFrame)
 	if not rootPart or not rootPart:IsA("BasePart") then
 		return nil
@@ -41486,7 +41478,6 @@ api.CreateStabilizer = function(rootPart, targetCFrame)
 	}
 end
 
--- 전신 강제 위치보정 적용 (PivotTo + HRP + Torso + 사지 동기화 + 전신 속도 0)
 api.ForceReturnToCFrame = function(character, rootPart, torso, targetCF, stabilizer)
 	if not character or not character.Parent or not isFiniteCFrame(targetCF) then
 		return
@@ -41517,32 +41508,27 @@ api.ForceReturnToCFrame = function(character, rootPart, torso, targetCF, stabili
 	end
 end
 
--- 그랩/스팸 직전의 진짜 원래 자리 결정 (DestroyLine 스팸 시 끌려간 좌표 무시)
 api.ResolveOriginCFrame = function(rootPart, torso)
 	local now = tick()
 	local currentCF = (rootPart and rootPart.CFrame) or (torso and torso.CFrame)
 
-	if featureState.PositionCorrection then
-		-- 1순위: 최근 스팸 세션이 끝나고 SessionMemoryWindow(1.5초) 이내 재공격이면 기존 원래 자리 유지
-		if
-			sharedState.SessionOriginCFrame
-			and isFiniteCFrame(sharedState.SessionOriginCFrame)
-			and (now - sharedState.LastAttackEndedTick) <= configValues.SessionMemoryWindow
-		then
-			return sharedState.SessionOriginCFrame
-		end
+	if
+		sharedState.SessionOriginCFrame
+		and isFiniteCFrame(sharedState.SessionOriginCFrame)
+		and (now - sharedState.LastAttackEndedTick) <= configValues.SessionMemoryWindow
+	then
+		return sharedState.SessionOriginCFrame
+	end
 
-		-- 2순위: 최근 검증된 안전 좌표가 있고, 현재 위치가 이미 끌려간 상태라면 안전 좌표로 복귀
-		if sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) and (now - sharedState.LastSafeTick) <= 2.0 then
-			if currentCF then
-				local dist = (currentCF.Position - sharedState.LastSafeCFrame.Position).Magnitude
-				local vel = rootPart and rootPart.AssemblyLinearVelocity.Magnitude or 0
-				if dist > 2.5 or vel > 35 then
-					return sharedState.LastSafeCFrame
-				end
-			else
+	if sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) and (now - sharedState.LastSafeTick) <= 2.0 then
+		if currentCF then
+			local dist = (currentCF.Position - sharedState.LastSafeCFrame.Position).Magnitude
+			local vel = rootPart and rootPart.AssemblyLinearVelocity.Magnitude or 0
+			if dist > 2.5 or vel > 35 then
 				return sharedState.LastSafeCFrame
 			end
+		else
+			return sharedState.LastSafeCFrame
 		end
 	end
 
@@ -41559,7 +41545,6 @@ api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
 	if arg3 then
 		lightPhysicalProperties = api.LightPhysicalProperties
 	elseif sharedState.States["Anti Grab"] then
-		-- 안티그랩 활성화 중에는 고밀도 물리 속성이 nil로 초기화되지 않도록 보호
 		lightPhysicalProperties = api.HeavyPhysicalProperties
 	else
 		lightPhysicalProperties = nil
@@ -41869,7 +41854,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 
 	local activeTrigger = isHeld.Value or forcedTrigger == true
 	if activeTrigger and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
-		-- 1) 진입 즉시 Struggle 버스트로 SetNetworkOwner 해제 시도
 		api.FireStruggle(3)
 
 		local value23, value24, value25 = api.Char()
@@ -41882,7 +41866,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 		value25.RequiresNeck = false
 		value25.AutoRotate = false
 
-		-- 2) 원래 자리 확정 (DestroyLine 스팸으로 밀린 좌표가 아닌 검증된 원점 사용)
 		local originCF = (customReturnCF and isFiniteCFrame(customReturnCF)) and customReturnCF
 			or api.ResolveOriginCFrame(root, torso)
 		if not isFiniteCFrame(originCF) then
@@ -41896,7 +41879,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 		sharedState.SessionOriginCFrame = currentTargetCFrame
 		sharedState.States["Anti Grab"] = true
 
-		-- 3) 전신 고밀도 물리 + 숨겨진 네트워크 제어 + 외부 힘 무력화 + 즉각 원위치 보정
 		api.BoostNetworkControl(value23)
 		api.ApplyHeavyPhysics(value23, "Active")
 		api.NeutralizeGrabForces(value23)
@@ -41931,7 +41913,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 		local heartbeatConn = nil
 		local descendantConn = nil
 
-		-- 외부 그랩 제약이 붙는 즉시 무력화 + Struggle + 원위치 복원
 		descendantConn = value23.DescendantAdded:Connect(function(obj)
 			if obj:GetAttribute("_AGInternal") then
 				return
@@ -41982,7 +41963,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			sharedState.LastSafeTick = tick()
 
 			if value23 and value23.Parent then
-				-- 종료 직전 마지막으로 전신 속도 초기화 및 위치 정렬
 				api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, nil)
 				if featureState.AntiGrab and not unloaded then
 					api.ApplyHeavyPhysics(value23, "Passive")
@@ -42011,7 +41991,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			end
 		end
 
-		-- [물리 연산 직전] 물리 속성 + 외부 힘 무력화 + 전신 위치보정
 		steppedConn = RunService.Stepped:Connect(function()
 			if unloaded or not value23 or not value23.Parent or not value25 or value25.Health <= 0 then
 				cleanup()
@@ -42022,7 +42001,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, stabilizer)
 		end)
 
-		-- [물리 연산 직후 = 서버 복제 직전] 고속 Struggle + 원위치 복귀 검증 및 잠금
 		heartbeatConn = RunService.Heartbeat:Connect(function()
 			if unloaded or not value23 or not value23.Parent or not value25 or value25.Health <= 0 then
 				cleanup()
@@ -42033,7 +42011,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			local owned = api.IsOwnedByMe(root)
 			local distError = (root.Position - currentTargetCFrame.Position).Magnitude
 
-			-- 그랩 중이거나 소유권 미복구, 또는 아직 원래 자리에서 멀리 끌려간 상태면 Struggle 지속 발사
 			if (isHeld.Value or not owned or distError > 2.0) and now4 >= nextStruggleTick then
 				api.FireStruggle(owned and 1 or 2)
 				nextStruggleTick = now4 + 0.015
@@ -42044,7 +42021,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 				nextBoostTick = now4 + 0.1
 			end
 
-			-- 서버 복제 직전 전신 위치·속도 강제 복원
 			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, stabilizer)
 
 			if not featureState.AntiGrab then
@@ -42052,7 +42028,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 				return
 			end
 
-			-- 복귀 잠금 판정: 그랩 해제 + 소유권 복구 + 원위치 0.75 스터드 이내 도달 후 연속 N프레임 유지해야 종료
 			if not isHeld.Value then
 				if not releaseStartedAt then
 					releaseStartedAt = now4
@@ -42061,18 +42036,15 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 				local postError = (root.Position - currentTargetCFrame.Position).Magnitude
 				local elapsed = now4 - releaseStartedAt
 
-				if owned and (not featureState.PositionCorrection or postError <= 0.75) then
+				if owned and postError <= 0.75 then
 					settledFrames += 1
 				elseif not owned then
-					-- DestroyLine 스팸으로 소유권이 다시 뺏기면 복귀 카운트 리셋
 					settledFrames = 0
 				end
 
-				local minFrames = featureState.PositionCorrection and configValues.RecoveryMinFrames or 3
-				if settledFrames >= minFrames or (owned and elapsed >= configValues.RecoveryMaxDuration) then
+				if settledFrames >= configValues.RecoveryMinFrames or (owned and elapsed >= configValues.RecoveryMaxDuration) then
 					cleanup()
 				elseif elapsed >= 1.2 then
-					-- 비정상 무한 고착 방지 타임아웃
 					cleanup()
 				end
 			else
@@ -42081,7 +42053,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 			end
 		end)
 
-		-- [렌더 단계] 사용자 의도 이동·카메라·RagdollRemote·ExtraEscape·애니메이션/비명 차단
 		renderConn = RunService.RenderStepped:Connect(function(deltaTime)
 			if unloaded or not value23 or not value23.Parent or not value25 or value25.Health <= 0 then
 				cleanup()
@@ -42157,7 +42128,6 @@ api.AntiGrab = function(forcedTrigger, customReturnCF)
 	end
 end
 
--- workspace 내 상대 GrabParts가 내 캐릭터를 타겟으로 생성되는 즉시 선제 방어 + 원위치 고정
 workspace.ChildAdded:Connect(function(child)
 	if unloaded or not featureState.AntiGrab then
 		return
@@ -42192,7 +42162,6 @@ workspace.ChildAdded:Connect(function(child)
 	end)
 end)
 
--- 패시브 감시 + 고속 위치보정 가드 (SetNetworkOwner + DestroyLine 1틱 스팸 및 강제 TP 즉각 복귀)
 local lastPassiveBoost = 0
 local lastHeartbeatTick = tick()
 
@@ -42215,7 +42184,6 @@ RunService.Heartbeat:Connect(function()
 		lastPassiveBoost = now
 	end
 
-	-- SpawnToy(타인 Plot)나 ExtraEscape 실행 중에는 의도된 이동이므로 간섭하지 않음
 	if sharedState.States.Owning or sharedState.States.Escaping then
 		return
 	end
@@ -42226,19 +42194,17 @@ RunService.Heartbeat:Connect(function()
 		local owned = api.IsOwnedByMe(rootPart)
 		local seated = humanoid.SeatPart ~= nil
 
-		-- 1) 상대가 isHeld보다 먼저 SetNetworkOwner로 소유권을 뺏어간 즉시 선제 방어 + 원위치 고정
 		if not owned and not seated then
 			api.FireStruggle(3)
 			api.AntiGrab(true, sharedState.LastSafeCFrame)
 			return
 		end
 
-		-- 2) 위치보정 가드: DestroyLine 1틱 스팸으로 이미 튕겨나갔거나 강제 TP된 경우 즉시 원위치 복귀
 		local currentCF = rootPart.CFrame
 		local vel = rootPart.AssemblyLinearVelocity
 		local horizVel = Vector3.new(vel.X, 0, vel.Z).Magnitude
 
-		if featureState.PositionCorrection and not seated and sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) then
+		if not seated and sharedState.LastSafeCFrame and isFiniteCFrame(sharedState.LastSafeCFrame) then
 			local delta = currentCF.Position - sharedState.LastSafeCFrame.Position
 			local horizDist = Vector3.new(delta.X, 0, delta.Z).Magnitude
 			local totalDist = delta.Magnitude
@@ -42247,7 +42213,6 @@ RunService.Heartbeat:Connect(function()
 			local maxExpectedHoriz = math.max(configValues.SnapbackDistanceThreshold, walkSpeed * dt * 3 + 6)
 			local isNormalFalling = vel.Y < -10 and horizDist < maxExpectedHoriz and horizVel < (walkSpeed + 25)
 
-			-- 비정상 수평 TP, 상방 강제 투척, 또는 플링 속도 스파이크 감지
 			local abnormalTP = (horizDist > maxExpectedHoriz) or (delta.Y > 14 and not isNormalFalling) or (totalDist > 28 and not isNormalFalling)
 			local abnormalFling = (horizVel > configValues.SnapbackVelocityThreshold) or (vel.Y > configValues.SnapbackVelocityThreshold)
 
@@ -42263,7 +42228,6 @@ RunService.Heartbeat:Connect(function()
 			end
 		end
 
-		-- 3) 정상 상태일 때만 안전 좌표 갱신 (그랩 직후 짧은 쿨다운 및 고속 이동 중 오염 방지)
 		if not isHeld.Value and owned and isFiniteCFrame(currentCF) then
 			local safeVelocity = horizVel < 60 and math.abs(vel.Y) < 95
 			if safeVelocity then
@@ -42282,7 +42246,6 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
--- 리스폰 시 이전 좌표 이력 초기화 (죽은 자리로 끌려가는 오작동 방지)
 localPlayer.CharacterAdded:Connect(function()
 	sharedState.LastSafeCFrame = nil
 	sharedState.LastSafeTick = 0
@@ -42295,10 +42258,10 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 	api.AntiGrab(false)
 end)
 
-Antis:AddToggle("AntiGrab", {
-	Text = "안티 그랩 (최종)",
+Antis:AddToggle("AntiGrab11", {
+	Text = "안티 그랩(실험적)",
 	Default = false,
-	Tooltip = "만든것중 가장좋고 빠른 반응속도",
+	Tooltip = "실험적인",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
 		local character, rootPart = api.Char()
@@ -42321,19 +42284,7 @@ Antis:AddToggle("AntiGrab", {
 	end,
 })
 
-Antis:AddToggle("AGPositionCorrectionff", {
-	Text = "안티 그랩",
-	Default = true,
-	Tooltip = "실험중",
-	Callback = function(enabled)
-		featureState.PositionCorrection = enabled
-		if not enabled then
-			sharedState.SessionOriginCFrame = nil
-		end
-	end,
-})
-
-Antis:AddDropdown("AGTDropdownff", {
+Antis:AddDropdown("AGTDropdown1", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
 	ValueImages = {
 		["Normal"] = "shield",
