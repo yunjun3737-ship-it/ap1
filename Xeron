@@ -45651,18 +45651,38 @@ do
 	end)
 end
 
+
 Antis:AddToggle("AntiLag", {
 	Text = "안티 렉",
 	Default = true,
 	Tooltip = "안티 라인렉&표창렉",
 	Callback = function(arg)
 		local enabled = not arg
+
 		if enabled and sharedState.LookFigures.Enabled then
 			toggles.AntiLag:SetValue(true)
 			return
 		end
-		localPlayer.PlayerScripts.CharacterAndBeamMove.Enabled = enabled
-		localPlayer.PlayerScripts.StickyPartsTouchDetection.Enabled = enabled
+
+		local playerScripts = localPlayer:FindFirstChild("PlayerScripts")
+
+		if playerScripts then
+			local characterAndBeamMove = playerScripts:FindFirstChild("CharacterAndBeamMove")
+			local stickyPartsTouchDetection = playerScripts:FindFirstChild("StickyPartsTouchDetection")
+
+			if characterAndBeamMove then
+				pcall(function()
+					characterAndBeamMove.Enabled = enabled
+				end)
+			end
+
+			if stickyPartsTouchDetection then
+				pcall(function()
+					stickyPartsTouchDetection.Enabled = enabled
+				end)
+			end
+		end
+
 		api.SetAntiShurikenLag(arg)
 
 		stopDeepAntiLag()
@@ -45695,7 +45715,8 @@ Antis:AddToggle("AntiLag", {
 			end)
 		end
 	end,
-}):AddKeyPicker("AntiLagK", { Text = "Anti Lag", Default = nil, Mode = "Toggle", NoUI = false, SyncToggleState = true })
+
+--}):AddKeyPicker("AntiLagK", { Text = "Anti Lag", Default = nil, Mode = "Toggle", NoUI = false, SyncToggleState = true })
 
 Antis:AddDropdown("AntiLagMode", {
 	Values = { "기본", "정밀" },
