@@ -48563,84 +48563,94 @@ do
 	end
 
 	api2.Ragdoll2 = function(arg)
-		if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
-			return
+	if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
+		return
+	end
+	local head = arg:FindFirstChild("Head")
+	local torso = head and arg:FindFirstChild("Torso")
+	local humanoid = torso and arg:FindFirstChild("Humanoid")
+	humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
+
+	if humanoid and humanoid.Value == false then
+		sharedState2.States2.Ragdolling2 = true
+		local ragdollRSC = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
+		local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
+		local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
+		if not main or not api2.SNO2(soundPart) then
+			sharedState2.States2.Ragdolling2 = false
+			return api2.DestroyToy2(ragdollRSC)
 		end
-		local head = arg:FindFirstChild("Head")
-		local torso = head and arg:FindFirstChild("Torso")
-		local humanoid = torso and arg:FindFirstChild("Humanoid")
-		humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
+		ragdollRSC.Name = "RagdollRSC2"
 
-		if humanoid and humanoid.Value == false then
-			sharedState2.States2.Ragdolling2 = true
-			local ragdollRSC = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
-			local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
-			local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
-			if not main or not api2.SNO2(soundPart) then
-				sharedState2.States2.Ragdolling2 = false
-				return api2.DestroyToy2(ragdollRSC)
+		for _, child in pairs(ragdollRSC:GetChildren()) do
+			if child:IsA("BasePart") then
+				child.CanCollide = false
+				child.CanTouch = true
 			end
-			ragdollRSC.Name = "RagdollRSC2"
+		end
 
-			for _, child in pairs(ragdollRSC:GetChildren()) do
-				if child:IsA("BasePart") then
-					child.CanCollide = false
-					child.CanTouch = true
-				end
-			end
+		local ragdollBP = main:FindFirstChild("RagdollBP2")
+		if not ragdollBP then
+			ragdollBP = Instance.new("BodyPosition")
+			ragdollBP.Name = "RagdollBP2"
+			ragdollBP.D = 1500
+			ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+			ragdollBP.Position = Vector3.new(0, 100000, 0)
+			ragdollBP.Parent = main
+		end
+		ragdollBP.MaxForce = Vector3.zero
 
-			if not main:FindFirstChild("RagdollBP2") then
-				local bodyPosition = Instance.new("BodyPosition")
-				bodyPosition.Name = "RagdollBP2"
-				bodyPosition.D = 1500
-				bodyPosition.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-				bodyPosition.Position = Vector3.new(0, 100000, 0)
-				bodyPosition.Parent = main
-			end
+		local ragdollBG = main:FindFirstChild("RagdollBG2")
+		if not ragdollBG then
+			ragdollBG = Instance.new("BodyGyro")
+			ragdollBG.Name = "RagdollBG2"
+			ragdollBG.Parent = main
+		end
+		ragdollBG.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+		ragdollBG.P = 100000
+		ragdollBG.D = 1000
+		ragdollBG.CFrame = CFrame.identity
 
-			local ragdollBP = main:FindFirstChild("RagdollBP2")
-			if ragdollBP then
-				ragdollBP.MaxForce = Vector3.zero
-			end
+		local now3 = tick()
+		local toggle = -1
 
-			local now3 = tick()
-			local toggle = 1
-
-			while true do
-				soundPart.Position = torso.Position
-				soundPart.Velocity = Vector3.new(0, -10, 0)
-				for _ = 1, 6 do
-					if humanoid.Value or not main.Parent or not soundPart.Parent or not arg.Parent or not torso.Parent or not head:FindFirstChild("PartOwner") then
-						break
-					end
-					toggle = -toggle
-					local targetCf = api2.PredictCFrame2 and api2.PredictCFrame2(torso) or torso.CFrame
-					soundPart.CFrame = targetCf * CFrame.new(0, toggle * 0.35, 0)
-					soundPart.AssemblyLinearVelocity = Vector3.new(0, -250, 0)
-					soundPart.AssemblyAngularVelocity = Vector3.new(toggle * 120, 0, toggle * 120)
-					RunService.Heartbeat:Wait()
-				end
-				if humanoid.Value then
+		while true do
+			for _ = 1, 8 do
+				if humanoid.Value or not main.Parent or not soundPart.Parent or not arg.Parent or not torso.Parent or not head:FindFirstChild("PartOwner") then
 					break
 				end
-				task.wait(0.1)
-				if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5) then
-					continue
-				end
+				toggle = -toggle
+				local targetPos = (api2.PredictCFrame2 and api2.PredictCFrame2(torso) or torso.CFrame).Position
+				local yOffset = toggle > 0 and 1.6 or 0.15
+				local fixedCf = CFrame.new(targetPos + Vector3.new(0, yOffset, 0))
+
+				ragdollRSC:PivotTo(fixedCf)
+				soundPart.CFrame = fixedCf
+				soundPart.AssemblyLinearVelocity = Vector3.new(0, toggle > 0 and 260 or -180, 0)
+				soundPart.AssemblyAngularVelocity = Vector3.zero
+				main.AssemblyAngularVelocity = Vector3.zero
+				RunService.Heartbeat:Wait()
+			end
+			if humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5 then
 				break
 			end
-
-			if ragdollBP and ragdollBP.Parent and soundPart and soundPart.Parent then
-				soundPart.AssemblyLinearVelocity = Vector3.zero
-				soundPart.AssemblyAngularVelocity = Vector3.zero
-				ragdollBP.Position = Vector3.new(0, 100000, 0)
-				ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-			end
-
-			sharedState2.States2.Ragdolling2 = false
-			return humanoid.Value
+			RunService.Heartbeat:Wait()
 		end
+
+		if ragdollBP and ragdollBP.Parent and soundPart and soundPart.Parent then
+			soundPart.AssemblyLinearVelocity = Vector3.zero
+			soundPart.AssemblyAngularVelocity = Vector3.zero
+			main.AssemblyLinearVelocity = Vector3.zero
+			main.AssemblyAngularVelocity = Vector3.zero
+			ragdollBP.Position = Vector3.new(0, 100000, 0)
+			ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		end
+
+		sharedState2.States2.Ragdolling2 = false
+		return humanoid.Value
 	end
+end
+
 
 	api2.RemoveSticky2 = function(arg, arg2)
 		if not arg or not arg.Parent then
