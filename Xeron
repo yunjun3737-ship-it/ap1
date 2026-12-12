@@ -48582,12 +48582,26 @@ do
 		end
 		ragdollRSC.Name = "RagdollRSC2"
 
+		local function forceShowPallet2()
+			for _, child in ipairs(ragdollRSC:GetDescendants()) do
+				if child:IsA("BasePart") then
+					if child.Name ~= "SoundPart" then
+						child.Transparency = 0
+						child.LocalTransparencyModifier = 0
+					end
+				elseif child:IsA("Decal") or child:IsA("Texture") then
+					child.Transparency = 0
+				end
+			end
+		end
+
 		for _, child in pairs(ragdollRSC:GetChildren()) do
 			if child:IsA("BasePart") then
 				child.CanCollide = false
 				child.CanTouch = true
 			end
 		end
+		forceShowPallet2()
 
 		local ragdollBP = main:FindFirstChild("RagdollBP2")
 		if not ragdollBP then
@@ -48619,6 +48633,7 @@ do
 				if humanoid.Value or not main.Parent or not soundPart.Parent or not arg.Parent or not torso.Parent or not head:FindFirstChild("PartOwner") then
 					break
 				end
+				forceShowPallet2()
 				toggle = -toggle
 				local targetPos = (api2.PredictCFrame2 and api2.PredictCFrame2(torso) or torso.CFrame).Position
 				local yOffset = toggle > 0 and 1.6 or 0.15
@@ -48650,7 +48665,6 @@ do
 		return humanoid.Value
 	end
 end
-
 
 	api2.RemoveSticky2 = function(arg, arg2)
 		if not arg or not arg.Parent then
