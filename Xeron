@@ -49607,184 +49607,229 @@ do
 		end
 	end)
 
-	task.spawn(function()
-		local tracked = {}
+		task.spawn(function()
+			local table16 = {}
 
-		local function setRepRoot2(part, val)
-			if not part or not featureState2.EKI2 then
-				return
-			end
-			return sethiddenproperty and pcall(function()
-				sethiddenproperty(part, "PhysicsRepRootPart", val)
-			end)
-		end
-
-		local function cleanupTarget2(plr)
-			if not plr then
-				return
-			end
-			local char, root, hum = api2.Char2(plr)
-			if root then
-				local ap = root:FindFirstChild("KickAP2")
-				local ao = root:FindFirstChild("KickAO2")
-				local weldHRP = root:FindFirstChild("WeldHRP")
-				if ap then
-					ap:Destroy()
-				end
-				if ao then
-					ao:Destroy()
-				end
-				if weldHRP and hum and hum:FindFirstChild("Ragdolled") and hum.Ragdolled.Value then
-					weldHRP.Enabled = true
-				end
-				if api2.IsNetworkOwner2(root) then
-					setRepRoot2(root, nil)
-				end
-			end
-			if char then
-				task.spawn(api2.ToggleMotor6D2, char, true, true)
-				task.spawn(api2.ToggleCollisions2, char, true)
-			end
-		end
-
-		local function getKickPos2(myRoot, idx, total)
-			local yOff = configValues2.NKOffset2
-			if total <= 1 then
-				return myRoot.Position + Vector3.new(0, yOff, 0)
-			end
-			local angle = (math.pi * 2) / total * (idx - 1)
-			return myRoot.Position + Vector3.new(math.cos(angle) * 10, yOff, math.sin(angle) * 10)
-		end
-
-		while task.wait() do
-			if unloaded2 then
-				for k in tracked do
-					cleanupTarget2(k)
-				end
-				return
-			end
-
-			if not featureState2.LoopApplyMethodT2 then
-				for k in tracked do
-					cleanupTarget2(k)
-					tracked[k] = nil
-				end
-				if not api2.WaitForRuntimeToggle2("LoopApplyMethodT2") then
+			local function func21(arg, arg2)
+				if not arg or not featureState2.EKI2 then
 					return
 				end
+
+				return sethiddenproperty and pcall(function()
+					sethiddenproperty(arg, "PhysicsRepRootPart", arg2)
+				end)
 			end
 
-			local loopOn = featureState2.LoopApplyMethodT2
-			local selected = sharedState2.SelectedPlayers2
-			local methods = sharedState2.TargetMethods2
+			local function func22(arg)
+				if not arg then
+					return
+				end
+				local value22, value23, value24 = api2.Char2(arg)
 
-			for k in tracked do
-				if k and (not k.Parent or not methods.Kick or inPlot.Value or not loopOn or not selected[k]) then
-					cleanupTarget2(k)
-					tracked[k] = nil
+				if value23 then
+					local kickAP = value23:FindFirstChild("KickAP2")
+					local kickAO = value23:FindFirstChild("KickAO2")
+					local weldHRP = value23:FindFirstChild("WeldHRP")
+
+					if kickAP then
+						kickAP:Destroy()
+					end
+
+					if kickAO then
+						kickAO:Destroy()
+					end
+
+					if weldHRP and value24 and value24:FindFirstChild("Ragdolled") and value24.Ragdolled.Value then
+						weldHRP.Enabled = true
+					end
+
+					if api2.IsNetworkOwner2(value23) then
+						func21(value23, nil)
+					end
+				end
+
+				if value22 then
+					task.spawn(api2.ToggleMotor6D2, value22, true, true)
+					task.spawn(api2.ToggleCollisions2, value22, true)
 				end
 			end
 
-			if loopOn and methods.Kick and not inPlot.Value then
-				local _, myRoot, myHum = api2.Char2()
-				if myRoot and myHum and myHum.Health > 0 then
-					local list = {}
-					for k in selected do
-						if k and k.Parent and k:IsA("Player") then
-							table.insert(list, k)
-							tracked[k] = true
-						end
+			local function func23(arg, arg2, arg3)
+				local nkOffset = configValues2.NKOffset2
+
+				if arg3 <= 1 then
+					return arg.Position + Vector3.new(0, nkOffset, 0)
+				end
+
+				local num36 = 6.2831853071795862 / arg3 * (arg2 - 1)
+				return arg.Position + Vector3.new(math.cos(num36) * 10, nkOffset, math.sin(num36) * 10)
+			end
+
+			while task.wait() do
+				if unloaded2 then
+					for k in table16, nil, nil do
+						func22(k)
 					end
 
-					if #list > 0 then
-						for i, plr in ipairs(list) do
-							if myRoot and myHum and myHum.Health > 0 and not inPlot.Value then
-								local char, root, hum = api2.Char2(plr)
-								local torso = char and char:FindFirstChild("Torso")
-								if not (root and hum and torso and hum.Health > 0) then
-									cleanupTarget2(plr)
-								else
-									local kickPos = getKickPos2(myRoot, i, #list)
-									local ap = root:FindFirstChild("KickAP2")
-									local ao = root:FindFirstChild("KickAO2")
-									local weldHRP = root:FindFirstChild("WeldHRP")
+					return
+				end
 
-									if not ap or not ao then
-										if ap then
-											ap:Destroy()
-										end
-										if ao then
-											ao:Destroy()
-										end
-										ap = Instance.new("BodyPosition")
-										ap.Name = "KickAP2"
-										ap.D = 200
-										ap.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-										ap.Position = kickPos
-										ap.Parent = root
+				if not featureState2.LoopApplyMethodT2 then
+					for k in table16, nil, nil do
+						func22(k)
+						table16[k] = nil
+					end
 
-										ao = Instance.new("BodyGyro")
-										ao.Name = "KickAO2"
-										ao.D = 200
-										ao.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-										ao.CFrame = CFrame.new()
-										ao.Parent = root
-									end
+					if not api2.WaitForRuntimeToggle2("LoopApplyMethodT2") then
+						return
+					end
+				end
 
-									if weldHRP then
-										weldHRP.Enabled = false
-									end
-									ap.Position = kickPos
+				local loopApplyMethodT = featureState2.LoopApplyMethodT2
+				local selectedPlayers = sharedState2.SelectedPlayers2
+				local targetMethods = sharedState2.TargetMethods2
 
-									local inRange = api2.GetMagnitude2(myRoot, root) <= 33
-									local owned = inRange or api2.SNO2(root)
+				for k in table16, nil, nil do
+					if k and (not k.Parent or not targetMethods.Kick or inPlot.Value or not loopApplyMethodT or not selectedPlayers[k]) then
+						func22(k)
+						table16[k] = nil
+					end
+				end
 
-									if owned then
-										if not inRange then
-											api2.Teleport2(root, kickPos)
-										end
-										api2.Grab2(root)
+				if not (not loopApplyMethodT or not targetMethods.Kick or inPlot.Value) then
+					local value22, value23, value24 = api2.Char2()
 
-										local fastMode = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
-										if fastMode then
-											task.delay(0.09, api2.RNO2, root)
-										elseif configValues2.NKDelayMode2 == "Normal" then
-											task.spawn(function()
-												task.wait()
-												api2.RNO2(root)
-											end)
-										end
+					if value23 and value24 and value24.Health > 0 then
+						local table17 = {}
 
-										if featureState2.RagdollInNK2 then
-											task.spawn(api2.Ragdoll2, char)
-										end
-										if featureState2.DeleteShurInNK2 then
-											task.spawn(api2.RemoveSticky2, char)
-										end
-
-										api2.ToggleCollisions2(char, false)
-										api2.RepositionLimbs2(char, true)
-
-										task.delay(0.6, function()
-											if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[plr] and api2.IsNetworkOwner2(root) then
-												setRepRoot2(root, root)
-											end
-										end)
-									else
-										setRepRoot2(root, nil)
-									end
-								end
+						for k in selectedPlayers, nil, nil do
+							if k and k.Parent and k:IsA("Player") then
+								table.insert(table17, k)
+								table16[k] = true
 							end
 						end
 
-						if configValues2.NKDelayMode2 == "Normal" then
-							task.wait()
+						if #table17 ~= 0 then
+							for i, value25 in ipairs(table17) do
+								if value23 and value24 and value24.Health > 0 and not inPlot.Value then
+									local value26, value27, value28 = api2.Char2(value25)
+									local torso = value26 and value26:FindFirstChild("Torso")
+
+									if not (value27 and value28 and torso and value28.Health > 0) then
+										func22(value25)
+									else
+										local value29 = func23(value23, i, #table17)
+										local kickAP = value27:FindFirstChild("KickAP2")
+										local kickAO = value27:FindFirstChild("KickAO2")
+										local weldHRP = value27:FindFirstChild("WeldHRP")
+
+										if not kickAP or not kickAO then
+											if kickAP then
+												kickAP:Destroy()
+											end
+
+											if kickAO then
+												kickAO:Destroy()
+											end
+
+											kickAP = Instance.new("BodyPosition")
+											local bodyGyro = Instance.new("BodyGyro")
+											kickAP.D = 200
+											kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+											kickAP.Position = value29
+											kickAP.Parent = value27
+											bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+											bodyGyro.D = 200
+											bodyGyro.CFrame = CFrame.new()
+											bodyGyro.Parent = value27
+											kickAP.Name = "KickAP2"
+											bodyGyro.Name = "KickAO2"
+										end
+
+										if weldHRP then
+											weldHRP.Enabled = false
+										end
+
+										kickAP.Position = value29
+										local state12
+
+										if not (api2.GetMagnitude2(value23, value27) > 33) then
+											api2.Grab2(value27)
+											state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+
+											if state12 then
+												task.delay(0.1, api2.RNO2, value27)
+											elseif configValues2.NKDelayMode2 == "Normal" then
+												task.spawn(function()
+													task.wait()
+													api2.RNO2(value27)
+												end)
+											end
+
+											if featureState2.RagdollInNK2 then
+												task.spawn(api2.Ragdoll2, value26)
+											end
+
+											if featureState2.DeleteShurInNK2 then
+												task.spawn(api2.RemoveSticky2, value26)
+											end
+
+											api2.ToggleCollisions2(value26, false)
+											api2.RepositionLimbs2(value26, true)
+
+											task.delay(0.6, function()
+												if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
+													func21(value27, value27)
+												end
+											end)
+										elseif api2.SNO2(value27) then
+											api2.Teleport2(value27, value29)
+											api2.Grab2(value27)
+											state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+
+											if state12 then
+												task.delay(0.1, api2.RNO2, value27)
+											elseif configValues2.NKDelayMode2 == "Normal" then
+												task.spawn(function()
+													task.wait()
+													api2.RNO2(value27)
+												end)
+											end
+
+											if featureState2.RagdollInNK2 then
+												task.spawn(api2.Ragdoll2, value26)
+											end
+
+											if featureState2.DeleteShurInNK2 then
+												task.spawn(api2.RemoveSticky2, value26)
+											end
+
+											api2.ToggleCollisions2(value26, false)
+											api2.RepositionLimbs2(value26, true)
+
+											task.delay(0.6, function()
+												if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
+													func21(value27, value27)
+												end
+											end)
+										else
+											func21(value27, nil)
+										end
+									end
+								end
+							end
+
+							if configValues2.NKDelayMode2 == "Normal" then
+								task.wait()
+							end
 						end
 					end
 				end
 			end
-		end
-	end)
+		end)
+	
+														task.delay(0.09, api2.RNO2, root)
+				
 end
 
 
