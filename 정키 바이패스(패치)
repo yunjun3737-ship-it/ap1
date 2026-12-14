@@ -1,0 +1,131 @@
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local TARGET_DOMAIN = "api.jnkie.com"
+
+local FAKE_JSON = HttpService:JSONEncode({
+    success = true,
+    valid = true,
+    authenticated = true,
+    whitelisted = true,
+    message = "KEY_VALID",
+    status = "VALID",
+    expires_at = 4102444800,
+    remaining = 999999
+})
+
+local OriginalRequest = (syn and syn.request) or request or http_request or (http and http.request)
+if not OriginalRequest then
+    return
+end
+
+local function RandomIP()
+    return string.format("%d.%d.%d.%d", math.random(11, 223), math.random(1, 254), math.random(1, 254), math.random(1, 254))
+end
+
+local function IsVerifyUrl(url)
+    if type(url) ~= "string" then return false end
+    if not string.find(url, TARGET_DOMAIN, 1, true) then return false end
+    return string.find(url, "/whitelist/", 1, true) ~= nil
+        or string.find(url, "/verify", 1, true) ~= nil
+        or string.find(url, "/auth", 1, true) ~= nil
+end
+
+local function IsDeliveryUrl(url)
+    if type(url) ~= "string" then return false end
+    return string.find(url, TARGET_DOMAIN, 1, true) ~= nil
+       and string.find(url, "/delivery/", 1, true) ~= nil
+end
+
+local function TamperedRequest(req)
+    if type(req) == "table" and type(req.Url) == "string" then
+        if IsVerifyUrl(req.Url) then
+            return {
+                Success = true,
+                StatusCode = 200,
+                StatusMessage = "OK",
+                Body = FAKE_JSON,
+                Headers = { ["Content-Type"] = "application/json" }
+            }
+        end
+
+        if IsDeliveryUrl(req.Url) then
+            local modifiedReq = {}
+            for k, v in pairs(req) do
+                modifiedReq[k] = v
+            end
+
+            local headers = {}
+            if type(req.Headers) == "table" then
+                for k, v in pairs(req.Headers) do
+                    headers[k] = v
+                end
+            end
+
+            local ip = RandomIP()
+            headers["X-Forwarded-For"] = ip
+            headers["X-Real-IP"] = ip
+            headers["CF-Connecting-IP"] = ip
+            modifiedReq.Headers = headers
+
+            local res = OriginalRequest(modifiedReq)
+            if type(res) == "table" and type(res.Body) == "string" then
+                res.Body = string.gsub(res.Body, ":Kick%(", ":GetFullName(")
+                res.Body = string.gsub(res.Body, ":kick%(", ":GetFullName(")
+            end
+            return res
+        end
+    end
+
+    return OriginalRequest(req)
+end
+
+local SafeWrappedRequest = newcclosure and newcclosure(TamperedRequest) or TamperedRequest
+
+local function ApplyGlobalSpoof()
+    if syn and syn.request then syn.request = SafeWrappedRequest end
+    if request then request = SafeWrappedRequest end
+    if http_request then http_request = SafeWrappedRequest end
+    if http and http.request then http.request = SafeWrappedRequest end
+    if getgenv then
+        local env = getgenv()
+        env.request = SafeWrappedRequest
+        env.http_request = SafeWrappedRequest
+        if type(env.http) == "table" then
+            env.http.request = SafeWrappedRequest
+        else
+            env.http = setmetatable({}, {
+                __index = function(_, k)
+                    if k == "request" then return SafeWrappedRequest end
+                end,
+                __newindex = function() end
+            })
+        end
+    end
+    if _G then _G.request = SafeWrappedRequest end
+    if shared then shared.request = SafeWrappedRequest end
+end
+
+ApplyGlobalSpoof()
+
+if hookmetamethod and newcclosure and getnamecallmethod then
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        local args = {...}
+
+        if self == LocalPlayer and (method == "Kick" or method == "kick") then
+            return nil
+        end
+
+        if not checkcaller() and (method == "HttpGet" or method == "HttpGetAsync" or method == "HttpPost" or method == "HttpPostAsync") then
+            local url = args[1]
+            if IsVerifyUrl(url) then
+                return FAKE_JSON
+            end
+        end
+
+        return oldNamecall(self, ...)
+    end))
+end
