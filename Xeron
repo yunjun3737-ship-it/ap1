@@ -42226,7 +42226,6 @@ Antis:AddDropdown("AGTDropdown11", {
 	end,
 })
 	 
-			
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42252,8 +42251,7 @@ local featureState = {
 local configValues = {
 	AGType = "Normal",
 	WalkSpeed = 16,
-	SettleFramesAfterRelease = 4,
-	MaxContinuousLockTime = 0.35,
+	SettleFramesAfterRelease = 2,
 }
 
 local sharedState = {
@@ -42266,6 +42264,7 @@ local sharedState = {
 	LastCleanCFrame = nil,
 	CachedParts = {},
 	TouchedToysCache = setmetatable({}, { __mode = "k" }),
+	LastStruggleTick = 0,
 	LimbOffsetsRL = {
 		Head = CFrame.new(0, 1.5, 0),
 		["Left Arm"] = CFrame.new(-1.5, 0, 0),
@@ -42321,8 +42320,12 @@ local function setLock(on, cf)
 		return
 	end
 	if on and cf then
+		lock.ap.Attachment0 = lock.att
 		lock.ap.Position = cf.Position
-		lock.ao.CFrame = cf - cf.Position
+		if lock.ao and lock.ao.Parent then
+			lock.ao.Attachment0 = lock.att
+			lock.ao.CFrame = cf - cf.Position
+		end
 	end
 	lock.ap.Enabled = on
 	if lock.ao and lock.ao.Parent then
@@ -42495,20 +42498,37 @@ api.IsOwnedByMe = function(part)
 	return not isHeld.Value and part.ReceiveAge == 0
 end
 
-api.FireStruggle = function(burstCount, character)
-	local count = burstCount or 1
-	if remotes.Struggle then
-		for _ = 1, count do
-			pcall(function()
-				remotes.Struggle:FireServer()
-			end)
-		end
+api.FireStruggle = function(forceNow, character)
+	local now = tick()
+	if not forceNow and (now - sharedState.LastStruggleTick) < 0.08 then
+		return
 	end
+	sharedState.LastStruggleTick = now
+
+	if remotes.Struggle then
+		pcall(function()
+			remotes.Struggle:FireServer()
+		end)
+	end
+
 	if remotes.DestroyGrabLine and character then
+		local sent = false
 		for _, part in ipairs(sharedState.CachedParts) do
-			if part.Parent and (not api.IsOwnedByMe(part) or part:FindFirstChild("PartOwner") or part.Name == "HumanoidRootPart" or part.Name == "Torso" or part.Name == "Head") then
+			if part.Parent then
+				local owner = part:FindFirstChild("PartOwner")
+				if owner and owner:IsA("StringValue") and owner.Value ~= "" and owner.Value ~= localPlayer.Name then
+					sent = true
+					pcall(function()
+						remotes.DestroyGrabLine:FireServer(part)
+					end)
+				end
+			end
+		end
+		if not sent then
+			local targetPart = character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
+			if targetPart then
 				pcall(function()
-					remotes.DestroyGrabLine:FireServer(part)
+					remotes.DestroyGrabLine:FireServer(targetPart)
 				end)
 			end
 		end
@@ -42626,7 +42646,7 @@ api.SuppressNearbyToyTouch = function(rootPart, enabled)
 	end
 end
 
-api.SnapToCFrame = function(character, rootPart, torso, targetCF)
+api.HoldAtCFrame = function(character, rootPart, torso, targetCF)
 	if not character or not character.Parent or not isFiniteCFrame(targetCF) then
 		return
 	end
@@ -42655,12 +42675,12 @@ api.RecordPreGrabCFrame = function(cf, now)
 	local upright = makeUprightCFrame(cf)
 	local hist = sharedState.PreGrabHistory
 	local last = hist[#hist]
-	if last and (upright.Position - last.CF.Position).Magnitude > 5 and (now - last.Tick) < 0.1 then
+	if last and (upright.Position - last.CF.Position).Magnitude > 4.5 and (now - last.Tick) < 0.12 then
 		return
 	end
 	sharedState.LastCleanCFrame = upright
 	table.insert(hist, { CF = upright, Tick = now })
-	while #hist > 8 do
+	while #hist > 10 do
 		table.remove(hist, 1)
 	end
 end
@@ -42671,11 +42691,11 @@ api.ResolvePreGrabCFrame = function(rootPart, torso)
 	local hist = sharedState.PreGrabHistory
 
 	if #hist > 0 then
-		local chosen = hist[#hist]
+		local chosen = hist[1]
 		for i = #hist, 1, -1 do
 			local item = hist[i]
 			local age = now - item.Tick
-			if age >= 0.04 and age <= 0.35 then
+			if age >= 0.05 and age <= 0.4 then
 				chosen = item
 				break
 			end
@@ -43009,8 +43029,6 @@ api.AntiGrab = function(forcedTrigger)
 
 	local activeTrigger = isHeld.Value or forcedTrigger == true or api.HasExternalPartOwner(value23)
 	if activeTrigger and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
-		api.FireStruggle(6, value23)
-
 		local torso = value23 and value23:FindFirstChild("Torso")
 		if not (value25 and torso) then
 			return
@@ -43025,19 +43043,20 @@ api.AntiGrab = function(forcedTrigger)
 			buildLock(root)
 		end
 
-		value25.RequiresNeck = false
-		value25.AutoRotate = false
-
 		local savedReturnCFrame = api.ResolvePreGrabCFrame(root, torso)
 
 		sharedState.States["Anti Grab"] = true
+		value25.RequiresNeck = false
+		value25.AutoRotate = false
+		value25.PlatformStand = true
 
+		api.FireStruggle(true, value23)
 		api.BoostNetworkControl()
 		api.NeutralizeGrabForces(value23)
 		api.RestoreJoints(value23)
 		api.SuppressNearbyToyTouch(root, true)
 		setLock(true, savedReturnCFrame)
-		api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
+		api.HoldAtCFrame(value23, root, torso, savedReturnCFrame)
 
 		pcall(function()
 			value25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
@@ -43053,13 +43072,10 @@ api.AntiGrab = function(forcedTrigger)
 			task.spawn(api.ExtraEscape)
 		end
 
-		local startedTick = tick()
-		local now3 = startedTick
-		local nextStruggleTick = 0
+		local now3 = tick()
 		local nextRagdollTick = 0
 		local nextBoostTick = 0
 		local settleFrames = 0
-		local lockTimedOut = false
 		local cleanedUp = false
 
 		local renderConn = nil
@@ -43070,9 +43086,6 @@ api.AntiGrab = function(forcedTrigger)
 		descendantConn = value23.DescendantAdded:Connect(function(obj)
 			if isExternalForceObject(obj) then
 				neutralizeSingleForce(obj)
-				api.FireStruggle(3, value23)
-			elseif obj.Name == "PartOwner" and obj:IsA("StringValue") and obj.Value ~= localPlayer.Name then
-				api.FireStruggle(4, value23)
 			elseif obj:IsA("JointInstance") and obj.Name == "WeldHRP" then
 				obj.Enabled = true
 			end
@@ -43101,8 +43114,8 @@ api.AntiGrab = function(forcedTrigger)
 			api.SuppressNearbyToyTouch(root, false)
 
 			if value23 and value23.Parent then
-				if not lockTimedOut and isFiniteCFrame(savedReturnCFrame) then
-					api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
+				if isFiniteCFrame(savedReturnCFrame) then
+					api.HoldAtCFrame(value23, root, torso, savedReturnCFrame)
 				else
 					api.ZeroAllVelocities(value23)
 				end
@@ -43110,10 +43123,9 @@ api.AntiGrab = function(forcedTrigger)
 				api.RestoreJoints(value23)
 			end
 
-			local finalCF = (root and root.Parent and isFiniteCFrame(root.CFrame)) and makeUprightCFrame(root.CFrame) or savedReturnCFrame
 			sharedState.States["Anti Grab"] = false
-			sharedState.LastCleanCFrame = finalCF
-			sharedState.PreGrabHistory = { { CF = finalCF, Tick = tick() } }
+			sharedState.LastCleanCFrame = savedReturnCFrame
+			sharedState.PreGrabHistory = { { CF = savedReturnCFrame, Tick = tick() } }
 
 			if value25 and value25.Parent then
 				pcall(function()
@@ -43122,6 +43134,9 @@ api.AntiGrab = function(forcedTrigger)
 					value25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
 				end)
 
+				value25.PlatformStand = false
+				value25.AutoRotate = true
+
 				if sit then
 					task.delay(0.1, function()
 						if value25 and value25.Parent and not value25.SeatPart then
@@ -43129,9 +43144,9 @@ api.AntiGrab = function(forcedTrigger)
 							value25:ChangeState(Enum.HumanoidStateType.Running)
 						end
 					end)
+				else
+					value25:ChangeState(Enum.HumanoidStateType.GettingUp)
 				end
-
-				value25.AutoRotate = true
 			end
 		end
 
@@ -43140,12 +43155,10 @@ api.AntiGrab = function(forcedTrigger)
 				releaseLockAndCleanup()
 				return
 			end
-			if not lockTimedOut then
-				setLock(true, savedReturnCFrame)
-				api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
-			else
-				setLock(false)
-			end
+			api.NeutralizeGrabForces(value23)
+			api.RestoreJoints(value23)
+			setLock(true, savedReturnCFrame)
+			api.HoldAtCFrame(value23, root, torso, savedReturnCFrame)
 		end)
 
 		heartbeatConn = RunService.Heartbeat:Connect(function()
@@ -43154,50 +43167,34 @@ api.AntiGrab = function(forcedTrigger)
 				return
 			end
 
-			local now4 = tick()
-			local hasOwnerTag = api.HasExternalPartOwner(value23)
-			local stillGrabbed = isHeld.Value or hasOwnerTag
-
-			if stillGrabbed and now4 >= nextStruggleTick then
-				api.FireStruggle(4, value23)
-				nextStruggleTick = now4 + 0.015
-			end
-
-			if now4 >= nextBoostTick then
-				api.BoostNetworkControl()
-				api.SuppressNearbyToyTouch(root, true)
-				nextBoostTick = now4 + 0.08
-			end
-
 			if not featureState.AntiGrab then
 				releaseLockAndCleanup()
 				return
 			end
 
-			if not lockTimedOut and (now4 - startedTick) >= configValues.MaxContinuousLockTime then
-				lockTimedOut = true
-				setLock(false)
-			end
+			local now4 = tick()
+			local hasOwnerTag = api.HasExternalPartOwner(value23)
+			local stillGrabbed = isHeld.Value or hasOwnerTag
 
-			if not lockTimedOut then
-				setLock(true, savedReturnCFrame)
-				api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
-			end
-
-			if not stillGrabbed then
-				if lockTimedOut then
-					lockTimedOut = false
-					setLock(true, savedReturnCFrame)
-					api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
-				end
-
+			if stillGrabbed then
+				settleFrames = 0
+				api.FireStruggle(false, value23)
+			else
 				settleFrames += 1
 				if settleFrames >= configValues.SettleFramesAfterRelease then
 					releaseLockAndCleanup()
+					return
 				end
-			else
-				settleFrames = 0
 			end
+
+			if now4 >= nextBoostTick then
+				api.BoostNetworkControl()
+				api.SuppressNearbyToyTouch(root, true)
+				nextBoostTick = now4 + 0.25
+			end
+
+			setLock(true, savedReturnCFrame)
+			api.HoldAtCFrame(value23, root, torso, savedReturnCFrame)
 		end)
 
 		renderConn = RunService.RenderStepped:Connect(function()
@@ -43207,14 +43204,15 @@ api.AntiGrab = function(forcedTrigger)
 			end
 
 			local now4 = tick()
+			local ragdolled = value25:FindFirstChild("Ragdolled")
 
-			if value24 and not state12 and not state13 and now4 >= nextRagdollTick then
+			if value24 and not state12 and not state13 and ragdolled and ragdolled.Value and now4 >= nextRagdollTick then
 				local ragdollRemote = remotes.RagdollRemote
 				if ragdollRemote then
 					local num38 = sit and 0.11 or 0
 					pcall(ragdollRemote.FireServer, ragdollRemote, value24, num38)
 				end
-				nextRagdollTick = now4 + 0.03
+				nextRagdollTick = now4 + 0.1
 			end
 
 			if state12 and tick() - now3 > 2 then
@@ -43227,10 +43225,8 @@ api.AntiGrab = function(forcedTrigger)
 				value22 = nil
 			end
 
-			if not lockTimedOut then
-				setLock(true, savedReturnCFrame)
-				api.SnapToCFrame(value23, root, torso, savedReturnCFrame)
-			end
+			setLock(true, savedReturnCFrame)
+			api.HoldAtCFrame(value23, root, torso, savedReturnCFrame)
 
 			value25.Sit = sit
 
@@ -43265,14 +43261,14 @@ local function bindCharacterHooks(character)
 	character.DescendantAdded:Connect(function(obj)
 		if obj:IsA("BasePart") then
 			table.insert(sharedState.CachedParts, obj)
-			if obj.Name == "HumanoidRootPart" or obj.Name == "realHrp" then
+			local _, primaryRoot = api.Char()
+			if primaryRoot and obj == primaryRoot then
 				buildLock(obj)
 			end
 		elseif obj.Name == "PartOwner" and obj:IsA("StringValue") then
 			local function onOwnerCheck()
 				if obj.Parent and obj.Value ~= "" and obj.Value ~= localPlayer.Name then
 					if not unloaded and featureState.AntiGrab then
-						api.FireStruggle(6, character)
 						api.AntiGrab(true)
 					end
 				end
@@ -43282,7 +43278,6 @@ local function bindCharacterHooks(character)
 		elseif isExternalForceObject(obj) then
 			if not unloaded and featureState.AntiGrab then
 				neutralizeSingleForce(obj)
-				api.FireStruggle(3, character)
 				api.AntiGrab(true)
 			end
 		end
@@ -43317,7 +43312,7 @@ RunService.Heartbeat:Connect(function()
 	local now = tick()
 	if now >= nextPassiveBoost then
 		api.BoostNetworkControl()
-		nextPassiveBoost = now + 0.15
+		nextPassiveBoost = now + 0.25
 	end
 
 	if sharedState.States.Owning or sharedState.States.Escaping or sharedState.States["Anti Grab"] then
@@ -43339,7 +43334,7 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	if rootPart.AssemblyLinearVelocity.Magnitude < 55 then
+	if rootPart.AssemblyLinearVelocity.Magnitude < 22 then
 		api.RecordPreGrabCFrame(rootPart.CFrame, now)
 	end
 end)
@@ -43364,7 +43359,7 @@ Antis:AddToggle("AntiGrab111", {
 	Tooltip = "실험적인 모드",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
-		local character, rootPart = api.Char()
+		local character, rootPart, humanoid = api.Char()
 		if antiGrab then
 			sharedState.PreGrabHistory = {}
 			if character then
@@ -43381,6 +43376,10 @@ Antis:AddToggle("AntiGrab111", {
 			sharedState.LastCleanCFrame = nil
 			sharedState.States["Anti Grab"] = false
 			setLock(false)
+			if humanoid and humanoid.Parent then
+				humanoid.PlatformStand = false
+				humanoid.AutoRotate = true
+			end
 		end
 	end,
 })
@@ -43401,8 +43400,10 @@ Antis:AddDropdown("AGTDropdown111", {
 		configValues.AGType = agType
 	end,
 })
-		
-	
+			
+
+  
+
 end
 	
 	 
