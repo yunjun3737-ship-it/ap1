@@ -42227,7 +42227,7 @@ Antis:AddDropdown("AGTDropdown11", {
 })
 	 
 
-local Players = game:GetService("Players")
+ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42254,8 +42254,8 @@ local configValues = {
 	AGType = "Normal",
 	WalkSpeed = 16,
 	SessionMemoryWindow = 1.5,
-	RecoveryMinFrames = 12,
-	RecoveryMaxDuration = 0.45,
+	RecoveryMinFrames = 8,
+	RecoveryMaxDuration = 0.35,
 }
 
 local sharedState = {
@@ -42266,6 +42266,7 @@ local sharedState = {
 	ToyAuraReserved = setmetatable({}, { __mode = "k" }),
 	OwnershipVerified = false,
 	SafeHistory = {},
+	LastGroundedCFrame = nil,
 	SessionOriginCFrame = nil,
 	LastAttackEndedTick = 0,
 	LimbOffsetsRL = {
@@ -42280,57 +42281,172 @@ local sharedState = {
 
 local lock = {}
 
-local function buildLock(hrp)
+local function destroyLock()
+	if lock.hrp and lock.hrp.Parent then
+		lock.hrp.Anchored = false
+	end
+	if lock.altRoot and lock.altRoot.Parent then
+		lock.altRoot.Anchored = false
+	end
 	for _, v in pairs(lock) do
-		pcall(function()
-			v:Destroy()
-		end)
+		if typeof(v) == "Instance" and v ~= lock.hrp and v ~= lock.altRoot then
+			pcall(function()
+				v:Destroy()
+			end)
+		end
 	end
 	lock = {}
+end
+
+local function buildLock(hrp, altRoot)
+	destroyLock()
 
 	if not hrp or not hrp.Parent then
 		return
 	end
 
+	pcall(function()
+		hrp.RootPriority = 127
+	end)
+
 	local att = Instance.new("Attachment")
 	att.Name = "_8minAG_Att"
 	att:SetAttribute("_8minAG", true)
+	att:SetAttribute("_AGInternal", true)
 	att.Parent = hrp
 
 	local ap = Instance.new("AlignPosition")
 	ap.Name = "_8minAG_AP"
 	ap:SetAttribute("_8minAG", true)
+	ap:SetAttribute("_AGInternal", true)
 	ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 	ap.Attachment0 = att
 	ap.RigidityEnabled = true
+	ap.ApplyAtCenterOfMass = true
+	ap.MaxForce = math.huge
+	ap.MaxVelocity = math.huge
+	ap.Responsiveness = 200
 	ap.Enabled = false
 	ap.Parent = hrp
 
 	local ao = Instance.new("AlignOrientation")
 	ao.Name = "_8minAG_AO"
 	ao:SetAttribute("_8minAG", true)
+	ao:SetAttribute("_AGInternal", true)
 	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	ao.Attachment0 = att
 	ao.RigidityEnabled = true
+	ao.MaxTorque = math.huge
+	ao.MaxAngularVelocity = math.huge
+	ao.Responsiveness = 200
 	ao.Enabled = false
 	ao.Parent = hrp
 
-	lock.att, lock.ap, lock.ao = att, ap, ao
+	local bp = Instance.new("BodyPosition")
+	bp.Name = "_8minAG_BP"
+	bp:SetAttribute("_8minAG", true)
+	bp:SetAttribute("_AGInternal", true)
+	bp.P = 1e6
+	bp.D = 1e4
+	bp.MaxForce = Vector3.zero
+	bp.Parent = hrp
+
+	local bg = Instance.new("BodyGyro")
+	bg.Name = "_8minAG_BG"
+	bg:SetAttribute("_8minAG", true)
+	bg:SetAttribute("_AGInternal", true)
+	bg.P = 1e6
+	bg.D = 1e4
+	bg.MaxTorque = Vector3.zero
+	bg.Parent = hrp
+
+	lock.hrp = hrp
+	lock.altRoot = (altRoot and altRoot ~= hrp) and altRoot or nil
+	lock.att = att
+	lock.ap = ap
+	lock.ao = ao
+	lock.bp = bp
+	lock.bg = bg
 end
 
-local function setLock(on, cf)
-	if not lock.ap or not lock.ap.Parent then
-		return
-	end
-	if on and cf then
-		lock.ap.Position = cf.Position
-		if lock.ao and lock.ao.Parent then
-			lock.ao.CFrame = cf - cf.Position
+local function setLock(on, cf, hardAnchor)
+	local hrp = lock.hrp
+	if hrp and hrp.Parent then
+		if on then
+			pcall(function()
+				hrp.RootPriority = 127
+			end)
+			if hardAnchor then
+				if not hrp.Anchored then
+					hrp.Anchored = true
+				end
+			end
+			if cf then
+				hrp.CFrame = cf
+			end
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			pcall(function()
+				hrp.Velocity = Vector3.zero
+				hrp.RotVelocity = Vector3.zero
+			end)
+		else
+			if hrp.Anchored then
+				hrp.Anchored = false
+			end
 		end
 	end
-	lock.ap.Enabled = on
+
+	local altRoot = lock.altRoot
+	if altRoot and altRoot.Parent then
+		if on then
+			if hardAnchor and not altRoot.Anchored then
+				altRoot.Anchored = true
+			end
+			if cf then
+				altRoot.CFrame = cf
+			end
+			altRoot.AssemblyLinearVelocity = Vector3.zero
+			altRoot.AssemblyAngularVelocity = Vector3.zero
+		else
+			if altRoot.Anchored then
+				altRoot.Anchored = false
+			end
+		end
+	end
+
+	if lock.ap and lock.ap.Parent then
+		if on and cf then
+			lock.ap.Attachment0 = lock.att
+			lock.ap.Position = cf.Position
+		end
+		lock.ap.Enabled = on
+	end
+
 	if lock.ao and lock.ao.Parent then
+		if on and cf then
+			lock.ao.Attachment0 = lock.att
+			lock.ao.CFrame = cf - cf.Position
+		end
 		lock.ao.Enabled = on
+	end
+
+	if lock.bp and lock.bp.Parent then
+		if on and cf then
+			lock.bp.Position = cf.Position
+			lock.bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		else
+			lock.bp.MaxForce = Vector3.zero
+		end
+	end
+
+	if lock.bg and lock.bg.Parent then
+		if on and cf then
+			lock.bg.CFrame = cf
+			lock.bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+		else
+			lock.bg.MaxTorque = Vector3.zero
+		end
 	end
 end
 
@@ -42406,6 +42522,29 @@ api.Char = function(arg)
 	end
 end
 
+api.GetPrimaryHRP = function(character, fallbackRoot)
+	if not character then
+		return fallbackRoot
+	end
+	return character:FindFirstChild("HumanoidRootPart") or fallbackRoot or character:FindFirstChild("Torso")
+end
+
+api.HasExternalPartOwner = function(character)
+	if not character then
+		return false
+	end
+	for _, name in ipairs({ "HumanoidRootPart", "Torso", "Head" }) do
+		local part = character:FindFirstChild(name)
+		if part then
+			local owner = part:FindFirstChild("PartOwner")
+			if owner and owner:IsA("StringValue") and owner.Value ~= "" and owner.Value ~= localPlayer.Name then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 api.IsOwnedByMe = function(part)
 	if not part or not part:IsA("BasePart") or not part:IsDescendantOf(workspace) then
 		return true
@@ -42461,6 +42600,11 @@ api.ResetVelocity = function(arg)
 	if arg.AssemblyLinearVelocity ~= Vector3.zero then
 		arg.AssemblyLinearVelocity = Vector3.zero
 	end
+
+	pcall(function()
+		arg.Velocity = Vector3.zero
+		arg.RotVelocity = Vector3.zero
+	end)
 
 	return true
 end
@@ -42539,6 +42683,8 @@ api.NeutralizeGrabForces = function(character)
 			or obj:IsA("LinearVelocity")
 			or obj:IsA("VectorForce")
 			or obj:IsA("LineForce")
+			or obj:IsA("Torque")
+			or obj:IsA("AngularVelocity")
 		then
 			if obj.Enabled then
 				obj.Enabled = false
@@ -42547,42 +42693,98 @@ api.NeutralizeGrabForces = function(character)
 	end
 end
 
-api.ForceReturnToCFrame = function(character, rootPart, torso, targetCF, useLock)
+api.EnforceNoRagdoll = function(character, humanoid, disabledSockets)
+	if not character or not humanoid then
+		return
+	end
+
+	if humanoid.PlatformStand then
+		humanoid.PlatformStand = false
+	end
+
+	local ragdolled = humanoid:FindFirstChild("Ragdolled") or character:FindFirstChild("Ragdolled")
+	if ragdolled and ragdolled:IsA("BoolValue") and ragdolled.Value then
+		ragdolled.Value = false
+	end
+
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		for _, v in ipairs(hrp:GetChildren()) do
+			if (v:IsA("Motor6D") or v:IsA("Weld") or v:IsA("WeldConstraint")) and not v.Enabled then
+				v.Enabled = true
+			end
+		end
+	end
+
+	local torso = character:FindFirstChild("Torso")
+	if torso then
+		for _, v in ipairs(torso:GetChildren()) do
+			if v:IsA("Motor6D") and not v.Enabled then
+				v.Enabled = true
+			end
+		end
+	end
+
+	for _, obj in ipairs(character:GetDescendants()) do
+		if obj:IsA("BallSocketConstraint") and obj.Enabled then
+			obj.Enabled = false
+			if disabledSockets then
+				disabledSockets[obj] = true
+			end
+		end
+	end
+
+	local st = humanoid:GetState()
+	if st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Physics then
+		humanoid:ChangeState(Enum.HumanoidStateType.Running)
+	end
+end
+
+api.ForceReturnToCFrame = function(character, hrp, rootPart, torso, targetCF, useLock, hardAnchor, isNoRagdoll)
 	if not character or not character.Parent or not isFiniteCFrame(targetCF) then
 		return
 	end
 
 	api.ResetCharacterVelocity(character)
 
-	pcall(function()
-		character:PivotTo(targetCF)
-	end)
+	if useLock then
+		setLock(true, targetCF, hardAnchor)
+	end
 
-	if rootPart and rootPart.Parent then
+	if hrp and hrp.Parent then
+		hrp.CFrame = targetCF
+	end
+
+	if rootPart and rootPart.Parent and rootPart ~= hrp then
 		rootPart.CFrame = targetCF
 	end
 
-	if torso and torso.Parent and torso ~= rootPart then
-		torso.CFrame = targetCF
-	end
-
-	if useLock then
-		setLock(true, targetCF)
-	end
-
 	local neck = torso and torso:FindFirstChild("Neck")
-	if not neck or not neck.Enabled then
+	local rootJoint = hrp and (hrp:FindFirstChild("RootJoint") or hrp:FindFirstChild("WeldHRP"))
+	local isDetached = (not neck or not neck.Enabled) or (rootJoint and not rootJoint.Enabled)
+
+	if isDetached and not isNoRagdoll then
+		if torso and torso.Parent and torso ~= hrp then
+			torso.CFrame = targetCF
+		end
 		api.ToggleCollisions(character, false)
 		api.RepositionLimbs(character, true, targetCF)
+	elseif not hardAnchor then
+		pcall(function()
+			character:PivotTo(targetCF)
+		end)
 	end
 end
 
-api.RecordSafeCFrame = function(cf, now)
+api.RecordSafeCFrame = function(cf, now, isGrounded)
 	if not isFiniteCFrame(cf) then
 		return
 	end
+	if isGrounded then
+		sharedState.LastGroundedCFrame = cf
+	end
 	local hist = sharedState.SafeHistory
-	table.insert(hist, { CF = cf, Tick = now })
+	table.insert(hist, { CF = cf, Tick = now, Grounded = isGrounded })
 	while #hist > 6 do
 		table.remove(hist, 1)
 	end
@@ -42625,6 +42827,12 @@ api.ResolveOriginCFrame = function(rootPart, torso)
 			else
 				return chosen.CF
 			end
+		end
+	end
+
+	if sharedState.LastGroundedCFrame and isFiniteCFrame(sharedState.LastGroundedCFrame) then
+		if currentCF and (currentCF.Position - sharedState.LastGroundedCFrame.Position).Magnitude > 4 then
+			return sharedState.LastGroundedCFrame
 		end
 	end
 
@@ -42948,28 +43156,48 @@ api.AntiGrab = function(forcedTrigger)
 		return
 	end
 
-	local activeTrigger = isHeld.Value or forcedTrigger == true
+	local value23, value24, value25 = api.Char()
+	local activeTrigger = isHeld.Value or forcedTrigger == true or api.HasExternalPartOwner(value23)
 	if activeTrigger and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
-		api.FireStruggle(3)
+		api.FireStruggle(2)
 
-		local value23, value24, value25 = api.Char()
 		local torso = value23 and value23:FindFirstChild("Torso")
 		if not (value25 and torso) then
 			return
 		end
 
-		local root = value24 or torso
-		local ownerPart = value23:FindFirstChild("HumanoidRootPart") or root
-		if not lock.ap or not lock.ap.Parent or lock.ap.Parent ~= root then
-			buildLock(root)
+		local hrp = api.GetPrimaryHRP(value23, value24)
+		local root = value24 or hrp
+		local ownerPart = hrp or root
+
+		if not lock.ap or not lock.ap.Parent or lock.hrp ~= hrp then
+			buildLock(hrp, root)
 		end
 
 		value25.RequiresNeck = false
 		value25.AutoRotate = false
 
-		local originCF = api.ResolveOriginCFrame(root, torso)
+		local legPart = value23:FindFirstChild("Left Leg") or value23:FindFirstChild("Right Leg")
+		local hipOffset = (hrp.Size.Y * 0.5) + (legPart and legPart.Size.Y or 2) + value25.HipHeight
+
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Exclude
+		rayParams.FilterDescendantsInstances = { value23, toysFolder }
+		pcall(function()
+			rayParams.RespectCanCollide = true
+		end)
+
+		local originCF = api.ResolveOriginCFrame(hrp, torso)
 		if not isFiniteCFrame(originCF) then
-			originCF = torso.CFrame
+			originCF = hrp.CFrame
+		end
+
+		local initGround = workspace:Raycast(originCF.Position + Vector3.new(0, 2, 0), Vector3.new(0, -150, 0), rayParams)
+		if not initGround and sharedState.LastGroundedCFrame and isFiniteCFrame(sharedState.LastGroundedCFrame) then
+			originCF = sharedState.LastGroundedCFrame
+		elseif initGround and (originCF.Position.Y - (initGround.Position.Y + hipOffset)) > 6 then
+			local groundedPos = Vector3.new(originCF.Position.X, initGround.Position.Y + hipOffset, originCF.Position.Z)
+			originCF = CFrame.lookAt(groundedPos, groundedPos + safeFlatUnit(originCF.LookVector))
 		end
 
 		local position = originCF.Position
@@ -42978,6 +43206,11 @@ api.AntiGrab = function(forcedTrigger)
 
 		sharedState.SessionOriginCFrame = currentTargetCFrame
 		sharedState.States["Anti Grab"] = true
+
+		local state12 = configValues.AGType == "Escapes Anything, but buggy"
+		local sit = configValues.AGType == "Anti-Kill"
+		local state13 = configValues.AGType == "No Ragdoll"
+		local disabledSockets = {}
 
 		api.BoostNetworkControl(value23)
 		api.ApplyHeavyPhysics(value23, true)
@@ -42989,12 +43222,11 @@ api.AntiGrab = function(forcedTrigger)
 			value25:SetStateEnabled(Enum.HumanoidStateType.Physics, false)
 		end)
 
-		setLock(true, currentTargetCFrame)
-		api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, true)
+		if state13 then
+			api.EnforceNoRagdoll(value23, value25, disabledSockets)
+		end
 
-		local state12 = configValues.AGType == "Escapes Anything, but buggy"
-		local sit = configValues.AGType == "Anti-Kill"
-		local state13 = configValues.AGType == "No Ragdoll"
+		api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, true, true, state13)
 
 		if state12 then
 			task.spawn(api.ExtraEscape)
@@ -43027,10 +43259,11 @@ api.AntiGrab = function(forcedTrigger)
 				or obj:IsA("LinearVelocity")
 				or obj:IsA("VectorForce")
 				or obj:IsA("LineForce")
+				or obj:IsA("Torque")
+				or obj:IsA("AngularVelocity")
 			then
 				api.NeutralizeGrabForces(value23)
-				api.FireStruggle(2)
-				api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, true)
+				api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, true, true, state13)
 			end
 		end)
 
@@ -43058,11 +43291,19 @@ api.AntiGrab = function(forcedTrigger)
 			sharedState.States["Anti Grab"] = false
 			sharedState.LastAttackEndedTick = tick()
 			sharedState.SessionOriginCFrame = currentTargetCFrame
-			sharedState.SafeHistory = { { CF = currentTargetCFrame, Tick = tick() } }
+			sharedState.SafeHistory = { { CF = currentTargetCFrame, Tick = tick(), Grounded = true } }
+
+			for socket in pairs(disabledSockets) do
+				if socket and socket.Parent then
+					socket.Enabled = true
+				end
+			end
 
 			if value23 and value23.Parent then
-				api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, false)
+				api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, false, false, state13)
+				api.ToggleCollisions(value23, true, false, false)
 				api.ApplyHeavyPhysics(value23, false)
+				api.ResetCharacterVelocity(value23)
 			end
 
 			if value25 and value25.Parent then
@@ -43072,6 +43313,9 @@ api.AntiGrab = function(forcedTrigger)
 					value25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
 				end)
 
+				value25.PlatformStand = false
+				value25.AutoRotate = true
+
 				if sit then
 					task.delay(0.1, function()
 						if value25 and value25.Parent and not value25.SeatPart then
@@ -43079,9 +43323,9 @@ api.AntiGrab = function(forcedTrigger)
 							value25:ChangeState(Enum.HumanoidStateType.Running)
 						end
 					end)
+				elseif state13 then
+					value25:ChangeState(Enum.HumanoidStateType.Running)
 				end
-
-				value25.AutoRotate = true
 			end
 		end
 
@@ -43092,7 +43336,10 @@ api.AntiGrab = function(forcedTrigger)
 			end
 			api.ApplyHeavyPhysics(value23, true)
 			api.NeutralizeGrabForces(value23)
-			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, true)
+			if state13 then
+				api.EnforceNoRagdoll(value23, value25, disabledSockets)
+			end
+			api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, true, true, state13)
 		end)
 
 		heartbeatConn = RunService.Heartbeat:Connect(function()
@@ -43103,31 +43350,36 @@ api.AntiGrab = function(forcedTrigger)
 
 			local now4 = tick()
 			local owned = api.IsOwnedByMe(ownerPart)
-			local distError = (root.Position - currentTargetCFrame.Position).Magnitude
+			local hasOwnerTag = api.HasExternalPartOwner(value23)
+			local distError = (hrp.Position - currentTargetCFrame.Position).Magnitude
 
-			if (isHeld.Value or not owned or distError > 2.0) and now4 >= nextStruggleTick then
-				api.FireStruggle(owned and 1 or 2)
-				nextStruggleTick = now4 + 0.015
+			if (isHeld.Value or hasOwnerTag or not owned or distError > 2.0) and now4 >= nextStruggleTick then
+				api.FireStruggle(1)
+				nextStruggleTick = now4 + 0.03
 			end
 
 			if now4 >= nextBoostTick then
 				api.BoostNetworkControl(value23)
-				nextBoostTick = now4 + 0.1
+				nextBoostTick = now4 + 0.15
 			end
 
-			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, true)
+			if state13 then
+				api.EnforceNoRagdoll(value23, value25, disabledSockets)
+			end
+
+			api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, true, true, state13)
 
 			if not featureState.AntiGrab then
 				cleanup()
 				return
 			end
 
-			if not isHeld.Value then
+			if not isHeld.Value and not hasOwnerTag then
 				if not releaseStartedAt then
 					releaseStartedAt = now4
 				end
 
-				local postError = (root.Position - currentTargetCFrame.Position).Magnitude
+				local postError = (hrp.Position - currentTargetCFrame.Position).Magnitude
 				local elapsed = now4 - releaseStartedAt
 
 				if owned and postError <= 0.75 then
@@ -43138,7 +43390,7 @@ api.AntiGrab = function(forcedTrigger)
 
 				if settledFrames >= configValues.RecoveryMinFrames or (owned and elapsed >= configValues.RecoveryMaxDuration) then
 					cleanup()
-				elseif elapsed >= 1.2 then
+				elseif elapsed >= 1.0 then
 					cleanup()
 				end
 			else
@@ -43153,6 +43405,7 @@ api.AntiGrab = function(forcedTrigger)
 				return
 			end
 
+			local dt = math.min(deltaTime, 0.05)
 			local now4 = tick()
 
 			if value24 and not state12 and not state13 and now4 >= nextRagdollTick then
@@ -43161,7 +43414,7 @@ api.AntiGrab = function(forcedTrigger)
 					local num38 = sit and 0.11 or 0
 					pcall(ragdollRemote.FireServer, ragdollRemote, value24, num38)
 				end
-				nextRagdollTick = now4 + 0.033333333333333333
+				nextRagdollTick = now4 + 0.05
 			end
 
 			if state12 and tick() - now3 > 2 then
@@ -43179,7 +43432,19 @@ api.AntiGrab = function(forcedTrigger)
 			end
 
 			if moveDirection.Magnitude > 0 then
-				position += moveDirection * walkSpeed * deltaTime
+				local flatMove = Vector3.new(moveDirection.X, 0, moveDirection.Z)
+				if flatMove.Magnitude > 0.001 then
+					position += flatMove.Unit * walkSpeed * dt
+				end
+			end
+
+			local groundRay = workspace:Raycast(position + Vector3.new(0, 3, 0), Vector3.new(0, -(3 + hipOffset + 12), 0), rayParams)
+			if groundRay then
+				local targetY = groundRay.Position.Y + hipOffset
+				position = Vector3.new(position.X, targetY, position.Z)
+				sharedState.LastGroundedCFrame = CFrame.lookAt(position, position + unit)
+			elseif sharedState.LastGroundedCFrame and isFiniteCFrame(sharedState.LastGroundedCFrame) then
+				position = Vector3.new(position.X, sharedState.LastGroundedCFrame.Position.Y, position.Z)
 			end
 
 			local lookInput = moveDirection
@@ -43189,7 +43454,7 @@ api.AntiGrab = function(forcedTrigger)
 
 			local vector = Vector3.new(lookInput.X, 0, lookInput.Z)
 			if vector.Magnitude > 0.001 then
-				local blended = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1))
+				local blended = unit:Lerp(vector.Unit, math.min(dt * 12, 1))
 				unit = safeFlatUnit(blended, vector.Unit)
 			end
 
@@ -43204,7 +43469,11 @@ api.AntiGrab = function(forcedTrigger)
 				sharedState.SessionOriginCFrame = currentTargetCFrame
 			end
 
-			api.ForceReturnToCFrame(value23, root, torso, currentTargetCFrame, true)
+			if state13 then
+				api.EnforceNoRagdoll(value23, value25, disabledSockets)
+			end
+
+			api.ForceReturnToCFrame(value23, hrp, root, torso, currentTargetCFrame, true, true, state13)
 
 			value25.Sit = sit
 
@@ -43222,15 +43491,16 @@ api.AntiGrab = function(forcedTrigger)
 end
 
 if localPlayer.Character then
-	local _, initRoot = api.Char()
-	if initRoot then
-		buildLock(initRoot)
+	local initChar, initRoot = api.Char()
+	local initHrp = api.GetPrimaryHRP(initChar, initRoot)
+	if initHrp then
+		buildLock(initHrp, initRoot)
 	end
 end
 
 RunService.Heartbeat:Connect(function()
 	if unloaded or not featureState.AntiGrab then
-		if lock.ap and lock.ap.Enabled then
+		if (lock.ap and lock.ap.Enabled) or (lock.hrp and lock.hrp.Parent and lock.hrp.Anchored) then
 			setLock(false)
 		end
 		return
@@ -43238,7 +43508,7 @@ RunService.Heartbeat:Connect(function()
 
 	local character, rootPart, humanoid = api.Char()
 	if not character or not rootPart or not humanoid or humanoid.Health <= 0 then
-		if lock.ap and lock.ap.Enabled then
+		if (lock.ap and lock.ap.Enabled) or (lock.hrp and lock.hrp.Parent and lock.hrp.Anchored) then
 			setLock(false)
 		end
 		return
@@ -43248,23 +43518,25 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 
-	if lock.ap and lock.ap.Enabled then
+	if (lock.ap and lock.ap.Enabled) or (lock.hrp and lock.hrp.Parent and lock.hrp.Anchored) then
 		setLock(false)
 	end
 
-	local ownerPart = character:FindFirstChild("HumanoidRootPart") or rootPart
+	local ownerPart = api.GetPrimaryHRP(character, rootPart)
 	local owned = api.IsOwnedByMe(ownerPart)
+	local hasOwnerTag = api.HasExternalPartOwner(character)
 	local seated = humanoid.SeatPart ~= nil
 	local now = tick()
 
-	if isHeld.Value or (sharedState.OwnershipVerified and not owned and not seated) then
+	if isHeld.Value or hasOwnerTag or (sharedState.OwnershipVerified and not owned and not seated) then
 		api.AntiGrab(true)
 		return
 	end
 
-	if owned and not isHeld.Value then
+	if owned and not isHeld.Value and not hasOwnerTag then
 		sharedState.OwnershipVerified = true
-		api.RecordSafeCFrame(rootPart.CFrame, now)
+		local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+		api.RecordSafeCFrame(ownerPart.CFrame, now, grounded)
 		if humanoid.MoveDirection.Magnitude > 0.1 and (now - sharedState.LastAttackEndedTick) > 0.35 then
 			sharedState.SessionOriginCFrame = nil
 		end
@@ -43274,13 +43546,15 @@ end)
 localPlayer.CharacterAdded:Connect(function(char)
 	sharedState.OwnershipVerified = false
 	sharedState.SafeHistory = {}
+	sharedState.LastGroundedCFrame = nil
 	sharedState.SessionOriginCFrame = nil
 	sharedState.LastAttackEndedTick = 0
 	sharedState.States["Anti Grab"] = false
-	setLock(false)
-	local hrp = char:FindFirstChild("realHrp") or char:WaitForChild("HumanoidRootPart", 5)
+	destroyLock()
+	local hrp = char:WaitForChild("HumanoidRootPart", 5)
+	local altRoot = char:FindFirstChild("realHrp")
 	if hrp then
-		buildLock(hrp)
+		buildLock(hrp, altRoot)
 	end
 end)
 
@@ -43288,21 +43562,24 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 	api.AntiGrab(false)
 end)
 
-Antis:AddToggle("AntiGrab11D", {
+Antis:AddToggle("AntiGrab11q", {
 	Text = "안티 그랩",
 	Default = false,
 	Tooltip = "현재 가장 빠른 반응속도를 가진 안티그랩",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
-		local character, rootPart = api.Char()
+		local character, rootPart, humanoid = api.Char()
 		if antiGrab then
 			sharedState.OwnershipVerified = false
 			sharedState.SafeHistory = {}
-			if character and rootPart and isFiniteCFrame(rootPart.CFrame) then
-				if not lock.ap or not lock.ap.Parent or lock.ap.Parent ~= rootPart then
-					buildLock(rootPart)
+			if character and rootPart then
+				local hrp = api.GetPrimaryHRP(character, rootPart)
+				if hrp and isFiniteCFrame(hrp.CFrame) then
+					if not lock.ap or not lock.ap.Parent or lock.hrp ~= hrp then
+						buildLock(hrp, rootPart)
+					end
+					api.RecordSafeCFrame(hrp.CFrame, tick(), humanoid and humanoid.FloorMaterial ~= Enum.Material.Air)
 				end
-				api.RecordSafeCFrame(rootPart.CFrame, tick())
 			end
 			api.AntiGrab(false)
 		else
@@ -43316,7 +43593,7 @@ Antis:AddToggle("AntiGrab11D", {
 	end,
 })
 
-Antis:AddDropdown("AGTDropdown11D", {
+Antis:AddDropdown("AGTDropdown11aq", {
 	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
 	ValueImages = {
 		["Normal"] = "shield",
@@ -43332,9 +43609,7 @@ Antis:AddDropdown("AGTDropdown11D", {
 		configValues.AGType = agType
 	end,
 })
-
-
-  
+ 
 
 end
 	
