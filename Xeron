@@ -48327,17 +48327,29 @@ end
 	return true
 end
 ]]
+local function fireBlobGrabOnly2(targetPart)
+	if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
+		return false
+	end
+	local blob, grabRE = getActiveBlobmanRemotes2()
+	local leftDetector = blob and blob:FindFirstChild("LeftDetector")
+	local leftWeld = leftDetector and leftDetector:FindFirstChild("LeftWeld")
+	if not grabRE or not leftDetector or not leftWeld then
+		return false
+	end
+	leftWeld.Enabled = false
+	grabRE:FireServer(leftDetector, targetPart, leftWeld)
+	return true
+end
+
 local function fireBlobReleaseOnly2()
 	local blob, _, _, releaseRE = getActiveBlobmanRemotes2()
-	if not blob or not releaseRE then
+	local leftDetector = blob and blob:FindFirstChild("LeftDetector")
+	local leftWeld = leftDetector and leftDetector:FindFirstChild("LeftWeld")
+	if not releaseRE or not leftDetector or not leftWeld then
 		return false
 	end
-	local rightDetector = blob:FindFirstChild("RightDetector")
-	local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
-	if not rightDetector or not rightWeld then
-		return false
-	end
-	releaseRE:FireServer(rightWeld)
+	releaseRE:FireServer(leftWeld)
 	return true
 end
 
@@ -50450,7 +50462,7 @@ end
 				local state12
 				local acquired = false
 
-				if isSeatlessKickMode2() then
+								if isSeatlessKickMode2() then
 					if api2.GetMagnitude2(value23, value27) > 33 then
 						if api2.SNO2(value27) then
 							api2.Teleport2(value27, value29)
@@ -50463,6 +50475,27 @@ end
 						else
 							func21(value27, nil)
 						end
+					else
+						api2.ResetVelocity2(value27)
+						api2.Teleport2(value27, value29)
+						api2.RNO2(value27)
+						task.wait(0.01)
+						fireBlobGrabOnly2(value27)
+						task.wait()
+						fireBlobReleaseOnly2()
+						acquired = true
+					end
+				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+					api2.Grab2(value27)
+					acquired = true
+				elseif api2.SNO2(value27) then
+					api2.Teleport2(value27, value29)
+					api2.Grab2(value27)
+					acquired = true
+				else
+					func21(value27, nil)
+				end
+
 					else
 						api2.Teleport2(value27, value29)
 						fireBlobGrabOnly2(value27)
