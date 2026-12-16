@@ -48300,59 +48300,38 @@ do
 	end
 
 	local function isSeatlessKickMode2()
-		return configValues2.KickMode2 == "Seatless"
+	return configValues2.KickMode2 == "Seatless"
+end
+
+local function fireSeatlessSelected2(targetPart)
+	if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
+		return false
+	end
+	local blob, grabRE, _, releaseRE = getActiveBlobmanRemotes2()
+	if not blob or not grabRE or not releaseRE then
+		return false
+	end
+	local rightDetector = blob:FindFirstChild("RightDetector")
+	local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
+	if not rightDetector or not rightWeld then
+		return false
 	end
 
-	local function fireBlobGrabOwner2(targetPart, restorePos)
-		if typeof(targetPart) ~= "Instance" or not targetPart:IsA("BasePart") then
-			return false
-		end
-		local blob, grabRE, _, releaseRE = getActiveBlobmanRemotes2()
-		if not blob or not grabRE or not releaseRE then
-			return false
-		end
-		local rightDetector = blob:FindFirstChild("RightDetector")
-		local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
-		if not rightDetector or not rightWeld then
-			return false
-		end
-		local targetModel = targetPart:FindFirstAncestorOfClass("Model")
-		local targetPlayer = targetModel and Players:GetPlayerFromCharacter(targetModel)
-		local myChar = localPlayer.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		local targetRoot = (targetPlayer and targetModel and targetModel:FindFirstChild("HumanoidRootPart")) or targetPart
-		local targetTorso = (targetPlayer and targetModel and targetModel:FindFirstChild("Torso")) or targetRoot
-
-		if targetPlayer and targetPlayer ~= localPlayer and myRoot and targetRoot and targetTorso then
-			if restorePos == nil then
-				restorePos = true
-			end
-			if targetRoot.AssemblyRootPart and not targetRoot:IsGrounded() and targetRoot.AssemblyRootPart.ReceiveAge == 0 then
-				if _G.BlobConverterLastCF and restorePos then
-					myRoot.CFrame = _G.BlobConverterLastCF
-					_G.BlobConverterLastCF = nil
-				end
-				return true
-			end
-			local dist = (targetTorso.Position - myRoot.Position).Magnitude
-			if dist >= 30 then
-				if restorePos and not _G.BlobConverterLastCF then
-					_G.BlobConverterLastCF = myRoot.CFrame
-				end
-				myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetTorso)) * CFrame.new(0, 10, 0)
-				myRoot.AssemblyLinearVelocity = Vector3.zero
-			end
-			grabRE:FireServer(rightDetector, targetRoot, rightWeld)
-			task.wait()
-			releaseRE:FireServer(rightWeld)
-			return true
-		end
-
-		grabRE:FireServer(rightDetector, targetPart, rightWeld)
-		task.wait()
-		releaseRE:FireServer(rightWeld)
-		return true
+	local myChar = localPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if myRoot and (targetPart.Position - myRoot.Position).Magnitude >= 30 then
+		myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetPart)) * CFrame.new(0, 10, 0)
+		myRoot.AssemblyLinearVelocity = Vector3.zero
 	end
+
+	api2.Grab2(targetPart)
+	task.wait()
+	grabRE:FireServer(rightDetector, targetPart, rightWeld)
+	task.wait()
+	releaseRE:FireServer(rightWeld)
+	return true
+end
+
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
@@ -50455,59 +50434,60 @@ end
 										bodyGyro.Name = "KickAO2"
 									end
 
-									if weldHRP then
-										weldHRP.Enabled = false
-									end
+													if weldHRP then
+					weldHRP.Enabled = false
+				end
 
-									kickAP.Position = value29
-									local state12
+				kickAP.Position = value29
+				local state12
+				local acquired = false
 
-									local acquired = false
-									if isSeatlessKickMode2() then
-										acquired = fireBlobGrabOwner2(value27, true)
-									elseif not (api2.GetMagnitude2(value23, value27) > 33) then
-										api2.Grab2(value27)
-										acquired = true
-									elseif api2.SNO2(value27) then
-										api2.Teleport2(value27, value29)
-										api2.Grab2(value27)
-										acquired = true
-									else
-										func21(value27, nil)
-									end
+				if isSeatlessKickMode2() then
+					acquired = fireSeatlessSelected2(value27)
+				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+					api2.Grab2(value27)
+					acquired = true
+				elseif api2.SNO2(value27) then
+					api2.Teleport2(value27, value29)
+					api2.Grab2(value27)
+					acquired = true
+				else
+					func21(value27, nil)
+				end
 
-									if acquired then
-										if isSeatlessKickMode2() then
-											api2.Teleport2(value27, value29)
-										end
-										state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+				if acquired then
+					if isSeatlessKickMode2() then
+						api2.Teleport2(value27, value29)
+					end
+					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
 
-										if state12 then
-											task.delay(0.1, api2.RNO2, value27)
-										elseif configValues2.NKDelayMode2 == "Normal" then
-											task.spawn(function()
-												task.wait()
-												api2.RNO2(value27)
-											end)
-										end
+					if state12 then
+						task.delay(0.1, api2.RNO2, value27)
+					elseif configValues2.NKDelayMode2 == "Normal" then
+						task.spawn(function()
+							task.wait()
+							api2.RNO2(value27)
+						end)
+					end
 
-										if featureState2.RagdollInNK2 then
-											task.spawn(api2.Ragdoll2, value26)
-										end
+					if featureState2.RagdollInNK2 then
+						task.spawn(api2.Ragdoll2, value26)
+					end
 
-										if featureState2.DeleteShurInNK2 then
-											task.spawn(api2.RemoveSticky2, value26)
-										end
+					if featureState2.DeleteShurInNK2 then
+						task.spawn(api2.RemoveSticky2, value26)
+					end
 
-										api2.ToggleCollisions2(value26, false)
-										api2.RepositionLimbs2(value26, true)
+					api2.ToggleCollisions2(value26, false)
+					api2.RepositionLimbs2(value26, true)
 
-										task.delay(0.6, function()
-											if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
-												func21(value27, value27)
-											end
-										end)
-									end
+					task.delay(0.6, function()
+						if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
+							func21(value27, value27)
+						end
+					end)
+				end
+
 								end
 							end
 						end
@@ -50594,7 +50574,7 @@ do
 	kickDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Kick" } })
 	kickDepBox2:AddDivider("킥 세팅")
 
-	kickDepBox2:AddDropdown("KickMode2", {
+		kickDepBox2:AddDropdown("KickMode2", {
 		Values = { "NormalSetOwner", "Seatless" },
 		ValueImages = {
 			NormalSetOwner = "hand",
@@ -50607,6 +50587,7 @@ do
 			configValues2.KickMode2 = kickMode
 		end,
 	})
+
 
 	kickDepBox2:AddDropdown("NKDelayConf2", {
 		Values = { "Normal", "Faster but worse" },
