@@ -39600,14 +39600,28 @@ Antis:AddToggle("InvisibleSeatlessBlob", {
 
 
 
+				
 				local _blobmanRunning = false
 local _blobmanDestroyConn = nil
 local AutoSeatlessBlobmanId = 0
 local BlobmanV2 = nil
 
+local function getSeatlessToyFolder()
+	if SpawnedInToysFolder then
+		return SpawnedInToysFolder
+	end
+	if typeof(u112) == "Instance" then
+		return u112
+	end
+	local lp = game:GetService("Players").LocalPlayer
+	return lp and workspace:FindFirstChild(lp.Name .. "SpawnedInToys")
+end
+
 local function getSeatlessAnchorCFrame()
 	local root = _G.UniversalPlayerRoot
-		or (LocalPlayer and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
+		or (game:GetService("Players").LocalPlayer
+			and game:GetService("Players").LocalPlayer.Character
+			and game:GetService("Players").LocalPlayer.Character:FindFirstChild("HumanoidRootPart"))
 	if not root or not root:IsA("BasePart") then
 		return nil
 	end
@@ -39630,10 +39644,14 @@ GetBlobmanV2 = function()
 	_blobmanRunning = true
 
 	local ok, result2 = pcall(function()
+		local folder = getSeatlessToyFolder()
+
 		if not CheckBlobman(BlobmanV2) then
-			for _, child in pairs(u112:GetChildren()) do
-				if child.Name == "CreatureBlobman" and child ~= gucci_toy then
-					BlobmanV2 = child
+			if folder then
+				for _, child in pairs(folder:GetChildren()) do
+					if child.Name == "CreatureBlobman" and child ~= gucci_toy then
+						BlobmanV2 = child
+					end
 				end
 			end
 
@@ -39671,7 +39689,7 @@ GetBlobmanV2 = function()
 								_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
 								_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
 
-								if not v164 then
+								if not v164 and v134 then
 									v134:FireServer(_G.UniversalPlayerRoot, math.huge)
 									v164 = true
 								end
@@ -39681,7 +39699,9 @@ GetBlobmanV2 = function()
 								end
 
 								VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
-								fireproximityprompt(VehicleSeat.ProximityPrompt)
+								if VehicleSeat:FindFirstChild("ProximityPrompt") then
+									fireproximityprompt(VehicleSeat.ProximityPrompt)
+								end
 								_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
 
 								continue
@@ -39691,7 +39711,7 @@ GetBlobmanV2 = function()
 							_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
 							_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
 
-							if not v164 then
+							if not v164 and v134 then
 								v134:FireServer(_G.UniversalPlayerRoot, math.huge)
 								v164 = true
 							end
@@ -39701,7 +39721,9 @@ GetBlobmanV2 = function()
 							end
 
 							VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
-							fireproximityprompt(VehicleSeat.ProximityPrompt)
+							if VehicleSeat:FindFirstChild("ProximityPrompt") then
+								fireproximityprompt(VehicleSeat.ProximityPrompt)
+							end
 							_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
 
 							continue
@@ -39739,6 +39761,7 @@ GetBlobmanV2 = function()
 						TextLabel.Name = "ToyType"
 						TextLabel.Position = UDim2.new(0, 0, 0, 0)
 						TextLabel.Size = UDim2.new(1, 0, 1, 0)
+						TextLabel.BackgroundTransparency = 1
 						TextLabel.Text = "Seatless"
 						TextLabel.TextColor3 = Color3.new(1, 1, 1)
 						TextLabel.TextSize = 14
@@ -39776,6 +39799,7 @@ GetBlobmanV2 = function()
 							TextLabel.Name = "ToyType"
 							TextLabel.Position = UDim2.new(0, 0, 0, 0)
 							TextLabel.Size = UDim2.new(1, 0, 1, 0)
+							TextLabel.BackgroundTransparency = 1
 							TextLabel.Text = "Seatless"
 							TextLabel.TextColor3 = Color3.new(1, 1, 1)
 							TextLabel.TextSize = 14
@@ -39813,7 +39837,8 @@ GetBlobmanV2 = function()
 	return nil
 end
 
-	Antis:AddToggle("AutoSeatlessBl28obman", {
+local function createAutoSeatlessToggle(targetGroupbox)
+	targetGroupbox:AddToggle("AutoSeatlessBlobman", {
 		Text = "Auto Seatless Blobman",
 		Default = false,
 		Callback = function(val)
@@ -39834,6 +39859,7 @@ end
 			end
 		end,
 	})
+
 
 
 	
