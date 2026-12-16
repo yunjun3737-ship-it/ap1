@@ -50459,93 +50459,77 @@ end
 					weldHRP.Enabled = false
 				end
 				kickAP.Position = value29
-				local state12
-				local acquired = false
+local state12
+local acquired = false
 
-								if isSeatlessKickMode2() then
-					if api2.GetMagnitude2(value23, value27) > 33 then
-						if api2.SNO2(value27) then
-							api2.Teleport2(value27, value29)
-							api2.Grab2(value27)
-							task.wait()
-							fireBlobGrabOnly2(value27)
-							task.wait()
-							fireBlobReleaseOnly2()
-							acquired = true
-						else
-							func21(value27, nil)
-						end
-					else
-						api2.ResetVelocity2(value27)
-						api2.Teleport2(value27, value29)
-						api2.RNO2(value27)
-						task.wait(0.01)
-						fireBlobGrabOnly2(value27)
-						task.wait()
-						fireBlobReleaseOnly2()
-						acquired = true
-					end
-				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
-					api2.Grab2(value27)
-					acquired = true
-				elseif api2.SNO2(value27) then
-					api2.Teleport2(value27, value29)
-					api2.Grab2(value27)
-					acquired = true
-				else
-					func21(value27, nil)
-				end
+if isSeatlessKickMode2() then
+	if api2.GetMagnitude2(value23, value27) > 33 then
+		if api2.SNO2(value27) then
+			api2.Teleport2(value27, value29)
+			api2.Grab2(value27)
+			task.wait()
+			fireBlobGrabOnly2(value27)
+			task.wait()
+			fireBlobReleaseOnly2()
+			acquired = true
+		else
+			func21(value27, nil)
+		end
+	else
+		api2.ResetVelocity2(value27)
+		api2.Teleport2(value27, value29)
+		api2.RNO2(value27)
+		task.wait(0.01)
+		fireBlobGrabOnly2(value27)
+		task.wait()
+		fireBlobReleaseOnly2()
+		acquired = true
+	end
+elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+	api2.Grab2(value27)
+	acquired = true
+elseif api2.SNO2(value27) then
+	api2.Teleport2(value27, value29)
+	api2.Grab2(value27)
+	acquired = true
+else
+	func21(value27, nil)
+end
 
-					else
-						api2.Teleport2(value27, value29)
-						fireBlobGrabOnly2(value27)
-						task.wait()
-						fireBlobReleaseOnly2()
-						acquired = true
-					end
-				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
-					api2.Grab2(value27)
-					acquired = true
-				elseif api2.SNO2(value27) then
-					api2.Teleport2(value27, value29)
-					api2.Grab2(value27)
-					acquired = true
-				else
-					func21(value27, nil)
-				end
+if acquired then
+	if isSeatlessKickMode2() then
+		api2.ResetVelocity2(value27)
+		api2.Teleport2(value27, value29)
+	end
+	state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
 
-				if acquired then
-					if isSeatlessKickMode2() then
-						api2.ResetVelocity2(value27)
-						api2.Teleport2(value27, value29)
-					end
-					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+	if state12 then
+		task.delay(0.1, api2.RNO2, value27)
+	elseif configValues2.NKDelayMode2 == "Normal" then
+		task.spawn(function()
+			task.wait()
+			api2.RNO2(value27)
+		end)
+	end
 
-					if state12 then
-						task.delay(0.1, api2.RNO2, value27)
-					elseif configValues2.NKDelayMode2 == "Normal" then
-						task.spawn(function()
-							task.wait()
-							api2.RNO2(value27)
-						end)
-					end
+	if featureState2.RagdollInNK2 then
+		task.spawn(api2.Ragdoll2, value26)
+	end
 
-					if featureState2.RagdollInNK2 then
-						task.spawn(api2.Ragdoll2, value26)
-					end
+	if featureState2.DeleteShurInNK2 then
+		task.spawn(api2.RemoveSticky2, value26)
+	end
 
-					if featureState2.DeleteShurInNK2 then
-						task.spawn(api2.RemoveSticky2, value26)
-					end
+	api2.ToggleCollisions2(value26, false)
+	api2.RepositionLimbs2(value26, true)
 
-					api2.ToggleCollisions2(value26, false)
-					api2.RepositionLimbs2(value26, true)
+	task.delay(0.6, function()
+		if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
+			func21(value27, value27)
+		end
+	end)
+end
 
-					task.delay(0.6, function()
-						if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
-							func21(value27, value27)
-						end
-					end)
 				end
 								end
 							end
