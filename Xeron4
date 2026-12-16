@@ -48328,6 +48328,7 @@ end
 end
 ]]
 local function fireBlobGrabOnly2(targetPart)
+local function fireBlobGrabOnly2(targetPart)
 	if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
 		return false
 	end
@@ -48337,10 +48338,10 @@ local function fireBlobGrabOnly2(targetPart)
 	if not grabRE or not leftDetector or not leftWeld then
 		return false
 	end
-	leftWeld.Enabled = false
 	grabRE:FireServer(leftDetector, targetPart, leftWeld)
 	return true
 end
+
 
 local function fireBlobReleaseOnly2()
 	local blob, _, _, releaseRE = getActiveBlobmanRemotes2()
@@ -50462,19 +50463,35 @@ end
 local state12
 local acquired = false
 
-if isSeatlessKickMode2() then
-	if api2.GetMagnitude2(value23, value27) > 33 then
-		if api2.SNO2(value27) then
-			api2.Teleport2(value27, value29)
-			api2.Grab2(value27)
-			task.wait()
-			fireBlobGrabOnly2(value27)
-			task.wait()
-			fireBlobReleaseOnly2()
-			acquired = true
-		else
-			func21(value27, nil)
-		end
+				if isSeatlessKickMode2() then
+					if api2.GetMagnitude2(value23, value27) > 33 then
+						if api2.SNO2(value27) then
+							api2.Teleport2(value27, value29)
+							api2.Grab2(value27)
+							task.wait()
+							fireBlobGrabOnly2(value27)
+							acquired = true
+						else
+							func21(value27, nil)
+						end
+					else
+						api2.ResetVelocity2(value27)
+						api2.Teleport2(value27, value29)
+						task.wait(0.01)
+						fireBlobGrabOnly2(value27)
+						acquired = true
+					end
+				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+					api2.Grab2(value27)
+					acquired = true
+				elseif api2.SNO2(value27) then
+					api2.Teleport2(value27, value29)
+					api2.Grab2(value27)
+					acquired = true
+				else
+					func21(value27, nil)
+				end
+
 	else
 		api2.ResetVelocity2(value27)
 		api2.Teleport2(value27, value29)
