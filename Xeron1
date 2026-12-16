@@ -48308,9 +48308,16 @@ local function fireBlobGrabOnly2(targetPart)
 		return false
 	end
 	local blob, grabRE = getActiveBlobmanRemotes2()
-	if not blob or not grabRE then
+	local rightDetector = blob and blob:FindFirstChild("RightDetector")
+	local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
+	if not grabRE or not rightDetector or not rightWeld then
 		return false
 	end
+	rightWeld.Enabled = false
+	grabRE:FireServer(rightDetector, targetPart, rightWeld)
+	return true
+end
+
 	local rightDetector = blob:FindFirstChild("RightDetector")
 	local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
 	if not rightDetector or not rightWeld then
@@ -50468,7 +50475,11 @@ end
 				end
 
 				if acquired then
-					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+	if isSeatlessKickMode2() then
+		api2.ResetVelocity2(value27)
+		api2.Teleport2(value27, value29)
+	end
+	state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
 
 					if state12 then
 						task.delay(0.1, api2.RNO2, value27)
