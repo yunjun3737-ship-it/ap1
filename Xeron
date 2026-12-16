@@ -48965,57 +48965,74 @@ do
 	end
 
 	
-		api2.Ragdoll2 = function(arg)
-					if not arg or not arg.Parent or sharedState.States.Ragdolling then
-						return
-					end
-					local head = arg:FindFirstChild("Head")
-					local torso = head and arg:FindFirstChild("Torso")
-					local humanoid = torso and arg:FindFirstChild("Humanoid")
-					humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
+					api2.Ragdoll2 = function(arg)
+	if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
+		return
+	end
+	local head = arg:FindFirstChild("Head")
+	local torso = head and arg:FindFirstChild("Torso")
+	local humanoid = torso and arg:FindFirstChild("Humanoid")
+	humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
 
-					if humanoid and humanoid.Value == false then
-						sharedState.States.Ragdolling = true
-						local ragdollRSC = toysFolder:FindFirstChild("RagdollRSC") or api.SpawnToy("PalletLightBrown")
-						local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
-						local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
-						if not main or not api.SNO(soundPart) then
-							sharedState.States.Ragdolling = false
-							return api.DestroyToy(ragdollRSC)
-						end
-						ragdollRSC.Name = "RagdollRSC"
+	if humanoid and humanoid.Value == false then
+		sharedState2.States2.Ragdolling2 = true
+		local ragdollRSC = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
+		local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
+		local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
+		if not main or not api2.SNO2(soundPart) then
+			sharedState2.States2.Ragdolling2 = false
+			return api2.DestroyToy2(ragdollRSC)
+		end
+		ragdollRSC.Name = "RagdollRSC2"
 
-						for _, child in pairs(ragdollRSC:GetChildren()) do
-							if child:IsA("BasePart") then
-								child.CanCollide = false
-							end
-						end
+		for _, child in pairs(ragdollRSC:GetChildren()) do
+			if child:IsA("BasePart") then
+				child.CanCollide = false
+				child.CanTouch = true
+			end
+		end
 
-						if not main:FindFirstChild("RagdollBP") then
-							local bodyPosition = Instance.new("BodyPosition")
-							bodyPosition.Name = "RagdollBP"
-							bodyPosition.D = 1500
-							bodyPosition.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-							bodyPosition.Position = Vector3.new(0, 100000, 0)
-							bodyPosition.Parent = main
-						end
+		if not main:FindFirstChild("RagdollBP2") then
+			local bodyPosition = Instance.new("BodyPosition")
+			bodyPosition.Name = "RagdollBP2"
+			bodyPosition.D = 1500
+			bodyPosition.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+			bodyPosition.Position = Vector3.new(0, 100000, 0)
+			bodyPosition.Parent = main
+		end
 
-						local now3 = tick()
+		local ragdollBP = main:FindFirstChild("RagdollBP2")
+		if ragdollBP then
+			ragdollBP.MaxForce = Vector3.zero
+		end
 
-						while true do
-							soundPart.Position = torso.Position
-							soundPart.Velocity = Vector3.new(0, -10, 0)
-							task.wait()
-							if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5) then
-								continue
-							end
-							break
-						end
+		local now3 = tick()
 
-						sharedState.States.Ragdolling = false
-						return humanoid.Value
-					end
-				end
+		while true do
+			soundPart.Position = torso.Position
+			soundPart.Velocity = Vector3.new(0, -10, 0)
+			if humanoid.Value then
+				break
+			end
+			task.wait()
+			if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 5) then
+				continue
+			end
+			break
+		end
+
+		if ragdollBP and ragdollBP.Parent and soundPart and soundPart.Parent then
+			soundPart.AssemblyLinearVelocity = Vector3.zero
+			soundPart.AssemblyAngularVelocity = Vector3.zero
+			ragdollBP.Position = Vector3.new(0, 100000, 0)
+			ragdollBP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+		end
+
+		sharedState2.States2.Ragdolling2 = false
+		return humanoid.Value
+	end
+end
+
 
 	api2.RemoveSticky2 = function(arg, arg2)
 		if not arg or not arg.Parent then
