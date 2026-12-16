@@ -48074,6 +48074,145 @@ do
 			end)
 		end
 	end
+PS = game:GetService("Players")
+W = game:GetService("Workspace")
+RS = game:GetService("ReplicatedStorage")
+StatsService = game:GetService("Stats")
+
+LocalPlayer = PS.LocalPlayer
+GrabEvents = RS:WaitForChild("GrabEvents")
+SetNetworkOwnerRE = GrabEvents:WaitForChild("SetNetworkOwner")
+
+_G.BlobmanConverter = true
+
+GetPingMs = function()
+	return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+end
+
+PredictTargetPos = function(part)
+	vel = part.AssemblyLinearVelocity
+	if vel.Magnitude < 2 then
+		return part.Position
+	end
+	dt = (GetPingMs() or 0) / 1000 * 0.8 + 0.05
+	return part.Position + vel * dt + Vector3.new(0, -W.Gravity * 0.5, 0) * dt * dt * 0.5
+end
+
+IsValidBlobman = function(model)
+	return typeof(model) == "Instance"
+		and model.Name == "CreatureBlobman"
+		and model.Parent ~= nil
+		and model:FindFirstChild("VehicleSeat") ~= nil
+		and model:FindFirstChild("LeftDetector") ~= nil
+		and model:FindFirstChild("RightDetector") ~= nil
+end
+
+GetActiveBlobmanRemotes = function()
+	char = LocalPlayer.Character
+	hum = char and char:FindFirstChildOfClass("Humanoid")
+	seatParent = hum and hum.SeatPart and hum.SeatPart.Parent
+
+	if IsValidBlobman(BlobmanV2) and hum and hum.Health > 0 then
+		scriptObj = BlobmanV2:FindFirstChild("BlobmanSeatAndOwnerScript")
+		if scriptObj then
+			return BlobmanV2, scriptObj.CreatureGrab, scriptObj.CreatureDrop, scriptObj.CreatureRelease
+		end
+	end
+
+	if tostring(seatParent) == "CreatureBlobman" and seatParent:FindFirstChild("BlobmanSeatAndOwnerScript") then
+		scriptObj = seatParent.BlobmanSeatAndOwnerScript
+		return seatParent, scriptObj.CreatureGrab, scriptObj.CreatureDrop, scriptObj.CreatureRelease
+	end
+
+	return nil
+end
+
+IsPartNetworkOwner = function(part)
+	if part and part.AssemblyRootPart then
+		return not part:IsGrounded() and part.AssemblyRootPart.ReceiveAge == 0
+	end
+	return false
+end
+
+ConvertSetOwnerToBlobman = function(targetPart, restorePos)
+	if typeof(targetPart) ~= "Instance" or not targetPart:IsA("BasePart") then
+		return false
+	end
+
+	targetModel = targetPart:FindFirstAncestorOfClass("Model")
+	targetPlayer = targetModel and PS:GetPlayerFromCharacter(targetModel)
+	if not targetPlayer or targetPlayer == LocalPlayer then
+		return false
+	end
+
+	if restorePos == nil then
+		restorePos = true
+	end
+
+	myChar = LocalPlayer.Character
+	myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	targetRoot = targetModel:FindFirstChild("HumanoidRootPart") or targetPart
+	targetTorso = targetModel:FindFirstChild("Torso") or targetRoot
+
+	if not myRoot or not targetRoot then
+		return false
+	end
+
+	blob, grabRE, _, releaseRE = GetActiveBlobmanRemotes()
+	if not blob or not grabRE or not releaseRE then
+		return false
+	end
+
+	rightDetector = blob:FindFirstChild("RightDetector")
+	rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
+	if not rightDetector or not rightWeld then
+		return false
+	end
+
+	if IsPartNetworkOwner(targetRoot) then
+		if _G.BlobConverterLastCF and restorePos then
+			myRoot.CFrame = _G.BlobConverterLastCF
+			_G.BlobConverterLastCF = nil
+		end
+		return true
+	end
+
+	dist = (targetTorso.Position - myRoot.Position).Magnitude
+	if dist >= 30 then
+		if restorePos and not _G.BlobConverterLastCF then
+			_G.BlobConverterLastCF = myRoot.CFrame
+		end
+		myRoot.CFrame = CFrame.new(PredictTargetPos(targetTorso)) * CFrame.new(0, 10, 0)
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		return false
+	end
+
+	grabRE:FireServer(rightDetector, targetRoot, rightWeld)
+	task.wait()
+	releaseRE:FireServer(rightWeld)
+	return true
+end
+
+if hookmetamethod and not _G.BlobmanSetOwnerHooked then
+	_G.BlobmanSetOwnerHooked = true
+	oldNamecall = nil
+	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+		method = getnamecallmethod()
+		if _G.BlobmanConverter and self == SetNetworkOwnerRE and method == "FireServer" and not checkcaller() then
+			args = { ... }
+			targetPart = args[1]
+			if typeof(targetPart) == "Instance" and targetPart:IsA("BasePart") then
+				targetModel = targetPart:FindFirstAncestorOfClass("Model")
+				targetPlayer = targetModel and PS:GetPlayerFromCharacter(targetModel)
+				if targetPlayer and targetPlayer ~= LocalPlayer then
+					task.spawn(ConvertSetOwnerToBlobman, targetPart, true)
+					return nil
+				end
+			end
+		end
+		return oldNamecall(self, ...)
+	end))
+end
 
 	local function updateToysFolder2()
 		if inOwnedPlot.Value then
@@ -50003,145 +50142,7 @@ end
 		end
 	end)
 
-PS = game:GetService("Players")
-W = game:GetService("Workspace")
-RS = game:GetService("ReplicatedStorage")
-StatsService = game:GetService("Stats")
 
-LocalPlayer = PS.LocalPlayer
-GrabEvents = RS:WaitForChild("GrabEvents")
-SetNetworkOwnerRE = GrabEvents:WaitForChild("SetNetworkOwner")
-
-_G.BlobmanConverter = true
-
-GetPingMs = function()
-	return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
-end
-
-PredictTargetPos = function(part)
-	vel = part.AssemblyLinearVelocity
-	if vel.Magnitude < 2 then
-		return part.Position
-	end
-	dt = (GetPingMs() or 0) / 1000 * 0.8 + 0.05
-	return part.Position + vel * dt + Vector3.new(0, -W.Gravity * 0.5, 0) * dt * dt * 0.5
-end
-
-IsValidBlobman = function(model)
-	return typeof(model) == "Instance"
-		and model.Name == "CreatureBlobman"
-		and model.Parent ~= nil
-		and model:FindFirstChild("VehicleSeat") ~= nil
-		and model:FindFirstChild("LeftDetector") ~= nil
-		and model:FindFirstChild("RightDetector") ~= nil
-end
-
-GetActiveBlobmanRemotes = function()
-	char = LocalPlayer.Character
-	hum = char and char:FindFirstChildOfClass("Humanoid")
-	seatParent = hum and hum.SeatPart and hum.SeatPart.Parent
-
-	if IsValidBlobman(BlobmanV2) and hum and hum.Health > 0 then
-		scriptObj = BlobmanV2:FindFirstChild("BlobmanSeatAndOwnerScript")
-		if scriptObj then
-			return BlobmanV2, scriptObj.CreatureGrab, scriptObj.CreatureDrop, scriptObj.CreatureRelease
-		end
-	end
-
-	if tostring(seatParent) == "CreatureBlobman" and seatParent:FindFirstChild("BlobmanSeatAndOwnerScript") then
-		scriptObj = seatParent.BlobmanSeatAndOwnerScript
-		return seatParent, scriptObj.CreatureGrab, scriptObj.CreatureDrop, scriptObj.CreatureRelease
-	end
-
-	return nil
-end
-
-IsPartNetworkOwner = function(part)
-	if part and part.AssemblyRootPart then
-		return not part:IsGrounded() and part.AssemblyRootPart.ReceiveAge == 0
-	end
-	return false
-end
-
-ConvertSetOwnerToBlobman = function(targetPart, restorePos)
-	if typeof(targetPart) ~= "Instance" or not targetPart:IsA("BasePart") then
-		return false
-	end
-
-	targetModel = targetPart:FindFirstAncestorOfClass("Model")
-	targetPlayer = targetModel and PS:GetPlayerFromCharacter(targetModel)
-	if not targetPlayer or targetPlayer == LocalPlayer then
-		return false
-	end
-
-	if restorePos == nil then
-		restorePos = true
-	end
-
-	myChar = LocalPlayer.Character
-	myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-	targetRoot = targetModel:FindFirstChild("HumanoidRootPart") or targetPart
-	targetTorso = targetModel:FindFirstChild("Torso") or targetRoot
-
-	if not myRoot or not targetRoot then
-		return false
-	end
-
-	blob, grabRE, _, releaseRE = GetActiveBlobmanRemotes()
-	if not blob or not grabRE or not releaseRE then
-		return false
-	end
-
-	rightDetector = blob:FindFirstChild("RightDetector")
-	rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
-	if not rightDetector or not rightWeld then
-		return false
-	end
-
-	if IsPartNetworkOwner(targetRoot) then
-		if _G.BlobConverterLastCF and restorePos then
-			myRoot.CFrame = _G.BlobConverterLastCF
-			_G.BlobConverterLastCF = nil
-		end
-		return true
-	end
-
-	dist = (targetTorso.Position - myRoot.Position).Magnitude
-	if dist >= 30 then
-		if restorePos and not _G.BlobConverterLastCF then
-			_G.BlobConverterLastCF = myRoot.CFrame
-		end
-		myRoot.CFrame = CFrame.new(PredictTargetPos(targetTorso)) * CFrame.new(0, 10, 0)
-		myRoot.AssemblyLinearVelocity = Vector3.zero
-		return false
-	end
-
-	grabRE:FireServer(rightDetector, targetRoot, rightWeld)
-	task.wait()
-	releaseRE:FireServer(rightWeld)
-	return true
-end
-
-if hookmetamethod and not _G.BlobmanSetOwnerHooked then
-	_G.BlobmanSetOwnerHooked = true
-	oldNamecall = nil
-	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-		method = getnamecallmethod()
-		if _G.BlobmanConverter and self == SetNetworkOwnerRE and method == "FireServer" and not checkcaller() then
-			args = { ... }
-			targetPart = args[1]
-			if typeof(targetPart) == "Instance" and targetPart:IsA("BasePart") then
-				targetModel = targetPart:FindFirstAncestorOfClass("Model")
-				targetPlayer = targetModel and PS:GetPlayerFromCharacter(targetModel)
-				if targetPlayer and targetPlayer ~= LocalPlayer then
-					task.spawn(ConvertSetOwnerToBlobman, targetPart, true)
-					return nil
-				end
-			end
-		end
-		return oldNamecall(self, ...)
-	end))
-end
 
 
 		task.spawn(function()
