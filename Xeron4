@@ -39464,6 +39464,47 @@ Antis:AddToggle("AutoSeatlessBlobman", {
 })
 
 		
+_G.HideSeatlessBlobmanLocal = false
+local seatlessHideConn = nil
+
+local function applyLocalSeatlessVisibility(hidden)
+	if seatlessHideConn then
+		seatlessHideConn:Disconnect()
+		seatlessHideConn = nil
+	end
+
+	local blob = BlobmanV2
+	if not blob or not blob.Parent then
+		return
+	end
+
+	local function setPartHidden(part, isHidden)
+		if part and part:IsA("BasePart") then
+			part.LocalTransparencyModifier = isHidden and 1 or 0
+		end
+	end
+
+	for _, desc in ipairs(blob:GetDescendants()) do
+		setPartHidden(desc, hidden)
+	end
+
+	if hidden then
+		seatlessHideConn = blob.DescendantAdded:Connect(function(desc)
+			if _G.HideSeatlessBlobmanLocal then
+				setPartHidden(desc, true)
+			end
+		end)
+	end
+end
+
+Antis:AddToggle("HideSeatlessBlobmanLocal", {
+	Text = "Hide Seatless Blobman",
+	Default = false,
+	Callback = function(state)
+		_G.HideSeatlessBlobmanLocal = state
+		applyLocalSeatlessVisibility(state)
+	end,
+})
 
 	
        Antis:AddDivider("안티 그랩 계열")
@@ -49772,13 +49813,13 @@ end
 					if api2.GetMagnitude2(value23, value27) > 33 then
 						if api2.SNO2(value27) then
 							api2.Teleport2(value27, value29)
-							for i = 0, 5 do
+							for i = 1, 5 do
 								if api2.IsNetworkOwner2(value27) then
 									api2.Teleport2(value27, value29)
 									task.wait(0.0025)
 								end
 							end
-							for i = 0, 5 do
+							for i = 1, 5 do
 								api2.RNO2(value27)
 								task.wait(0.0025)
 							end
@@ -49789,13 +49830,13 @@ end
 							func21(value27, nil)
 						end
 					else
-						for i = 0, 5 do
+						for i = 1, 5 do
 							if api2.IsNetworkOwner2(value27) then
 								api2.Teleport2(value27, value29)
 								task.wait(0.0025)
 							end
 						end
-						for i = 0, 5 do
+						for i = 1, 5 do
 							api2.RNO2(value27)
 							task.wait(0.0025)
 						end
