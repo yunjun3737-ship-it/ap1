@@ -48968,7 +48968,6 @@ do
 	if not arg or not arg.Parent or sharedState2.States2.Ragdolling2 then
 		return
 	end
-
 	local head = arg:FindFirstChild("Head")
 	local torso = head and arg:FindFirstChild("Torso")
 	local humanoid = torso and arg:FindFirstChild("Humanoid")
@@ -48976,24 +48975,30 @@ do
 
 	if humanoid and humanoid.Value == false then
 		sharedState2.States2.Ragdolling2 = true
-
 		local ragdollRSC = toysFolder2:FindFirstChild("RagdollRSC2") or api2.SpawnToy2("PalletLightBrown")
 		local soundPart = ragdollRSC and ragdollRSC:WaitForChild("SoundPart", 0.5)
 		local main = soundPart and ragdollRSC:WaitForChild("Main", 0.5)
-
 		if not main or not api2.SNO2(soundPart) then
 			sharedState2.States2.Ragdolling2 = false
 			return api2.DestroyToy2(ragdollRSC)
 		end
-
 		ragdollRSC.Name = "RagdollRSC2"
 
 		for _, child in pairs(ragdollRSC:GetChildren()) do
 			if child:IsA("BasePart") then
 				child.CanCollide = false
 				child.CanTouch = true
+				-- child.LocalTransparencyModifier = 1
 			end
 		end
+
+		-- for _, desc in ipairs(ragdollRSC:GetDescendants()) do
+		-- 	if desc:IsA("BasePart") or desc:IsA("Decal") or desc:IsA("Texture") then
+		-- 		desc.LocalTransparencyModifier = 1
+		-- 	elseif desc:IsA("ParticleEmitter") or desc:IsA("Trail") or desc:IsA("Beam") or desc:IsA("SurfaceGui") or desc:IsA("BillboardGui") then
+		-- 		desc.Enabled = false
+		-- 	end
+		-- end
 
 		if not main:FindFirstChild("RagdollBP2") then
 			local bodyPosition = Instance.new("BodyPosition")
@@ -49005,30 +49010,22 @@ do
 		end
 
 		local ragdollBP = main:FindFirstChild("RagdollBP2")
-
 		if ragdollBP then
 			ragdollBP.MaxForce = Vector3.zero
 		end
 
+		local now3 = tick()
+
 		while true do
 			soundPart.Position = torso.Position
 			soundPart.Velocity = Vector3.new(0, -10, 0)
-
 			if humanoid.Value then
 				break
 			end
-
-			task.wait()
-
-			if not (
-				humanoid.Value
-				or not main.Parent
-				or not arg.Parent
-				or not head:FindFirstChild("PartOwner")
-			) then
+			task.wait(0.1)
+			if not (humanoid.Value or not main.Parent or not arg.Parent or not head:FindFirstChild("PartOwner") or tick() - now3 > 0.5) then
 				continue
 			end
-
 			break
 		end
 
@@ -49043,6 +49040,7 @@ do
 		return humanoid.Value
 	end
 end
+
 					
 
 	api2.RemoveSticky2 = function(arg, arg2)
