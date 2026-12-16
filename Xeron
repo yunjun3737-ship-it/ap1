@@ -48380,28 +48380,32 @@ do
 		return api2.SNO2(targetPart, timeout, checkFn, spoofCf)
 	end
 
-	_G.BlobmanConverter = true
+	_G.BlobmanConverter = false
 
-	if hookmetamethod and not _G.BlobmanSetOwnerHooked then
-		_G.BlobmanSetOwnerHooked = true
-		local oldNamecall
-		oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-			local method = getnamecallmethod()
-			if _G.BlobmanConverter and not isSeatlessKickMode2() and self == remotes2.SetNetworkOwner and method == "FireServer" and not checkcaller() then
-				local args = { ... }
-				local targetPart = args[1]
-				if typeof(targetPart) == "Instance" and targetPart:IsA("BasePart") then
-					local targetModel = targetPart:FindFirstAncestorOfClass("Model")
-					local targetPlayer = targetModel and Players:GetPlayerFromCharacter(targetModel)
-					if targetPlayer and targetPlayer ~= localPlayer then
-						task.spawn(convertSetOwnerToBlobman2, targetPart, true)
-						return nil
-					end
+if hookmetamethod and not _G.BlobmanSetOwnerHooked then
+	_G.BlobmanSetOwnerHooked = true
+	local oldNamecall
+	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+		if not _G.BlobmanConverter or not isSeatlessKickMode2() then
+			return oldNamecall(self, ...)
+		end
+		local method = getnamecallmethod()
+		if self == remotes2.SetNetworkOwner and method == "FireServer" and not checkcaller() then
+			local args = { ... }
+			local targetPart = args[1]
+			if typeof(targetPart) == "Instance" and targetPart:IsA("BasePart") then
+				local targetModel = targetPart.FindFirstAncestorOfClass(targetPart, "Model")
+				local targetPlayer = targetModel and Players.GetPlayerFromCharacter(Players, targetModel)
+				if targetPlayer and targetPlayer ~= localPlayer then
+					task.spawn(convertSetOwnerToBlobman2, targetPart, true)
+					return nil
 				end
 			end
-			return oldNamecall(self, ...)
-		end))
-	end
+		end
+		return oldNamecall(self, ...)
+	end))
+end
+
 
 	local function updateToysFolder2()
 		if inOwnedPlot.Value then
@@ -50645,15 +50649,16 @@ do
 			featureState2.EKI2 = eki
 		end,
 	})
-
 	kickDepBox2:AddToggle("InvisibleTeleportation", {
 		Text = "보이지 않는 TP",
 		Default = false,
 		Tooltip = "긴 셀프 텔레포트를 짧은 스텝으로 분할하여 서버가 한 번의 큰 점프 대신 정상적인 움직임을 볼 수 있도록 합니다.",
 		Callback = function(invisibleTeleportation)
-			featureState.InvisibleTeleportation = invisibleTeleportation
+			featureState2.InvisibleTeleportation2 = invisibleTeleportation
 		end,
 	})
+
+
 
 	kickDepBox2:AddSlider("HeightNK2", {
 		Text = "킥 높이",
