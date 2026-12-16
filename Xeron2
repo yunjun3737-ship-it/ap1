@@ -48303,12 +48303,12 @@ do
 	return configValues2.KickMode2 == "Seatless"
 end
 
-local function fireSeatlessSelected2(targetPart)
+local function fireBlobGrabOnly2(targetPart)
 	if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
 		return false
 	end
-	local blob, grabRE, _, releaseRE = getActiveBlobmanRemotes2()
-	if not blob or not grabRE or not releaseRE then
+	local blob, grabRE = getActiveBlobmanRemotes2()
+	if not blob or not grabRE then
 		return false
 	end
 	local rightDetector = blob:FindFirstChild("RightDetector")
@@ -48316,18 +48316,20 @@ local function fireSeatlessSelected2(targetPart)
 	if not rightDetector or not rightWeld then
 		return false
 	end
-
-	local myChar = localPlayer.Character
-	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-	if myRoot and (targetPart.Position - myRoot.Position).Magnitude >= 30 then
-		myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetPart)) * CFrame.new(0, 10, 0)
-		myRoot.AssemblyLinearVelocity = Vector3.zero
-	end
-
-	api2.Grab2(targetPart)
-	task.wait()
 	grabRE:FireServer(rightDetector, targetPart, rightWeld)
-	task.wait()
+	return true
+end
+
+local function fireBlobReleaseOnly2()
+	local blob, _, _, releaseRE = getActiveBlobmanRemotes2()
+	if not blob or not releaseRE then
+		return false
+	end
+	local rightDetector = blob:FindFirstChild("RightDetector")
+	local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
+	if not rightDetector or not rightWeld then
+		return false
+	end
 	releaseRE:FireServer(rightWeld)
 	return true
 end
@@ -50434,7 +50436,7 @@ end
 										bodyGyro.Name = "KickAO2"
 									end
 
-													if weldHRP then
+																	if weldHRP then
 					weldHRP.Enabled = false
 				end
 
@@ -50442,23 +50444,30 @@ end
 				local state12
 				local acquired = false
 
-				if isSeatlessKickMode2() then
-					acquired = fireSeatlessSelected2(value27)
-				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+				if not (api2.GetMagnitude2(value23, value27) > 33) then
 					api2.Grab2(value27)
+					if isSeatlessKickMode2() then
+						task.wait()
+						fireBlobGrabOnly2(value27)
+						task.wait()
+						fireBlobReleaseOnly2()
+					end
 					acquired = true
 				elseif api2.SNO2(value27) then
 					api2.Teleport2(value27, value29)
 					api2.Grab2(value27)
+					if isSeatlessKickMode2() then
+						task.wait()
+						fireBlobGrabOnly2(value27)
+						task.wait()
+						fireBlobReleaseOnly2()
+					end
 					acquired = true
 				else
 					func21(value27, nil)
 				end
 
 				if acquired then
-					if isSeatlessKickMode2() then
-						api2.Teleport2(value27, value29)
-					end
 					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
 
 					if state12 then
@@ -50487,6 +50496,7 @@ end
 						end
 					end)
 				end
+
 
 								end
 							end
