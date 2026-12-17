@@ -47551,7 +47551,7 @@ do
 		return nil
 	end
 
-	local function convertSetOwnerToBlobman2(targetPart, restorePos)
+		local function convertSetOwnerToBlobman2(targetPart, restorePos)
 		if typeof(targetPart) ~= "Instance" or not targetPart:IsA("BasePart") then
 			return false
 		end
@@ -47562,7 +47562,31 @@ do
 			return false
 		end
 
-				if restorePos and not _G.BlobConverterLastCF then
+		if restorePos == nil then
+			restorePos = true
+		end
+
+		local myChar = localPlayer.Character
+		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		local targetRoot = targetModel:FindFirstChild("HumanoidRootPart") or targetPart
+		local targetTorso = targetModel:FindFirstChild("Torso") or targetRoot
+
+		if not myRoot or not targetRoot then
+			return false
+		end
+
+		local blob, grabRE, _, releaseRE = getActiveBlobmanRemotes2()
+		if not blob or not grabRE or not releaseRE then
+			return false
+		end
+
+		local rightDetector = blob:FindFirstChild("RightDetector")
+		local rightWeld = rightDetector and rightDetector:FindFirstChild("RightWeld")
+		if not rightDetector or not rightWeld then
+			return false
+		end
+
+		if restorePos and not _G.BlobConverterLastCF then
 			_G.BlobConverterLastCF = myRoot.CFrame
 		end
 
@@ -47613,55 +47637,8 @@ do
 			_G.BlobConverterLastCF = nil
 		end
 		return true
-
-		end
-
-				if restorePos and not _G.BlobConverterLastCF then
-			_G.BlobConverterLastCF = myRoot.CFrame
-		end
-
-		local destCF = _G.BlobConverterLastCF or myRoot.CFrame
-		local destPos = destCF.Position
-		local startTick = os.clock()
-
-		repeat
-			if not (targetRoot and targetRoot.Parent and myRoot and myRoot.Parent and blob and blob.Parent) then
-				return false
-			end
-
-			local curDist = (targetRoot.Position - destPos).Magnitude
-			if curDist <= 8 then
-				targetRoot.CFrame = destCF
-				targetRoot.AssemblyLinearVelocity = Vector3.zero
-				targetRoot.AssemblyAngularVelocity = Vector3.zero
-				break
-			end
-
-			
-			if (targetRoot.AssemblyRootPart and not targetRoot:IsGrounded() and targetRoot.AssemblyRootPart.ReceiveAge == 0)
-				or (api2.IsPartOwner2 and api2.IsPartOwner2(targetRoot)) then
-				targetRoot.CFrame = destCF
-				targetRoot.AssemblyLinearVelocity = Vector3.zero
-				targetRoot.AssemblyAngularVelocity = Vector3.zero
-				break
-			end
-
-			myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetTorso)) * CFrame.new(0, 10, 0)
-			myRoot.AssemblyLinearVelocity = Vector3.zero
-
-			grabRE:FireServer(rightDetector, targetRoot, rightWeld)
-			task.wait()
-			releaseRE:FireServer(rightWeld)
-			task.wait()
-		until os.clock() - startTick >= 2.5
-
-		if _G.BlobConverterLastCF and restorePos then
-			myRoot.CFrame = _G.BlobConverterLastCF
-			_G.BlobConverterLastCF = nil
-		end
-		return true
-
 	end
+
 
 	local function isSeatlessKickMode2()
 
