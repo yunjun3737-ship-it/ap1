@@ -47699,6 +47699,17 @@ local function fireBlobReleaseOnly2()
 	return true
 end
 
+local function pinTargetToPlanA(targetHRP, targetPos)
+	if not targetHRP or not targetHRP.Parent or not targetPos then
+		return
+	end
+	local kickAP = targetHRP:FindFirstChild("KickAP2")
+	if kickAP and kickAP:IsA("BodyPosition") then
+		kickAP.Position = targetPos
+	end
+	api2.ResetVelocity2(targetHRP)
+	api2.Teleport2(targetHRP, targetPos)
+end
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
@@ -49809,91 +49820,87 @@ end
 				local state12
 				local acquired = false
 
-								if isSeatlessKickMode2() then
-					if api2.GetMagnitude2(value23, value27) > 33 then
-						if api2.SNO2(value27) then
-							api2.Teleport2(value27, value29)
-							api2.Grab2(value27)
-							for i = 1, 6 do
-								fireBlobGrabOnly2(value27)
-								task.wait()
-							end
-							for i = 1, 6 do
-								api2.RNO2(value27)
-								task.wait()
-							end
-							acquired = true
-						else
-							func21(value27, nil)
-						end
-					else
-						for i = 1, 6 do
-							if api2.IsNetworkOwner2(value27) then
-								api2.Teleport2(value27, value29)
-							end
-							fireBlobGrabOnly2(value27)
-							task.wait()
-						end
-						for i = 1, 6 do
-							api2.RNO2(value27)
-							task.wait()
-						end
-						acquired = true
-					end
-				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
-					api2.Grab2(value27)
-					acquired = true
-				elseif api2.SNO2(value27) then
-					api2.Teleport2(value27, value29)
-					api2.Grab2(value27)
-					acquired = true
-				else
-					func21(value27, nil)
-				end
-
-				if acquired then
+								
 					if isSeatlessKickMode2() then
-						api2.ResetVelocity2(value27)
-						api2.Teleport2(value27, value29)
-						task.spawn(function()
-							fireBlobReleaseOnly2()
-							task.wait()
-							fireBlobGrabOnly2(value27)
-						end)
-					end
+	if api2.GetMagnitude2(value23, value27) > 33 then
+		if api2.SNO2(value27) then
+			api2.Teleport2(value27, value29)
+			api2.Grab2(value27)
+			for i = 1, 6 do
+				fireBlobGrabOnly2(value27)
+				pinTargetToPlanA(value27, value29)
+				task.wait()
+			end
+			acquired = true
+		else
+			func21(value27, nil)
+		end
+	else
+		for i = 1, 6 do
+			if api2.IsNetworkOwner2(value27) then
+				pinTargetToPlanA(value27, value29)
+			end
+			fireBlobGrabOnly2(value27)
+			task.wait()
+		end
+		acquired = true
+	end
+elseif not (api2.GetMagnitude2(value23, value27) > 33) then
+	api2.Grab2(value27)
+	acquired = true
+elseif api2.SNO2(value27) then
+	api2.Teleport2(value27, value29)
+	api2.Grab2(value27)
+	acquired = true
+else
+	func21(value27, nil)
+end
 
+if acquired then
+	if isSeatlessKickMode2() then
+		pinTargetToPlanA(value27, value29)
+		task.spawn(function()
+			while featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and value27.Parent do
+				fireBlobGrabOnly2(value27)
+				pinTargetToPlanA(value27, value29)
+				task.wait()
+				fireBlobReleaseOnly2()
+				pinTargetToPlanA(value27, value29)
+				task.wait()
+			end
+		end)
+	else
+		state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+		if state12 then
+			task.delay(0.1, api2.RNO2, value27)
+		elseif configValues2.NKDelayMode2 == "Normal" then
+			task.spawn(function()
+				task.wait()
+				api2.RNO2(value27)
+			end)
+		end
+	end
 
-					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
+	if featureState2.RagdollInNK2 then
+		task.spawn(api2.Ragdoll2, value26)
+	end
 
-					if not isSeatlessKickMode2() then
-						if state12 then
-							task.delay(0.1, api2.RNO2, value27)
-						elseif configValues2.NKDelayMode2 == "Normal" then
-							task.spawn(function()
-								task.wait()
-								api2.RNO2(value27)
-							end)
-						end
-					end
+	if featureState2.DeleteShurInNK2 then
+		task.spawn(api2.RemoveSticky2, value26)
+	end
 
-					if featureState2.RagdollInNK2 then
-						task.spawn(api2.Ragdoll2, value26)
-					end
+	api2.ToggleCollisions2(value26, false)
+	api2.RepositionLimbs2(value26, true)
 
-					if featureState2.DeleteShurInNK2 then
-						task.spawn(api2.RemoveSticky2, value26)
-					end
+	if not isSeatlessKickMode2() then
+		task.delay(0.6, function()
+			if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
+				func21(value27, value27)
+			end
+		end)
+	end
+end
 
-					api2.ToggleCollisions2(value26, false)
-					api2.RepositionLimbs2(value26, true)
-
-					task.delay(0.6, function()
-						if featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[value25] and api2.IsNetworkOwner2(value27) then
-							func21(value27, value27)
-						end
-					end)
-				end
-								end
 							end
 						end
 
