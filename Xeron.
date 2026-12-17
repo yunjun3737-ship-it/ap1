@@ -38901,7 +38901,9 @@ Antis:AddDivider("시트리스 블롭맨")
 	
 
 				
-	PS = game:GetService("Players")
+
+	
+		PS = game:GetService("Players")
 W = game:GetService("Workspace")
 Workspace = W
 RS = game:GetService("ReplicatedStorage")
@@ -39144,81 +39146,47 @@ local function stopSeatlessFollowLoop()
 	end
 end
 
-local function getSeatlessAnchorPart()
+local function getSeatlessFollowCF()
 	local char = LocalPlayer.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if hrp and hrp:IsA("BasePart") and hrp.Parent then
-		return hrp
-	end
-	local torso = char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+	local torso = (char and (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("HumanoidRootPart")))
+		or _G.UniversalPlayerRoot
 	if torso and torso:IsA("BasePart") and torso.Parent then
-		return torso
-	end
-	if _G.UniversalPlayerRoot and _G.UniversalPlayerRoot:IsA("BasePart") and _G.UniversalPlayerRoot.Parent then
-		return _G.UniversalPlayerRoot
+		local xOffset = 0
+		local yOffset = -5
+		local zOffset = 0
+		if _G.UseSeatlessPositionPreset then
+			xOffset = seatlessPosConfig.LeftRight or 0
+			yOffset = seatlessPosConfig.Height or -5
+			zOffset = seatlessPosConfig.FrontBack or 0
+		end
+		if _G.HideSeatlessBlobman then
+			yOffset = 2e9
+		end
+		return torso.CFrame * CFrame.new(xOffset, yOffset, zOffset)
 	end
 	return nil
 end
 
-local function getSeatlessFollowCF()
-	local anchor = getSeatlessAnchorPart()
-	if not anchor then
-		return nil
-	end
-
-	local xOffset = 0
-	local yOffset = -5
-	local zOffset = 0
-
-	if _G.UseSeatlessPositionPreset then
-		xOffset = seatlessPosConfig.LeftRight or 0
-		yOffset = seatlessPosConfig.Height or -5
-		zOffset = seatlessPosConfig.FrontBack or 0
-	end
-
-	if _G.HideSeatlessBlobman then
-		yOffset = 2e9
-	end
-
-	return anchor.CFrame * CFrame.new(xOffset, yOffset, zOffset)
-end
-
-local function applySeatlessBlobmanCF(blob)
-	if not CheckBlobman(blob) then
+local function startSeatlessFollowLoop(blob)
+	stopSeatlessFollowLoop()
+	if not blob then
 		return
 	end
-	local cf = getSeatlessFollowCF()
-	if not cf then
-		return
-	end
-	pcall(function()
+	_blobmanFollowConn = R.Heartbeat:Connect(function()
+		if not _G.AutoSeatlessBlobman or not blob or not blob.Parent then
+			stopSeatlessFollowLoop()
+			return
+		end
+		local cf = getSeatlessFollowCF()
+		if not cf then
+			return
+		end
 		blob:PivotTo(cf)
 		local primary = blob.PrimaryPart or blob:FindFirstChild("VehicleSeat")
 		if primary and primary:IsA("BasePart") then
 			primary.AssemblyLinearVelocity = Vector3.zero
 			primary.AssemblyAngularVelocity = Vector3.zero
 		end
-	end)
-end
-
-local function startSeatlessFollowLoop(blob)
-	stopSeatlessFollowLoop()
-	if not CheckBlobman(blob) then
-		return
-	end
-	_blobmanFollowConn = R.Heartbeat:Connect(function()
-		if not _G.AutoSeatlessBlobman then
-			stopSeatlessFollowLoop()
-			return
-		end
-		if not blob or not blob.Parent then
-			if CheckBlobman(BlobmanV2) then
-				blob = BlobmanV2
-			else
-				return
-			end
-		end
-		applySeatlessBlobmanCF(blob)
 	end)
 end
 
@@ -39230,17 +39198,11 @@ GetBlobmanV2 = function()
 	_blobmanRunning = true
 
 	local ok, result2 = pcall(function()
-		local char = LocalPlayer.Character
-		local hum = (char and char:FindFirstChildWhichIsA("Humanoid")) or _G.UniversalPlayerHumanoid
-		local root = (char and char:FindFirstChild("HumanoidRootPart")) or _G.UniversalPlayerRoot
-
 		if not CheckBlobman(BlobmanV2) then
-			BlobmanV2 = nil
 			if u112 then
 				for _, child in pairs(u112:GetChildren()) do
-					if child.Name == "CreatureBlobman" and child ~= gucci_toy and CheckBlobman(child) then
+					if child.Name == "CreatureBlobman" and child ~= gucci_toy then
 						BlobmanV2 = child
-						break
 					end
 				end
 			end
@@ -39249,24 +39211,14 @@ GetBlobmanV2 = function()
 				SpawnToy({
 					"CreatureBlobman",
 					CFrame.new(0, 50, 0),
-					Vector3.zero
+					(Vector3.new(0, 0, 0))
 				}, true)
 				task.wait(0.1)
-
-				if u112 and not CheckBlobman(BlobmanV2) then
-					for _, child in pairs(u112:GetChildren()) do
-						if child.Name == "CreatureBlobman" and child ~= gucci_toy and CheckBlobman(child) then
-							BlobmanV2 = child
-							break
-						end
-					end
-				end
 			end
 
 			if CheckBlobman(BlobmanV2) then
 				if _blobmanDestroyConn then
 					_blobmanDestroyConn:Disconnect()
-					_blobmanDestroyConn = nil
 				end
 
 				_blobmanDestroyConn = BlobmanV2.Destroying:Connect(function()
@@ -39276,52 +39228,97 @@ GetBlobmanV2 = function()
 				end)
 
 				local VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
-				if VehicleSeat and hum and hum.Parent and hum.Health > 0 then
+
+				if VehicleSeat then
 					local v164 = false
 					local now = tick()
 
-					while tick() - now < 7 and _G.AutoSeatlessBlobman and hum.Parent and hum.Health > 0 do
+					while tick() - now < 7 do
 						R.Heartbeat:Wait()
 
-						local occupant = VehicleSeat.Occupant
-						if occupant and occupant:IsDescendantOf(Workspace) and occupant ~= hum then
-							continue
-						end
+						if VehicleSeat.Occupant then
+							if VehicleSeat.Occupant:IsDescendantOf(Workspace) then
+								_G.UniversalPlayerHumanoid.Health = 0
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+								_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
 
-						pcall(function()
-							hum.Health = 0
-							hum.EvaluateStateMachine = false
-							hum.BreakJointsOnDeath = false
+								if not v164 and v134 then
+									v134:FireServer(_G.UniversalPlayerRoot, math.huge)
+									v164 = true
+								end
 
-							if not v164 and v134 and root and root.Parent then
-								v134:FireServer(root, math.huge)
+								if not _G.UniversalPlayerHumanoid.SeatPart then
+									_G.UniversalPlayerHumanoid.Sit = false
+								end
+
+								VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+								fireproximityprompt(VehicleSeat.ProximityPrompt)
+								_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
+
+								continue
+							end
+						else
+							_G.UniversalPlayerHumanoid.Health = 0
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = false
+							_G.UniversalPlayerHumanoid.BreakJointsOnDeath = false
+
+							if not v164 and v134 then
+								v134:FireServer(_G.UniversalPlayerRoot, math.huge)
 								v164 = true
 							end
 
-							if not hum.SeatPart then
-								hum.Sit = false
+							if not _G.UniversalPlayerHumanoid.SeatPart then
+								_G.UniversalPlayerHumanoid.Sit = false
 							end
 
-							VehicleSeat:Sit(hum)
-							if VehicleSeat:FindFirstChild("ProximityPrompt") then
-								fireproximityprompt(VehicleSeat.ProximityPrompt)
-							end
-							hum.EvaluateStateMachine = true
-						end)
+							VehicleSeat:Sit(_G.UniversalPlayerHumanoid)
+							fireproximityprompt(VehicleSeat.ProximityPrompt)
+							_G.UniversalPlayerHumanoid.EvaluateStateMachine = true
 
-						if hum.SeatPart == VehicleSeat then
-							break
+							continue
 						end
+
+						break
 					end
 				end
 			end
 		end
 
-		if CheckBlobman(BlobmanV2) then
-			startSeatlessFollowLoop(BlobmanV2)
-			applySeatlessBlobmanCF(BlobmanV2)
+		local isSeatless = not CheckBlobman(BlobmanV2)
+		local VehicleSeat
+
+		if not isSeatless then
+			VehicleSeat = BlobmanV2:FindFirstChild("VehicleSeat")
+			isSeatless = not VehicleSeat
+		end
+
+		if isSeatless then
+			if CheckBlobman(BlobmanV2) then
+				local followCF = getSeatlessFollowCF()
+				if followCF then
+					BlobmanV2:PivotTo(followCF)
+				end
+				startSeatlessFollowLoop(BlobmanV2)
+			end
+
 			return BlobmanV2
 		end
+
+		if VehicleSeat.Occupant then
+			if not VehicleSeat.Occupant:IsDescendantOf(Workspace) then
+				if CheckBlobman(BlobmanV2) then
+					local followCF = getSeatlessFollowCF()
+					if followCF then
+						BlobmanV2:PivotTo(followCF)
+					end
+					startSeatlessFollowLoop(BlobmanV2)
+				end
+
+				return BlobmanV2
+			end
+		end
+
+		BlobmanV2 = nil
 
 		return nil
 	end)
@@ -39338,7 +39335,7 @@ GetBlobmanV2 = function()
 end
 
 Antis:AddToggle("AutoSeatlessBlobman", {
-	Text = "시트리스 블롭맨",
+	Text = "Auto Seatless Blobman",
 	Default = false,
 	Callback = function(p894)
 		_G.AutoSeatlessBlobman = p894
@@ -39364,62 +39361,47 @@ Antis:AddToggle("SeatlessPositionPresetToggle", {
 	Default = false,
 	Callback = function(state)
 		_G.UseSeatlessPositionPreset = state
-		if _G.AutoSeatlessBlobman and CheckBlobman(BlobmanV2) then
-			applySeatlessBlobmanCF(BlobmanV2)
-		end
 	end,
 })
 
 Antis:AddSlider("SeatlessLeftRightSlider", {
-	Text = "X",
+	Text = "좌우",
 	Default = 0,
 	Min = -50,
 	Max = 50,
 	Rounding = 1,
 	Callback = function(val)
 		seatlessPosConfig.LeftRight = val
-		if _G.AutoSeatlessBlobman and _G.UseSeatlessPositionPreset and CheckBlobman(BlobmanV2) then
-			applySeatlessBlobmanCF(BlobmanV2)
-		end
 	end,
 })
 
 Antis:AddSlider("SeatlessHeightSlider", {
-	Text = "Y",
+	Text = "높이",
 	Default = -5,
 	Min = -50,
 	Max = 50,
 	Rounding = 1,
 	Callback = function(val)
 		seatlessPosConfig.Height = val
-		if _G.AutoSeatlessBlobman and _G.UseSeatlessPositionPreset and CheckBlobman(BlobmanV2) then
-			applySeatlessBlobmanCF(BlobmanV2)
-		end
 	end,
 })
 
 Antis:AddSlider("SeatlessFrontBackSlider", {
-	Text = "Z",
+	Text = "앞뒤",
 	Default = 0,
 	Min = -50,
 	Max = 50,
 	Rounding = 1,
 	Callback = function(val)
 		seatlessPosConfig.FrontBack = val
-		if _G.AutoSeatlessBlobman and _G.UseSeatlessPositionPreset and CheckBlobman(BlobmanV2) then
-			applySeatlessBlobmanCF(BlobmanV2)
-		end
 	end,
 })
 
 Antis:AddToggle("HideSeatlessBlobmanToggle", {
-	Text = "시트리스 숨기기(서버)",
+	Text = "시트리스 숨기기",
 	Default = false,
 	Callback = function(state)
 		_G.HideSeatlessBlobman = state
-		if _G.AutoSeatlessBlobman and CheckBlobman(BlobmanV2) then
-			applySeatlessBlobmanCF(BlobmanV2)
-		end
 	end,
 })
 
