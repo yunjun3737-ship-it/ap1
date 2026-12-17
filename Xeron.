@@ -47594,17 +47594,33 @@ do
 						return true
 		end
 
-		if restorePos and not _G.BlobConverterLastCF then
+				if restorePos and not _G.BlobConverterLastCF then
 			_G.BlobConverterLastCF = myRoot.CFrame
 		end
 
+		local destCF = _G.BlobConverterLastCF or myRoot.CFrame
+		local destPos = destCF.Position
 		local startTick = os.clock()
+
 		repeat
 			if not (targetRoot and targetRoot.Parent and myRoot and myRoot.Parent and blob and blob.Parent) then
 				return false
 			end
+
+			local curDist = (targetRoot.Position - destPos).Magnitude
+			if curDist <= 8 then
+				targetRoot.CFrame = destCF
+				targetRoot.AssemblyLinearVelocity = Vector3.zero
+				targetRoot.AssemblyAngularVelocity = Vector3.zero
+				break
+			end
+
+			
 			if (targetRoot.AssemblyRootPart and not targetRoot:IsGrounded() and targetRoot.AssemblyRootPart.ReceiveAge == 0)
 				or (api2.IsPartOwner2 and api2.IsPartOwner2(targetRoot)) then
+				targetRoot.CFrame = destCF
+				targetRoot.AssemblyLinearVelocity = Vector3.zero
+				targetRoot.AssemblyAngularVelocity = Vector3.zero
 				break
 			end
 
@@ -47622,6 +47638,7 @@ do
 			_G.BlobConverterLastCF = nil
 		end
 		return true
+
 	end
 
 	local function isSeatlessKickMode2()
