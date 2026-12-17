@@ -47591,26 +47591,41 @@ do
 				myRoot.CFrame = _G.BlobConverterLastCF
 				_G.BlobConverterLastCF = nil
 			end
-			return true
+						return true
 		end
 
-		local dist = (targetTorso.Position - myRoot.Position).Magnitude
-		if dist >= 30 then
-			if restorePos and not _G.BlobConverterLastCF then
-				_G.BlobConverterLastCF = myRoot.CFrame
+		if restorePos and not _G.BlobConverterLastCF then
+			_G.BlobConverterLastCF = myRoot.CFrame
+		end
+
+		local startTick = os.clock()
+		repeat
+			if not (targetRoot and targetRoot.Parent and myRoot and myRoot.Parent and blob and blob.Parent) then
+				return false
 			end
+			if (targetRoot.AssemblyRootPart and not targetRoot:IsGrounded() and targetRoot.AssemblyRootPart.ReceiveAge == 0)
+				or (api2.IsPartOwner2 and api2.IsPartOwner2(targetRoot)) then
+				break
+			end
+
 			myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetTorso)) * CFrame.new(0, 10, 0)
 			myRoot.AssemblyLinearVelocity = Vector3.zero
-			return false
-		end
 
-		grabRE:FireServer(rightDetector, targetRoot, rightWeld)
-		task.wait()
-		releaseRE:FireServer(rightWeld)
+			grabRE:FireServer(rightDetector, targetRoot, rightWeld)
+			task.wait()
+			releaseRE:FireServer(rightWeld)
+			task.wait()
+		until os.clock() - startTick >= 2.5
+
+		if _G.BlobConverterLastCF and restorePos then
+			myRoot.CFrame = _G.BlobConverterLastCF
+			_G.BlobConverterLastCF = nil
+		end
 		return true
 	end
 
 	local function isSeatlessKickMode2()
+
 	return configValues2.KickMode2 == "Seatless"
 end
 
