@@ -49809,39 +49809,35 @@ end
 				local state12
 				local acquired = false
 
-				if isSeatlessKickMode2() then
+								if isSeatlessKickMode2() then
 					if api2.GetMagnitude2(value23, value27) > 33 then
 						if api2.SNO2(value27) then
 							api2.Teleport2(value27, value29)
-							for i = 1, 5 do
-								if api2.IsNetworkOwner2(value27) then
-									api2.Teleport2(value27, value29)
-									task.wait(0.0025)
-								end
+							api2.Grab2(value27)
+							for i = 1, 6 do
+								fireBlobGrabOnly2(value27)
+								task.wait()
 							end
-							for i = 1, 5 do
+							for i = 1, 6 do
 								api2.RNO2(value27)
-								task.wait(0.0025)
+								task.wait()
 							end
-							task.wait(0.01)
-							fireBlobGrabOnly2(value27)
 							acquired = true
 						else
 							func21(value27, nil)
 						end
 					else
-						for i = 1, 5 do
+						for i = 1, 6 do
 							if api2.IsNetworkOwner2(value27) then
 								api2.Teleport2(value27, value29)
-								task.wait(0.0025)
 							end
+							fireBlobGrabOnly2(value27)
+							task.wait()
 						end
-						for i = 1, 5 do
+						for i = 1, 6 do
 							api2.RNO2(value27)
-							task.wait(0.0025)
+							task.wait()
 						end
-						task.wait(0.01)
-						fireBlobGrabOnly2(value27)
 						acquired = true
 					end
 				elseif not (api2.GetMagnitude2(value23, value27) > 33) then
@@ -49859,7 +49855,13 @@ end
 					if isSeatlessKickMode2() then
 						api2.ResetVelocity2(value27)
 						api2.Teleport2(value27, value29)
+						task.spawn(function()
+							fireBlobReleaseOnly2()
+							task.wait()
+							fireBlobGrabOnly2(value27)
+						end)
 					end
+
 
 					state12 = configValues2.NKDelayMode2 == "Faster but worse" or not configValues2.NKDelayMode2
 
