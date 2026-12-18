@@ -47551,7 +47551,9 @@ do
 		return nil
 	end
 
-		local function convertSetOwnerToBlobman2(targetPart, restorePos)
+		
+		
+				local function convertSetOwnerToBlobman2(targetPart, restorePos, shouldStop)
 		if typeof(targetPart) ~= "Instance" or not targetPart:IsA("BasePart") then
 			return false
 		end
@@ -47586,10 +47588,6 @@ do
 			return false
 		end
 
-		if restorePos and not _G.BlobConverterLastCF then
-			_G.BlobConverterLastCF = myRoot.CFrame
-		end
-
 		local destCF = _G.BlobConverterLastCF or myRoot.CFrame
 		local destPos = destCF.Position
 		local kickAP = targetRoot:FindFirstChild("KickAP2")
@@ -47608,34 +47606,27 @@ do
 			if not (targetRoot and targetRoot.Parent and myRoot and myRoot.Parent and blob and blob.Parent) then
 				return false
 			end
+			if shouldStop and shouldStop() then
+				break
+			end
 
-			local hasOwner = (targetRoot.AssemblyRootPart and not targetRoot:IsGrounded() and targetRoot.AssemblyRootPart.ReceiveAge == 0)
-				or (api2.IsPartOwner2 and api2.IsPartOwner2(targetRoot))
 			local curDist = (targetRoot.Position - destPos).Magnitude
-
-			if hasOwner or curDist <= 8 then
-				rightWeld.Enabled = false
-				releaseRE:FireServer(rightWeld)
+			if curDist <= 8 then
 				pinTarget()
 				break
 			end
 
 			rightWeld.Enabled = false
-			myRoot.CFrame = CFrame.new(predictBlobTargetPos2(targetTorso)) * CFrame.new(0, 6, 0)
-			myRoot.AssemblyLinearVelocity = Vector3.zero
-			myRoot.AssemblyAngularVelocity = Vector3.zero
-
 			grabRE:FireServer(rightDetector, targetRoot, rightWeld)
 			RunService.Heartbeat:Wait()
 			releaseRE:FireServer(rightWeld)
 		until os.clock() - startTick >= 2.0
 
-		if _G.BlobConverterLastCF and restorePos then
-			myRoot.CFrame = _G.BlobConverterLastCF
-			myRoot.AssemblyLinearVelocity = Vector3.zero
-			myRoot.AssemblyAngularVelocity = Vector3.zero
-			_G.BlobConverterLastCF = nil
-		end
+		rightWeld.Enabled = false
+		releaseRE:FireServer(rightWeld)
+		return (targetRoot.Position - destPos).Magnitude <= 12
+	end
+
 		return true
 	end
 
@@ -47703,17 +47694,24 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 		rightOri.Enabled = false
 	end
 
-	local acquired = false
+		local acquired = false
 	if isSeatlessKickMode2() then
-		local done = false
+		local snoDone = false
 		local okBlob = false
+		local blobDone = false
+
 		task.spawn(function()
-			okBlob = convertSetOwnerToBlobman2(targetHRP, true)
-			done = true
+			okBlob = convertSetOwnerToBlobman2(targetHRP, false, function()
+				return snoDone
+			end)
+			blobDone = true
 		end)
+
 		local okSno = api2.SNO2(targetHRP)
+		snoDone = true
+
 		local waitStart = os.clock()
-		while not done and os.clock() - waitStart < 2.1 do
+		while not blobDone and os.clock() - waitStart < 0.2 do
 			task.wait()
 		end
 		acquired = okSno or okBlob
@@ -47722,6 +47720,7 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	end
 
 	if acquired then
+
 		targetHum.Sit = true
 
 		task.delay(0.5, function()
