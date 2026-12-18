@@ -47699,12 +47699,31 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	local firePlayerPart = targetHRP:FindFirstChild("FirePlayerPart")
 	local weldConstraint = firePlayerPart and firePlayerPart:FindFirstChild("WeldConstraint")
 	rightWeld.Enabled = false
-	if rightOri then
+		if rightOri then
 		rightOri.Enabled = false
 	end
 
-	if api2.SNO2(targetHRP) or convertSetOwnerToBlobman2(targetHRP, true) then
+	local acquired = false
+	if isSeatlessKickMode2() then
+		local done = false
+		local okBlob = false
+		task.spawn(function()
+			okBlob = convertSetOwnerToBlobman2(targetHRP, true)
+			done = true
+		end)
+		local okSno = api2.SNO2(targetHRP)
+		local waitStart = os.clock()
+		while not done and os.clock() - waitStart < 2.1 do
+			task.wait()
+		end
+		acquired = okSno or okBlob
+	else
+		acquired = api2.SNO2(targetHRP)
+	end
+
+	if acquired then
 		targetHum.Sit = true
+
 		task.delay(0.5, function()
 			if targetHum and targetHum.Parent then
 				targetHum.Sit = false
