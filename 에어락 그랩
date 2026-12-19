@@ -1,0 +1,148 @@
+if getgenv().KickGrabActive then
+    return
+end
+
+getgenv().KickGrabActive = true
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local plr = Players.LocalPlayer
+
+local GrabEvents = ReplicatedStorage:WaitForChild("GrabEvents")
+local SetNetworkOwner = GrabEvents:WaitForChild("SetNetworkOwner")
+local DestroyGrabLine = GrabEvents:WaitForChild("DestroyGrabLine")
+
+local function lockPhysicsRepRootPart(targetChar, lock)
+    if not targetChar or not targetChar.Parent then return end
+    local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+    if not hrp or not hrp.Parent then return end
+
+    if sethiddenproperty then
+        pcall(sethiddenproperty, hrp, "PhysicsRepRootPart", lock and hrp or nil)
+
+        for _, d in ipairs(targetChar:GetDescendants()) do
+            if d:IsA("BasePart") and (d.Name == "RagdollLimbPart"
+                or d.Name == "RagdollTouchedHitbox"
+                or d.Name == "FirePlayerPart") then
+                pcall(sethiddenproperty, d, "PhysicsRepRootPart", lock and d or nil)
+            end
+        end
+    end
+end
+
+local lockTimers = setmetatable({}, {__mode = "k"})
+
+task.spawn(function()
+    while getgenv().KickGrabActive do
+        local grabParts = workspace:FindFirstChild("GrabParts")
+        if not grabParts then
+            for p in pairs(lockTimers) do
+                if p.Character then lockPhysicsRepRootPart(p.Character, false) end
+                lockTimers[p] = nil
+            end
+            task.wait()
+            continue
+        end
+
+        local gp = grabParts:FindFirstChild("GrabPart")
+        local weld = gp and gp:FindFirstChildOfClass("WeldConstraint")
+        local part1 = weld and weld.Part1
+
+        if part1 then
+            local ownerPlayer = nil
+            for _, pl in ipairs(Players:GetPlayers()) do
+                if pl.Character and part1:IsDescendantOf(pl.Character) then
+                    ownerPlayer = pl
+                    break
+                end
+            end
+
+            if ownerPlayer then
+                local tgtChar = ownerPlayer.Character
+                local tgtTorso = tgtChar and tgtChar:FindFirstChild("HumanoidRootPart")
+                local tgtHead  = tgtChar and tgtChar:FindFirstChild("Head")
+                local myTorso  = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+
+                if tgtTorso and myTorso and tgtHead then
+                    pcall(function()
+                        SetNetworkOwner:FireServer(tgtTorso, CFrame.lookAt(myTorso.Position, tgtTorso.Position))
+                    end)
+                    task.wait()
+                    pcall(function()
+                        DestroyGrabLine:FireServer(tgtHead)
+                    end)
+
+                    if not lockTimers[ownerPlayer] then
+                        lockTimers[ownerPlayer] = os.clock() + 1.5
+                    end
+                end
+
+                while getgenv().KickGrabActive and workspace:FindFirstChild("GrabParts") do
+                    local tC  = ownerPlayer.Character
+                    local tH  = tC and tC:FindFirstChild("HumanoidRootPart")
+                    local tHd = tC and tC:FindFirstChild("Head")
+                    local mH  = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+
+                    if tH and mH and tHd then
+                        pcall(function()
+                            SetNetworkOwner:FireServer(tH, CFrame.lookAt(mH.Position, tH.Position))
+                        end)
+                        task.wait()
+                        pcall(function()
+                            DestroyGrabLine:FireServer(tHd)
+                        end)
+                    end
+
+                    if lockTimers[ownerPlayer] and os.clock() >= lockTimers[ownerPlayer] then
+                        lockPhysicsRepRootPart(ownerPlayer.Character, true)
+                    end
+
+                    task.wait()
+                end
+
+                if lockTimers[ownerPlayer] then
+                    lockPhysicsRepRootPart(ownerPlayer.Character, false)
+                    lockTimers[ownerPlayer] = nil
+                end
+            end
+        end
+        task.wait()
+    end
+end)
+
+if _G.MasslessGrabToggle then
+else
+    _G.MasslessGrabToggle = true
+
+    task.spawn(function()
+        while _G.MasslessGrabToggle and task.wait() do
+            local grabParts = workspace:FindFirstChild("GrabParts")
+            if grabParts then
+                local dragParts = {grabParts:FindFirstChild("DragPart"), grabParts:FindFirstChild("DragPart1")}
+                for _, dragPart in pairs(dragParts) do
+                    if dragPart then
+                        local alignOrientation = dragPart:FindFirstChildOfClass("AlignOrientation")
+                        if alignOrientation then
+                            alignOrientation.MaxAngularVelocity = math.huge
+                            alignOrientation.MaxTorque = math.huge
+                            alignOrientation.Responsiveness = 200
+                        end
+                        local alignPosition = dragPart:FindFirstChildOfClass("AlignPosition")
+                        if alignPosition then
+                            alignPosition.MaxAxesForce = Vector3.new(math.huge, math.huge, math.huge)
+                            alignPosition.MaxForce = math.huge
+                            alignPosition.MaxVelocity = math.huge
+                            alignPosition.Responsiveness = 200
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+if game.PlaceId ~= 6961824067 then return end
+
+local G = game:GetService("ReplicatedStorage"):WaitForChild("GrabEvents")
+G:WaitForChild("EndGrabEarly"):Destroy()
+Instance.new("RemoteEvent", G).Name = "EndGrabEarly"
