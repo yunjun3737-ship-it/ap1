@@ -39817,7 +39817,7 @@ STL:AddSlider("StickyLagDelay", {
    do
 	
 		local Antis = tbl15.Invincibility:AddLeftGroupbox("DEFENSE", "brick-wall-shield")
-Antis:AddDivider("시트리스 블롭맨")
+Antis:AddDivider("Seatless Blobman")
 
 	
 	
@@ -40249,7 +40249,7 @@ GetBlobmanV2 = function()
 end
 
 Antis:AddToggle("AutoSeatlessBlobman", {
-	Text = "Auto Seatless Blobman",
+	Text = "Seatless Blobman",
 	Default = false,
 	Callback = function(p894)
 		_G.AutoSeatlessBlobman = p894
@@ -40274,7 +40274,7 @@ Antis:AddToggle("AutoSeatlessBlobman", {
 })
 
 Antis:AddToggle("SeatlessPositionPresetToggle", {
-	Text = "위치 프리셋",
+	Text = "X Y Z",
 	Default = false,
 	Callback = function(state)
 		_G.UseSeatlessPositionPreset = state
@@ -40315,7 +40315,7 @@ Antis:AddSlider("SeatlessFrontBackSlider", {
 })
 
 Antis:AddToggle("HideSeatlessBlobmanToggle", {
-	Text = "시트리스 숨기기",
+	Text = "Seatless Hide",
 	Default = false,
 	Callback = function(state)
 		_G.HideSeatlessBlobman = state
@@ -40323,1049 +40323,22 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 })
 
 		
-_G.HideSeatlessBlobmanLocal = false
-local seatlessHideConn = nil
-
-local function applyLocalSeatlessVisibility(hidden)
-	if seatlessHideConn then
-		seatlessHideConn:Disconnect()
-		seatlessHideConn = nil
-	end
-
-	local blob = BlobmanV2
-	if not blob or not blob.Parent then
-		return
-	end
-
-	local function setPartHidden(part, isHidden)
-		if part and part:IsA("BasePart") then
-			part.LocalTransparencyModifier = isHidden and 1 or 0
-		end
-	end
-
-	for _, desc in ipairs(blob:GetDescendants()) do
-		setPartHidden(desc, hidden)
-	end
-
-	if hidden then
-		seatlessHideConn = blob.DescendantAdded:Connect(function(desc)
-			if _G.HideSeatlessBlobmanLocal then
-				setPartHidden(desc, true)
-			end
-		end)
-	end
-end
-
-Antis:AddToggle("HideSeatlessBlobmanLocal", {
-	Text = "Hide Seatless Blobman",
-	Default = false,
-	Callback = function(state)
-		_G.HideSeatlessBlobmanLocal = state
-		applyLocalSeatlessVisibility(state)
-	end,
-})
 
 	
        Antis:AddDivider("안티 그랩 계열")
-		Antis:AddToggle("Antigrab2", {
-			Text = "안티 그랩",
-			Default = false,
-			Tooltip = "기본형 안티그랩또한 모드를 고를수있음",
-			Callback = function(antiGrab)
-				tbl8.AntiGrab = antiGrab
-				tbl12.AntiGrab()
-			end,
-		})
+		
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
-local localPlayer = Players.LocalPlayer
-local currentCamera = workspace.CurrentCamera
-local toysFolder = workspace:WaitForChild(localPlayer.Name .. "SpawnedInToys")
-local isHeld = localPlayer:WaitForChild("IsHeld")
-local inPlot = localPlayer:WaitForChild("InPlot")
-local inOwnedPlot = localPlayer:WaitForChild("InOwnedPlot")
 
-local unloaded = false
-local value22 = nil
+	 
+	
 
-local featureState = {
-	AntiGrab = false,
-	WalkSpeed = false,
-}
+	
+	
+	
 
-local configValues = {
-	AGType = "Normal",
-	WalkSpeed = 16,
-}
 
-local sharedState = {
-	States = {},
-	FailedToys = {},
-	SpawnQueue = {},
-	SpawnOrder = 0,
-	ToyAuraReserved = setmetatable({}, { __mode = "k" }),
-	LimbOffsetsRL = {
-		Head = CFrame.new(0, 1.5, 0),
-		["Left Arm"] = CFrame.new(-1.5, 0, 0),
-		["Right Arm"] = CFrame.new(1.5, 0, 0),
-		["Left Leg"] = CFrame.new(-0.5, -2, 0),
-		["Right Leg"] = CFrame.new(0.5, -2, 0),
-		Torso = CFrame.new(),
-	},
-}
-
-local function getRemote(arg, arg2, arg3)
-	local text = arg3 and "" or "Events"
-	local folder = ReplicatedStorage:WaitForChild(arg .. text, 0.5)
-	return folder and folder:WaitForChild(arg2, 0.5)
-end
-
-local remotes = {
-	SpawnToy = getRemote("MenuToys", "SpawnToyRemoteFunction", true),
-	DestroyToy = getRemote("MenuToys", "DestroyToy", true),
-	Struggle = getRemote("Character", "Struggle"),
-	RagdollRemote = getRemote("Character", "RagdollRemote"),
-}
-
-local api = {}
-local weakCache = setmetatable({}, { __mode = "k" })
-
-local function waitAtLeast(arg)
-	local num36 = arg or 0
-	local heartbeat2 = RunService.Heartbeat
-	local now3 = tick()
-
-	repeat
-		heartbeat2:Wait()
-	until num36 <= tick() - now3
-
-	return true
-end
-
-api.Char = function(arg)
-	if arg == nil then
-		arg = localPlayer
-	end
-
-	if arg then
-		if weakCache[arg] then
-			local character = weakCache[arg].Character
-			local rootPart = weakCache[arg].RootPart
-			local humanoid = weakCache[arg].Humanoid
-			if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
-				return character, rootPart, humanoid
-			end
-			weakCache[arg] = nil
-		end
-
-		local character = arg.Character
-
-		if character then
-			local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
-			local humanoid = character:FindFirstChild("Humanoid")
-			weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
-			return character, realHrp, humanoid
-		end
-	end
-end
-
-api.ResetVelocity = function(arg)
-	if not arg or not arg:IsA("BasePart") then
-		return false
-	end
-
-	if arg.AssemblyAngularVelocity ~= Vector3.zero then
-		arg.AssemblyAngularVelocity = Vector3.zero
-	end
-
-	if arg.AssemblyLinearVelocity ~= Vector3.zero then
-		arg.AssemblyLinearVelocity = Vector3.zero
-	end
-
-	return true
-end
-
-api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
-
-api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
-	if canCollide == nil then
-		canCollide = false
-	end
-
-	local lightPhysicalProperties
-
-	if arg3 then
-		lightPhysicalProperties = api.LightPhysicalProperties
-	else
-		lightPhysicalProperties = nil
-	end
-
-	for _, child in pairs(arg:GetChildren()) do
-		if child:IsA("BasePart") then
-			local state12
-
-			if canCollide then
-				state12 = child.Name == "Torso" or child.Name == "Head"
-			else
-				state12 = canCollide
-			end
-
-			if state12 then
-				if child.CanCollide ~= canCollide then
-					child.CanCollide = canCollide
-				end
-			elseif not canCollide then
-				if child.CanCollide ~= canCollide then
-					child.CanCollide = canCollide
-				end
-
-				if not arg2 then
-					local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
-
-					if ragdollLimbPart and ragdollLimbPart.CanCollide then
-						ragdollLimbPart.CanCollide = false
-					end
-				end
-			end
-
-			if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= lightPhysicalProperties then
-				child.CustomPhysicalProperties = lightPhysicalProperties
-			end
-		end
-	end
-end
-
-api.RepositionLimbs = function(arg, arg2)
-	local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
-	local torso = arg:FindFirstChild("Torso")
-	if not humanoidRootPart or not torso then
-		return
-	end
-	local neck = torso:FindFirstChild("Neck")
-	if neck and neck.Enabled then
-		return
-	end
-	local lookVector = humanoidRootPart.CFrame.LookVector
-	local vector = Vector3.new(lookVector.X, 0, lookVector.Z)
-	if vector.Magnitude < 0.001 then
-		return
-	end
-	local cframe = CFrame.lookAt(humanoidRootPart.Position, humanoidRootPart.Position + vector.Unit)
-
-	for k, value24 in pairs(sharedState.LimbOffsetsRL) do
-		local value25 = arg:FindFirstChild(k)
-
-		if value25 and value25:IsA("BasePart") then
-			local cFrame2 = cframe * value24
-
-			if value25.CFrame ~= cFrame2 then
-				value25.CFrame = cFrame2
-			end
-
-			if arg2 then
-				api.ResetVelocity(value25)
-			end
-		end
-	end
-end
-
-api.SpawnToy = function(arg, arg2, arg3, arg4)
-	if type(arg) ~= "string" or arg == "" then
-		return
-	end
-
-	if sharedState.FailedToys[arg] then
-		return
-	end
-	local num37 = tonumber(arg3) or 0
-
-	if sharedState.States.Spawning or #sharedState.SpawnQueue > 0 then
-		if num37 <= 0 then
-			return
-		end
-		sharedState.SpawnOrder = sharedState.SpawnOrder + 1
-		local table17 = { Priority = num37, Order = sharedState.SpawnOrder }
-		table.insert(sharedState.SpawnQueue, table17)
-
-		table.sort(sharedState.SpawnQueue, function(arg5, arg6)
-			local state12
-
-			if arg5.Priority == arg6.Priority then
-				state12 = arg5.Order < arg6.Order
-			else
-				state12 = arg5.Priority > arg6.Priority
-			end
-
-			return state12
-		end)
-
-		while true do
-			task.wait()
-			if not (unloaded or not sharedState.States.Spawning and sharedState.SpawnQueue[1] == table17) then
-				continue
-			end
-			break
-		end
-
-		table.remove(sharedState.SpawnQueue, table.find(sharedState.SpawnQueue, table17))
-		if unloaded then
-			return
-		end
-	end
-
-	local value22_, value23 = api.Char()
-	if not value23 then
-		return
-	end
-	local state12 = inPlot.Value and not inOwnedPlot.Value
-	if state12 and sharedState.States.Owning then
-		return
-	end
-	sharedState.States.Spawning = true
-
-	if state12 then
-		sharedState.States.Owning = true
-	end
-
-	if localPlayer.CanSpawnToy.Value == false then
-		repeat
-			task.wait()
-		until localPlayer.CanSpawnToy.Value
-	end
-
-	local cframe
-
-	if state12 then
-		cframe = CFrame.new(0, 25, 0)
-	else
-		cframe = value23.CFrame + Vector3.new(0, 15, 0)
-	end
-
-	local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
-	local rotation
-
-	if workspace:FindFirstChild("RotateOrientPart") then
-		rotation = workspace.RotateOrientPart.Rotation
-	else
-		rotation = Vector3.zero
-	end
-
-	local value24 = rotation
-	local value25 = nil
-	local connection = nil
-
-	connection = toysFolder.ChildAdded:Connect(function(child)
-		if child.Name == arg then
-			value25 = child
-
-			if arg4 then
-				sharedState.ToyAuraReserved[child] = true
-			end
-
-			if connection then
-				connection:Disconnect()
-			end
-		end
-	end)
-
-	local cFrame2 = value23.CFrame
-	local cframe2 = CFrame.new(0, 10, 0)
-	local connection2 = nil
-
-	if state12 then
-		RunService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
-			value23.CFrame = cFrame2
-		end)
-
-		connection2 = RunService.Heartbeat:Connect(function()
-			cFrame2 = value23.CFrame
-			value23.CFrame = cframe2
-		end)
-	end
-
-	local now3 = tick()
-
-	task.spawn(function()
-		pcall(function() if remotes.SpawnToy and remotes.SpawnToy.InvokeServer then remotes.SpawnToy:InvokeServer(arg, num38, value24) end end)
-	end)
-
-	while true do
-		RunService.Heartbeat:Wait()
-
-		if state12 then
-			task.spawn(function()
-				pcall(function() if remotes.SpawnToy and remotes.SpawnToy.InvokeServer then remotes.SpawnToy:InvokeServer(arg, num38, value24) end end)
-			end)
-		end
-
-		if not (value25 or tick() - now3 > 1.3) then
-			continue
-		end
-		break
-	end
-
-	if state12 then
-		RunService:UnbindFromRenderStep("STClient")
-
-		if connection2 then
-			connection2:Disconnect()
-		end
-
-		if value23 then
-			value23.CFrame = cFrame2
-		end
-	end
-
-	if connection then
-		connection:Disconnect()
-	end
-
-	if not value25 then
-		sharedState.FailedToys[arg] = true
-
-		task.delay(2, function()
-			sharedState.FailedToys[arg] = nil
-		end)
-	end
-
-	sharedState.States.Spawning = false
-
-	if state12 then
-		sharedState.States.Owning = false
-	end
-
-	return value25
-end
-
-api.DestroyToy = function(arg)
-	if arg and arg:IsA("Model") then
-		remotes.DestroyToy:FireServer(arg)
-	end
-end
-
-api.ExtraEscape = function()
-	local value22_, value23, value24 = api.Char()
-	if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
-		return
-	end
-	sharedState.States.Escaping = true
-	local TractorGreen = api.SpawnToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
-	if not TractorGreen then
-		sharedState.States.Escaping = false
-		return
-	end
-	local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
-	if not vehicleSeat then
-		sharedState.States.Escaping = false
-		return api.DestroyToy(TractorGreen)
-	end
-	local now3 = tick()
-	local state12 = false
-	value24.Sit = false
-	vehicleSeat:Sit(value24)
-
-	local connection = vehicleSeat.ChildAdded:Connect(function(child)
-		if child.Name == "SeatWeld" then
-			child.Enabled = false
-			state12 = true
-			child:Destroy()
-		end
-	end)
-
-	while true do
-		waitAtLeast()
-		if not (state12 or tick() - now3 > 0.7) then
-			continue
-		end
-		break
-	end
-
-	connection:Disconnect()
-	value24.Sit = false
-	sharedState.States.Escaping = false
-	return api.DestroyToy(TractorGreen)
-end
-
-api.AntiGrab = function()
-	if unloaded then
-		return
-	end
-
-	if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
-		remotes.Struggle:FireServer()
-		local value23, value24, value25 = api.Char()
-		local torso = value23 and value23:FindFirstChild("Torso")
-		local neck = torso and torso:FindFirstChild("Neck")
-		if not (value25 and torso) then
-			return
-		end
-		value25.RequiresNeck = false
-		value25.AutoRotate = false
-		api.ResetVelocity(value24 or torso)
-		local position = torso.Position
-		local lookVector = torso.CFrame.LookVector
-		local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
-		sharedState.States["Anti Grab"] = true
-		local state12 = configValues.AGType == "Escapes Anything, but buggy"
-		local sit = configValues.AGType == "Anti-Kill"
-		local state13 = configValues.AGType == "No Ragdoll"
-
-		if state12 then
-			task.spawn(api.ExtraEscape)
-		end
-
-		local now3 = tick()
-		local connection = nil
-		local num36 = tick() + 0.033333333333333333
-		local num37 = 0
-
-		connection = RunService.RenderStepped:Connect(function(deltaTime)
-			local now4 = tick()
-
-			if now4 >= num36 then
-				remotes.Struggle:FireServer()
-				num36 = now4 + 0.033333333333333333
-			end
-
-			if value24 and not state12 and not state13 and now4 >= num37 then
-				local ragdollRemote = remotes.RagdollRemote
-				local fireServer = ragdollRemote.FireServer
-				local num38
-
-				if sit then
-					num38 = 0.11
-				else
-					num38 = 0
-				end
-
-				fireServer(ragdollRemote, value24, num38)
-				num37 = now4 + 0.033333333333333333
-			end
-
-			if state12 and tick() - now3 > 2 then
-				task.spawn(api.ExtraEscape)
-				now3 = tick()
-			end
-
-			local moveDirection = value25.MoveDirection
-			local walkSpeed
-
-			if featureState.WalkSpeed and configValues.WalkSpeed > 16 then
-				walkSpeed = configValues.WalkSpeed
-			else
-				walkSpeed = 16
-			end
-
-			if moveDirection.Magnitude > 0 then
-				position += moveDirection * walkSpeed * deltaTime
-			end
-
-			if (currentCamera.CFrame.Position - currentCamera.Focus.Position).Magnitude < 1 then
-				moveDirection = currentCamera.CFrame.LookVector
-			end
-
-			local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-
-			if vector.Magnitude > 0 then
-				unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
-			end
-
-			api.ResetVelocity(value24 or torso)
-
-			if value22 then
-				local value26 = torso
-				local value27 = value22
-				position = value22.Position
-				value26.CFrame = value27
-				value22 = nil
-			else
-				torso.CFrame = CFrame.lookAt(position, position + unit)
-			end
-
-			value25.Sit = sit
-
-			if not neck or not neck.Enabled then
-				api.ToggleCollisions(value23, false)
-				api.RepositionLimbs(value23, true)
-			end
-
-			for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
-				if value26.Animation.AnimationId == "rbxassetid://7047322890" then
-					value26:Stop()
-				end
-			end
-
-			if value24 and value24:FindFirstChild("Scream") then
-				value24.Scream.Playing = false
-			end
-
-			if not isHeld.Value or not featureState.AntiGrab then
-				sharedState.States["Anti Grab"] = false
-
-				if sit then
-					task.delay(0.1, function()
-						if not value25.SeatPart then
-							value25.Sit = false
-							value25:ChangeState(Enum.HumanoidStateType.Running)
-						end
-					end)
-				end
-
-				value25.AutoRotate = true
-				connection:Disconnect()
-			end
-		end)
-	end
-end
-
-isHeld:GetPropertyChangedSignal("Value"):Connect(api.AntiGrab)
-
-Antis:AddToggle("AntiGrab", {
-	Text = "안티 그랩 (최종)",
-	Default = false,
-	Tooltip = "만든것중 가장좋고 빠른 반응속도",
-	Callback = function(antiGrab)
-		featureState.AntiGrab = antiGrab
-		api.AntiGrab()
-	end,
-})
-
-Antis:AddDropdown("AGTDropdown", {
-	Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-	ValueImages = {
-		["Normal"] = "shield",
-		["No Ragdoll"] = "person-standing",
-		["Anti-Kill"] = "heart",
-		["Escapes Anything, but buggy"] = "wand-sparkles",
-	},
-	Default = 1,
-	Multi = false,
-	Text = "Anti-Grab Type",
-	Tooltip = "Type of default Anti-Grab",
-	Callback = function(agType)
-		configValues.AGType = agType
-	end,
-})
-
-do
-PS = game:GetService("Players")
-RS = game:GetService("ReplicatedStorage")
-CAS = game:GetService("ContextActionService")
-R = game:GetService("RunService")
-
-LocalPlayer = PS.LocalPlayer
-
-_G.AntiGrab = false
-_G.AntiGrabWF = false
-PlayerWhoIsHolding = nil
-AntiGrabC = nil
-
-DisconnectAll = function(p34)
-	if typeof(p34) == "table" then
-		for _, v in pairs(p34) do
-			if typeof(v) == "RBXScriptConnection" then
-				v:Disconnect()
-			end
-		end
-
-		table.clear(p34)
-	end
-end
-
-SafeGetC = function(p35, p36, p37)
-	if not p35 then
-		warn("SafeGet: parent é nil ao procurar '" .. p36 .. "'")
-
-		return nil
-	end
-
-	local v55 = p35:WaitForChild(p36, p37 or 3)
-
-	if not v55 then
-		warn("SafeGet: '" .. p36 .. "' não foi encontrado após " .. (p37 or 3) .. " segundos.")
-	end
-
-	return v55
-end
-
-IsNetworkOwner = function(p27)
-	if p27 and p27.AssemblyRootPart then
-		return not p27:IsGrounded() and p27.AssemblyRootPart.ReceiveAge == 0
-	end
-
-	return false
-end
-
-FriendWhitelistTable = {}
-
-IsFriend = function(p117)
-	if table.find(FriendWhitelistTable, p117) then
-		return true
-	end
-end
-
-syncFriend = function(player)
-	if player == LocalPlayer then
-		return
-	end
-
-	local ok, isFr = pcall(function()
-		return player:IsFriendsWith(LocalPlayer.UserId)
-	end)
-
-	if ok and isFr and not table.find(FriendWhitelistTable, player.Name) then
-		table.insert(FriendWhitelistTable, player.Name)
-	end
-end
-
-task.spawn(function()
-	for _, player in ipairs(PS:GetPlayers()) do
-		syncFriend(player)
-	end
-end)
-
-PS.PlayerAdded:Connect(syncFriend)
-PS.PlayerRemoving:Connect(function(player)
-	local idx = table.find(FriendWhitelistTable, player.Name)
-
-	if idx then
-		table.remove(FriendWhitelistTable, idx)
-	end
-end)
-
-AdminStatesTable = {}
-ValidAdminStates = {
-	AntiGrab = true,
-	Protection = true
-}
-
-SetAdminState = function(p211, p212, p213)
-	if not p211 or not p212 then
-		return
-	end
-
-	if not ValidAdminStates[p212] then
-		return
-	end
-
-	if not AdminStatesTable[p211] then
-		AdminStatesTable[p211] = {
-			AntiGrab = false,
-			Protection = false
-		}
-	end
-
-	AdminStatesTable[p211][p212] = p213
-end
-
-GetAdminState = function(p214, p215)
-	if p214 and p215 then
-		local v705 = AdminStatesTable[p214]
-
-		if type(v705) == "table" then
-			return v705[p215]
-		end
-
-		return false
-	end
-
-	return false
-end
-
-GetRank = function(p96, p97)
-	if not (typeof(p96) == "Instance" and p96.Parent) then
-		return
-	end
-
-	local now = os.clock()
-	local attribute = p96:GetAttribute("LastTimeRankUpdate") or 0
-
-	if now - attribute < 300 then
-		local now2 = os.clock()
-
-		while true do
-			if p96:GetAttribute("Rank") == nil and p96.Parent then
-				if os.clock() - now2 < 5 then
-					task.wait()
-
-					continue
-				end
-
-				break
-			end
-
-			break
-		end
-
-		return p96:GetAttribute("Rank")
-	end
-
-	p96:SetAttribute("LastTimeRankUpdate", now)
-
-	local n4 = 0
-	local s2 = "Common"
-	local ok, result2 = pcall(function()
-		return p96:GetRankInGroup(p97)
-	end)
-
-	if ok then
-		n4 = result2
-	end
-
-	local ok3, result3 = pcall(function()
-		return p96:GetRoleInGroup(p97)
-	end)
-
-	if ok3 then
-		s2 = result3
-	end
-
-	local s3 = "Common"
-
-	if n4 == 255 then
-		s3 = "Leader"
-	elseif n4 == 4 then
-		if s2 == "High Rank Admin" then
-			s3 = "High Rank Admin"
-		end
-	elseif n4 == 3 then
-		s3 = "Low Rank Admin"
-	elseif n4 == 2 then
-		s3 = "Goon"
-	end
-
-	p96:SetAttribute("Rank", s3)
-
-	return s3
-end
-
-verifyDev = function(p98)
-	local playerFromCharacter
-	local v314, v315
-
-	if typeof(p98) ~= "Instance" then
-		v314 = false
-
-		if playerFromCharacter then
-			v315 = GetRank(playerFromCharacter, 16168861)
-
-			if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
-				v314 = true
-
-				if not GetAdminState(playerFromCharacter.Name, "Protection") then
-					v314 = false
-				end
-			end
-
-			return v314
-		end
-
-		return
-	end
-
-	local ok = not (not not p98:IsA("Model") and not not p98:FindFirstChildOfClass("Humanoid"))
-
-	if not ok then
-		ok = not PS:GetPlayerFromCharacter(p98)
-	end
-
-	if ok then
-		if not p98:IsA("Player") then
-			return
-		end
-
-		playerFromCharacter = p98
-		v314 = false
-
-		if playerFromCharacter then
-			v315 = GetRank(playerFromCharacter, 16168861)
-
-			if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
-				v314 = true
-
-				if not GetAdminState(playerFromCharacter.Name, "Protection") then
-					v314 = false
-				end
-			end
-
-			return v314
-		end
-
-		return
-	end
-
-	playerFromCharacter = PS:GetPlayerFromCharacter(p98)
-	v314 = false
-
-	if playerFromCharacter then
-		v315 = GetRank(playerFromCharacter, 16168861)
-
-		if v315 == "Leader" or v315 == "High Rank Admin" or v315 == "Low Rank Admin" or v315 == "Goon" then
-			v314 = true
-
-			if not GetAdminState(playerFromCharacter.Name, "Protection") then
-				v314 = false
-			end
-		end
-
-		return v314
-	end
-end
-
-InjectBasicCommands = function(p235)
-	if p235 ~= LocalPlayer and verifyDev(p235) then
-		SetAdminState(p235.Name, "AntiGrab", false)
-		SetAdminState(p235.Name, "Protection", true)
-	end
-end
-
-for _, player in ipairs(PS:GetPlayers()) do
-	task.spawn(GetRank, player, 16168861)
-end
-
-PS.PlayerAdded:Connect(function(player)
-	task.spawn(GetRank, player, 16168861)
-end)
-
-task.spawn(function()
-	for _, player in pairs(PS:GetPlayers()) do
-		task.wait(0.5)
-		InjectBasicCommands(player)
-	end
-
-	PS.PlayerAdded:Connect(InjectBasicCommands)
-end)
-
-CharacterEventsFolder = SafeGetC(RS, "CharacterEvents")
-RagdollRemote = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "RagdollRemote")
-StruggleEvent = CharacterEventsFolder and SafeGetC(CharacterEventsFolder, "Struggle")
-BeingHeld = SafeGetC(LocalPlayer, "IsHeld")
-
-antiGrabCharConns = {}
-
-setupAntiGrabCharacter = function()
-	DisconnectAll(antiGrabCharConns)
-
-	local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	local Humanoid = Character:FindFirstChildWhichIsA("Humanoid") or Character:WaitForChild("Humanoid")
-	local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
-
-	_G.UniversalPlayerRoot = HumanoidRootPart
-	_G.UniversalPlayerHumanoid = Humanoid
-	_G.UniverChar = Character
-
-	antiGrabCharConns[#antiGrabCharConns + 1] = Character.DescendantAdded:Connect(function(descendant)
-		if descendant.Name == "PartOwner" then
-			PlayerWhoIsHolding = tostring(descendant.Value)
-		end
-	end)
-
-	antiGrabCharConns[#antiGrabCharConns + 1] = Humanoid.Changed:Connect(function(p1008)
-		if p1008 == "Sit" and Humanoid.Sit == true then
-			if Humanoid.SeatPart == nil and _G.AntiGrab and BeingHeld and BeingHeld.Value then
-				Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-				Humanoid.Sit = false
-			end
-		end
-	end)
-end
-
-task.spawn(setupAntiGrabCharacter)
-LocalPlayer.CharacterAdded:Connect(setupAntiGrabCharacter)
-
-if BeingHeld then
-	BeingHeld.Changed:Connect(function(p1000)
-		if p1000 == true and _G.AntiGrab then
-			local v3938 = PS:FindFirstChild(PlayerWhoIsHolding)
-
-			if not v3938 then
-				return
-			end
-
-			if _G.AntiGrabWF and IsFriend(v3938.Name) then
-				return
-			end
-
-			if verifyDev(v3938) then
-				return
-			end
-
-			local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-			local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart", 5)
-			local Humanoid = Character:WaitForChild("Humanoid", 5)
-			local Ragdolled = Humanoid and Humanoid:FindFirstChild("Ragdolled")
-
-			if not HumanoidRootPart or not Humanoid or not Ragdolled then
-				return
-			end
-
-			if BeingHeld.Value then
-				if typeof(AntiGrabC) == "RBXScriptConnection" then
-					return
-				end
-
-				local n62 = 0
-				local connection2 = R.RenderStepped:Connect(function(dt)
-					local MoveDirection = Humanoid.MoveDirection
-
-					if MoveDirection.Magnitude > 0 then
-						HumanoidRootPart.CFrame += MoveDirection * 16 * dt
-					end
-				end)
-
-				AntiGrabC = R.Heartbeat:Connect(function()
-					if BeingHeld.Value then
-						HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-						HumanoidRootPart.Anchored = true
-						Humanoid.Sit = false
-						Humanoid.AutoRotate = true
-						Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-						Ragdolled.Value = false
-						CAS:UnbindAction("JumpRemover")
-
-						if math.clamp(LocalPlayer:GetNetworkPing() * 2, 0, 0.1) <= os.clock() - n62 then
-							if StruggleEvent then
-								StruggleEvent:FireServer(LocalPlayer)
-							end
-
-							if RagdollRemote then
-								RagdollRemote:FireServer(HumanoidRootPart, 0)
-							end
-
-							n62 = os.clock()
-						end
-					else
-						HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-						HumanoidRootPart.Anchored = false
-						AntiGrabC:Disconnect()
-						connection2:Disconnect()
-						AntiGrabC = nil
-						connection2 = nil
-					end
-				end)
-			end
-		end
-	end)
-end
-
-Antis:AddToggle("AntiGrabVV", {
-			Text = "안티 그랩 (블츠)",
-			Default = false,
-			Tooltip = "다른 플레이어가 나를 잡지 못하게 막아주며 잡혔을 때 즉시 풀어줍니다.",
-			Callback = function(antiGrab)
-				_G.AntiGrab = antiGrab
-
-				if antiGrab and not verifyDev(PlayerWhoIsHolding) then
-					if StruggleEvent then
-						StruggleEvent:FireServer(LocalPlayer)
-					end
-				end
-			end,
-          })
-
+				
 				 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42802,9 +41775,9 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 end)
 
 Antis:AddToggle("AntiGrab11", {
-	Text = "안티 그랩",
+	Text = "Anti-grab",
 	Default = false,
-	Tooltip = "현재 가장 빠른 반응속도를 가진 안티그랩",
+	Tooltip = "It helps to escape spam using the set owner and prevents it from being caught.",
 	Callback = function(antiGrab)
 		featureState.AntiGrab = antiGrab
 		local character, rootPart, humanoid = api.Char()
@@ -42862,9 +41835,9 @@ do
     local antiGrabV2Task = nil
 
     Antis:AddToggle("AntiGrabSeatless", {
-        Text = "안티 그랩 (Seatless)",
+        Text = "Anti-grab (Seatless)",
         Default = false,
-        Tooltip = "안티그랩이지만 오카리나를 소환해 일반적인 방법이아닌 토이형식으로 막습니다.",
+        Tooltip = "Although it's an anti-grab, it summons an ocarina and blocks it in a toy format that is not a typical method.",
         Callback = function(Value)
             antiGrabV2Active = Value
             if Value then
@@ -42972,339 +41945,8 @@ end
                         
               
         
-do
-    local Players = game:GetService("Players")
-    local LocalPlayer = Players.LocalPlayer
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-    local Workspace = game:GetService("Workspace")
-    local RunService = game:GetService("RunService")
-    local isHeld = LocalPlayer:WaitForChild("IsHeld")
 
-    local runtimeFlags = { AntiGrab = false }
-    local state = {
-        States = { ["Anti Grab"] = false, Escaping = false, Spawning = false, Owning = false },
-        FailedToys = {},
-        LimbOffsetsRL = {
-            Head = CFrame.new(0, 1.5, 0),
-            ["Left Arm"] = CFrame.new(-1.5, 0, 0),
-            ["Right Arm"] = CFrame.new(1.5, 0, 0),
-            ["Left Leg"] = CFrame.new(-0.5, -2, 0),
-            ["Right Leg"] = CFrame.new(0.5, -2, 0),
-            Torso = CFrame.new(),
-        },
-    }
-
-    local remotes = {}
-    local remoteRoot = nil
-    local antiGrabConnection = nil
-
-    local function locateRemoteRoot()
-        local function isRemoteRoot(candidate)
-            return candidate and candidate:FindFirstChild("GrabEvents") and candidate:FindFirstChild("MenuToys") and candidate:FindFirstChild("CharacterEvents")
-        end
-        if isRemoteRoot(ReplicatedStorage) then return ReplicatedStorage end
-        for _, descendant in ipairs(ReplicatedStorage:GetDescendants()) do
-            if isRemoteRoot(descendant) then return descendant end
-        end
-        return ReplicatedStorage
-    end
-
-    local function refreshRemotes()
-        remoteRoot = locateRemoteRoot()
-        local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-        local menuToys = remoteRoot and remoteRoot:FindFirstChild("MenuToys")
-        local characterEvents = remoteRoot and remoteRoot:FindFirstChild("CharacterEvents")
-
-        remotes.sno = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner") or nil
-        remotes.cgl = grabEvents and grabEvents:FindFirstChild("CreateGrabLine") or nil
-        remotes.dgl = grabEvents and grabEvents:FindFirstChild("DestroyGrabLine") or nil
-        remotes.Struggle = characterEvents and characterEvents:FindFirstChild("Struggle") or nil
-        remotes.RagdollRemote = characterEvents and characterEvents:FindFirstChild("RagdollRemote") or nil
-        remotes.spawnEvent = menuToys and menuToys:FindFirstChild("SpawnToyRemoteFunction") or nil
-        remotes.destroyToyEvent = menuToys and menuToys:FindFirstChild("DestroyToy") or nil
-        return remoteRoot
-    end
-
-    refreshRemotes()
-
-    local function fireRemote(remote, ...)
-        if not remote then return false, nil end
-        local ok, result = pcall(function(...)
-            if remote:IsA("RemoteFunction") then return remote:InvokeServer(...) end
-            remote:FireServer(...)
-            return true
-        end, ...)
-        return ok, result
-    end
-
-    local H = {}
-
-    function H.charp(player)
-        player = player or LocalPlayer
-        local character = player and player.Character
-        if not character then return nil, nil, nil end
-        local rootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso")
-        local humanoid = character:FindFirstChildWhichIsA("Humanoid")
-        return character, rootPart, humanoid
-    end
-
-    function H.resetVelocity(part)
-        if part and part:IsA("BasePart") then
-            part.AssemblyLinearVelocity = Vector3.zero
-            part.AssemblyAngularVelocity = Vector3.zero
-        end
-    end
-
-    function H.teleport(subject, target, offset)
-        if not subject then return false end
-        local part = subject
-        if typeof(subject) == "Instance" and subject:IsA("Model") then
-            part = subject.PrimaryPart or subject:FindFirstChildWhichIsA("BasePart", true)
-        end
-        if typeof(part) ~= "Instance" or not part:IsA("BasePart") then return false end
-        local targetCFrame = nil
-        if typeof(target) == "CFrame" then targetCFrame = target
-        elseif typeof(target) == "Vector3" then targetCFrame = CFrame.new(target)
-        elseif typeof(target) == "Instance" then
-            if target:IsA("BasePart") then targetCFrame = target.CFrame
-            elseif target:IsA("Model") then targetCFrame = target:GetPivot() end
-        end
-        if not targetCFrame then return false end
-        if typeof(offset) == "CFrame" then targetCFrame = targetCFrame * offset end
-        part.CFrame = targetCFrame
-        H.resetVelocity(part)
-        return true
-    end
-
-    function H.ToggleCollisions(character, enabled, skipRagdollLimb, lowPhysical)
-        if typeof(character) ~= "Instance" or not character:IsA("Model") then return end
-        for _, child in pairs(character:GetChildren()) do
-            if child:IsA("BasePart") then
-                if enabled then
-                    if child.Name == "Torso" or child.Name == "Head" then child.CanCollide = true end
-                else
-                    child.CanCollide = false
-                    if not skipRagdollLimb then
-                        local ragdollPart = child:FindFirstChild("RagdollLimbPart")
-                        if ragdollPart then ragdollPart.CanCollide = false end
-                    end
-                end
-                if child.Name ~= "HumanoidRootPart" then
-                    local properties = nil
-                    if lowPhysical then properties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01) end
-                    child.CustomPhysicalProperties = properties
-                end
-            end
-        end
-    end
-
-    function H.RepositionLimbs(character, resetVel)
-        if typeof(character) ~= "Instance" or not character:IsA("Model") then return false end
-        local root = character:FindFirstChild("HumanoidRootPart")
-        if not root then return false end
-        local torso = character:FindFirstChild("Torso")
-        if not torso then return false end
-        local neck = torso:FindFirstChild("Neck")
-        if neck and neck.Enabled == true then return false end
-        for limbName, offset in pairs(state.LimbOffsetsRL) do
-            local part = character:FindFirstChild(limbName)
-            if part and part:IsA("BasePart") then
-                part.CFrame = root.CFrame * offset
-                if resetVel then H.resetVelocity(part) end
-            end
-        end
-        return true
-    end
-
-    function H.st(name, cframe)
-        if type(name) ~= "string" or state.FailedToys[name] then return nil end
-        local _, root = H.charp()
-        if not root or state.States.Spawning then return nil end
-
-        local inPlot = LocalPlayer:FindFirstChild("InPlot")
-        local inOwned = LocalPlayer:FindFirstChild("InOwnedPlot")
-        local hiddenSpawn = inPlot ~= nil and inPlot.Value == true
-        if hiddenSpawn then hiddenSpawn = not (inOwned ~= nil and inOwned.Value == true) end
-        if hiddenSpawn and state.States.Owning then return nil end
-
-        refreshRemotes()
-        if not remotes.spawnEvent or not remotes.spawnEvent:IsA("RemoteFunction") then return nil end
-        local spawnedFolder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
-        if not spawnedFolder then return nil end
-
-        state.States.Spawning = true
-        if hiddenSpawn then state.States.Owning = true end
-        local childConn, heartbeatConn = nil, nil
-        local renderBound = false
-        local savedCF = root.CFrame
-        local result = nil
-
-        local function cleanup()
-            if renderBound then pcall(function() RunService:UnbindFromRenderStep("STClient") end); renderBound = false end
-            if heartbeatConn then heartbeatConn:Disconnect(); heartbeatConn = nil end
-            if childConn then childConn:Disconnect(); childConn = nil end
-            if hiddenSpawn and root and root.Parent then root.CFrame = savedCF end
-            state.States.Spawning = false
-            if hiddenSpawn then state.States.Owning = false end
-        end
-
-        local ok, err = pcall(function()
-            local canSpawnToy = LocalPlayer:FindFirstChild("CanSpawnToy")
-            if canSpawnToy then
-                while canSpawnToy.Value == false do
-                    task.wait()
-                    if not root.Parent then return end
-                end
-            end
-            local base = hiddenSpawn and CFrame.new(0, 25, 0) or (root.CFrame + Vector3.new(0, 15, 0))
-            local requested = typeof(cframe) == "CFrame" and cframe or base
-            local spawnCF = CFrame.new(requested.Position) + Vector3.new(0, 0, 20)
-            local rotate = Workspace:FindFirstChild("RotateOrientPart")
-            local rotation = rotate and rotate.Rotation or Vector3.zero
-
-            childConn = spawnedFolder.ChildAdded:Connect(function(child)
-                if child.Name == name then
-                    result = child
-                    if childConn then childConn:Disconnect(); childConn = nil end
-                end
-            end)
-            savedCF = root.CFrame
-            if hiddenSpawn then
-                local hiddenCF = CFrame.new(0, 10, 0)
-                pcall(function() RunService:UnbindFromRenderStep("STClient") end)
-                RunService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
-                    if root.Parent then root.CFrame = savedCF end
-                end)
-                renderBound = true
-                heartbeatConn = RunService.Heartbeat:Connect(function()
-                    if root.Parent then savedCF = root.CFrame; root.CFrame = hiddenCF end
-                end)
-            end
-            local function invokeSpawn() fireRemote(remotes.spawnEvent, name, spawnCF, rotation) end
-            task.spawn(invokeSpawn)
-            local started = tick()
-            while true do
-                RunService.Heartbeat:Wait()
-                if hiddenSpawn then task.spawn(invokeSpawn) end
-                if result or tick() - started > 1.3 then break end
-            end
-        end)
-        cleanup()
-        if not ok then return nil end
-        if not result then
-            state.FailedToys[name] = true
-            task.delay(2, function() state.FailedToys[name] = nil end)
-        end
-        return result
-    end
-
-    function H.dt(model)
-        if typeof(model) ~= "Instance" or not model:IsA("Model") then return false end
-        refreshRemotes()
-        if not remotes.destroyToyEvent then return false end
-        local ok = fireRemote(remotes.destroyToyEvent, model)
-        return ok == true
-    end
-
-    local function recoveredYield(duration)
-        local waitTime = duration or 0
-        local started = tick()
-        repeat RunService.Heartbeat:Wait() until tick() - started >= waitTime
-        return true
-    end
-
-    function H.ExtraEscape(returnCFrame)
-        local _, rootPart, humanoid = H.charp()
-        if not rootPart or not humanoid or humanoid.Health == 0 or state.States.Escaping then return end
-        local inPlot = LocalPlayer:FindFirstChild("InPlot")
-        if not inPlot or inPlot.Value then return end
-        state.States.Escaping = true
-        local waypoints = Workspace:FindFirstChild("Waypoints")
-        local tudorHouse = waypoints and waypoints:FindFirstChild("TudorHouse")
-        if not tudorHouse then state.States.Escaping = false return end
-        local toy = H.st("TractorGreen", tudorHouse.CFrame)
-        if not toy then state.States.Escaping = false return end
-        local seat = toy:WaitForChild("VehicleSeat", 1)
-        if not seat then state.States.Escaping = false return H.dt(toy) end
-        local started = tick()
-        local escaped = false
-        humanoid.Sit = false
-        seat:Sit(humanoid)
-        local connection = seat.ChildAdded:Connect(function(child)
-            if child.Name == "SeatWeld" then
-                child.Enabled = false
-                escaped = true
-                child:Destroy()
-            end
-        end)
-        while true do
-            recoveredYield()
-            if escaped then break end
-            if tick() - started > 0.7 then break end
-        end
-        connection:Disconnect()
-        humanoid.Sit = false
-        H.dt(toy)
-        if returnCFrame then H.teleport(rootPart, returnCFrame) end
-        state.States.Escaping = false
-        return true
-    end
-
-    local function stopAntiGrab()
-        if antiGrabConnection then
-            antiGrabConnection:Disconnect()
-            antiGrabConnection = nil
-        end
-        state.States["Anti Grab"] = false
-    end
-
-    local function startAntiGrabIfNeeded()
-        if not runtimeFlags.AntiGrab or not isHeld.Value or state.States["Anti Grab"] then return end
-        refreshRemotes()
-        if remotes.Struggle then fireRemote(remotes.Struggle) end
-        local character, rootPart, humanoid = H.charp()
-        if not humanoid or not rootPart then return end
-        state.States["Anti Grab"] = true
-        local originalCF = rootPart.CFrame
-        task.spawn(H.ExtraEscape, originalCF)
-        local lastExtraEscape = tick()
-        antiGrabConnection = RunService.Heartbeat:Connect(function(dt)
-            if remotes.Struggle then fireRemote(remotes.Struggle) end
-            local now = tick()
-            if now - lastExtraEscape > 2 then
-               task.spawn(H.ExtraEscape, originalCF)
-                lastExtraEscape = tick()
-            end
-            if not isHeld.Value or not runtimeFlags.AntiGrab then
-                state.States["Anti Grab"] = false
-                if antiGrabConnection then
-                    antiGrabConnection:Disconnect()
-                    antiGrabConnection = nil
-                end
-            end
-        end)
-    end
-
-    task.spawn(function()
-        while task.wait(0.03) do
-            if runtimeFlags.AntiGrab then
-                startAntiGrabIfNeeded()
-            elseif state.States["Anti Grab"] then
-                stopAntiGrab()
-            end
-        end
-    end)
-
-    Antis:AddToggle("AntiKillSetOwnerTractor", {
-        Text = "안티 킬 (셋오너+트랙터)",
-        Default = false,
-        Tooltip = "셋오너킬(루프킬)을 당하면 트랙터를 타서 차단합니다.(일부는 막히지않을수도 있습니다.",
-        Callback = function(Value)
-            runtimeFlags.AntiGrab = Value
-            if not Value then stopAntiGrab() end
-        end
-    })
-end
+   
 
 do
 local Players = game:GetService("Players")
@@ -43446,9 +42088,9 @@ local function ApplyStomp()
 end
 
 Antis:AddToggle("AntiKIll", {
-    Text = "안티 킬",
+    Text = "Anti-kill",
     Default = false,
-    Tooltip = "루프킬(오너쉽) 을이용한 킬을방어하며 오토어태커 또한 막습니다.",
+    Tooltip = "It defends kills using loop kills and also blocks auto-attackers.",
     Callback = function(Value)
         state.active = Value
         if Value then
@@ -43683,13 +42325,13 @@ Antis:AddToggle("AntiKIll", {
         end
     end,
 })
-                                               if struggle then struggle:FireServer(plr) end
+                                               
   end                                   
 
 		Antis:AddToggle("GucciAntiGrab", {
-			Text = "[구찌] 안티 그랩",
+			Text = "[Gucci] Anti-grab",
 			Default = false,
-			Tooltip = "셋오너 보내는게 불가능해지며 sit할수없습니다. 또한 일부 장난감은 투명효과를 냅니다.",
+			Tooltip = "The Setowner cannot be sent and is ignored, and some gain an invisible effect.",
 			Callback = function(arg)
 				tbl12.SetGucciAntiGrab(arg)
 			end,
@@ -43700,16 +42342,17 @@ Antis:AddToggle("AntiKIll", {
 			NoUI = false,
 			SyncToggleState = true,
 		})
-Antis:AddDivider("안티 블롭&블롭킬 계열")
+Antis:AddDivider("Anti-Blob & Blobkill")
+--[[
 		Antis:AddToggle("AntiBlobman", {
-			Text = "안티 블롭맨",
+			Text = "Anti Blobman",
 			Default = false,
-			Tooltip = "블롭맨이 잡을수없게 해줍니다",
+			Tooltip = "It makes it impossible for Blobman to catch.",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiBlobman", arg)
 			end,
 		})
-
+]]
 local rs           = game:GetService("ReplicatedStorage")
 local rs2          = game:GetService("RunService")
 local Players      = game:GetService("Players")
@@ -43891,9 +42534,9 @@ local function StartAntiPermGrab()
 end
 
 Antis:AddToggle("AntiBlobKillToggle", {
-    Text = "안티 블롭킬 (래그돌형)",
+    Text = "Anti-Blobkill (ragdoll type)",
     Default = false,
-    Tooltip = "블롭킬을 감지시 킬을 방지하고 블롭을 탈수없고 고정형과다르게 고정을 쓰지않고 래그돌을 써서 케릭터가 날라갈수도있습니다.",
+    Tooltip = "When blobkill is detected, it prevents kills, prevents blobs from being detachable, and unlike fixed ones, it doesn't use fixed ones, but instead uses ragdols, which can cause the character to fly away.",
     Callback = function(Value)
         if Value then
             local ragdollRemote = rs:WaitForChild("CharacterEvents"):FindFirstChild("RagdollRemote")
@@ -43949,9 +42592,9 @@ do
     end
 
     Antis:AddToggle("AntiBlobKill", {
-        Text = "안티 블롭 킬(고정형)",
+        Text = "Anti-blob kill (Lock type)",
         Default = false,
-        Tooltip = "화면에 케릭터가 고정되고 블롭킬을 당하지 않지만 sit part에 앉을수 없습니다.",
+        Tooltip = "The character is fixed on the screen and is not blobkilled, but you cannot sit in the sit part.",
         Callback = function(Value)
             blobKillRunning = Value
             if Value then
@@ -43990,9 +42633,9 @@ do
     })
 end
 Antis:AddToggle("AntiBlob", {
-    Text = "안티 블롭 그랩",
+    Text = "Anti-blob grab",
     Default = false,
-    Tooltip = "블롭이 그랩할수없게 해줍니다.",
+    Tooltip = "Defends Blobman's grab.",
     Callback = function(Value)
         antiBlobGrabEnabled = Value
         if antiBlobGrabEnabled then
@@ -44017,9 +42660,9 @@ local SetNetworkOwner = ReplicatedStorage:FindFirstChild("GrabEvents") and Repli
 local connection = nil
 
 Antis:AddToggle("AntiBLobAura", {
-    Text = "안티블롭 아우라",
+    Text = "Anti blob Aura",
     Default = false,
-    Tooltip = "만약 근처반경의 사람이 블롭맨을 타고있다면 넉백시켜 일어나게 합니다.",
+    Tooltip = "If a person within a nearby radius is riding a Blobman, knock them out and make them stand up.",
     Callback = function(enabled)
         if connection then
             connection:Disconnect()
@@ -44057,11 +42700,11 @@ Antis:AddToggle("AntiBLobAura", {
 })  
 
 end
-Antis:AddDivider("안티 오너&네트워크 계열")
+Antis:AddDivider("Anti-Owner & Network")
 		Antis:AddToggle("AntiInputLag", {
-			Text = "안티 네트워크 오너쉽",
+			Text = "Anti-network ownership",
 			Default = false,
-			Tooltip = "안티 블롭킬 등을 더 잘당하지않게 도와주고 팔로우할수 없습니다.",
+			Tooltip = "It helps prevent you from getting more smeared with anti-blobkills and other things, and you can't follow them.",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiInputLag", arg)
 			end,
@@ -44174,9 +42817,9 @@ end
     local connection = nil
 
     Antis:AddToggle("AntiOwner", {
-        Text = "안티 오너",
+        Text = "Anti-owner",
         Default = false,
-        Tooltip = "안티 오너쉽의 새로운 버전입니다 햄버거를 소환했다가 지웠다가를 반복하며 교란합니다.(햄버거 소환 고정)",
+        Tooltip = "It's a new version of anti-ownership, repeatedly summoning and deleting hamburgers to disrupt the process. (Fixed hamburger summons)",
         Callback = function(enabled)
             if connection then
                 connection:Disconnect()
@@ -44226,199 +42869,12 @@ end
     })
 end
 
-do
-Antis:AddDivider("안티 오너쉽 스팸 계열")
-
-if not State then State = {} end
-if not State.antiOwnershipConns then State.antiOwnershipConns = {} end
-if not Settings then Settings = {} end
-if not Settings.Anti then Settings.Anti = {} end
-
-local Antis = Antis or library
-
-Antis:AddToggle("AntiOwnership", {
-    Text = "안티 오너쉽 스팸[PartOwner형]",
-    Default = false,
-    Tooltip = "오너쉽 스팸을 방지합니다.",
-    Callback = function(v)
-        Settings.Anti.AntiOwnership = v
-        
-        if not v then 
-            if RemoteDispatcher and RemoteDispatcher.Flush then 
-                RemoteDispatcher:Flush() 
-            end
-            
-            if State.antiOwnershipConns["AntiOwn1Task"] then
-                task.cancel(State.antiOwnershipConns["AntiOwn1Task"])
-                State.antiOwnershipConns["AntiOwn1Task"] = nil
-            end
-            
-            local char = LocalPlayer.Character
-            if char then
-                for _, part in pairs(char:GetChildren()) do
-                    if part:IsA("BasePart") then
-                        pcall(function() part.Anchored = false end)
-                    end
-                end
-            end
-            return
-        end
-
-        if State.antiOwnershipConns["AntiOwn1Task"] then return end
-
-        State.antiOwnershipConns["AntiOwn1Task"] = task.spawn(function()
-            while Settings.Anti.AntiOwnership do
-                task.wait(0.1)
-                
-                if Utility and Utility.isLocalAlive and not Utility.isLocalAlive() then 
-                    continue 
-                end
-
-                local character = LocalPlayer.Character
-                if character and character:FindFirstChild("Head") then
-                    local head = character.Head
-
-                    if head:FindFirstChild("PartOwner") then
-                        if struggleEvent then
-                            RemoteDispatcher:Fire(struggleEvent, LocalPlayer)
-                        end
-
-                        for _, part in pairs(character:GetChildren()) do
-                            if part:IsA("BasePart") then
-                                pcall(function() part.Anchored = true end)
-                            end
-                        end
-
-                        local isHeld = LocalPlayer:FindFirstChild("IsHeld")
-                        while isHeld and isHeld.Value and Settings.Anti.AntiOwnership and Utility and Utility.isLocalAlive and Utility.isLocalAlive() do
-                            task.wait(0.05)
-                        end
-
-                        for _, part in pairs(character:GetChildren()) do
-                            if part:IsA("BasePart") then
-                                pcall(function() part.Anchored = false end)
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-    end
-})
-
-Antis:AddToggle("AntiOwnership2", {
-    Text = "안티 오너쉽 [IsHeld형]",
-    Default = false,
-    Tooltip = "IsHeld 상태를 감지하여 탈출합니다.",
-    Callback = function(v)
-        Settings.Anti.AntiOwnership2 = v
-        
-        if not v then
-            if State.antiOwnershipConns["AntiOwn2Conn"] then
-                pcall(function() State.antiOwnershipConns["AntiOwn2Conn"]:Disconnect() end)
-                State.antiOwnershipConns["AntiOwn2Conn"] = nil
-            end
-            if State.antiOwnershipConns["AntiOwn2Task"] then
-                task.cancel(State.antiOwnershipConns["AntiOwn2Task"])
-                State.antiOwnershipConns["AntiOwn2Task"] = nil
-            end
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if hrp then
-                pcall(function() hrp.Anchored = false end)
-            end
-            return
-        end
-
-        task.spawn(function()
-            local success, err = pcall(function()
-                local isHeld = isHeldValue or LocalPlayer:WaitForChild("IsHeld", 10)
-                if not isHeld then return end
-                
-                local savedCFrame = nil
-
-                local function restorePosition()
-                    local char = LocalPlayer.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    if hrp and hrp.Parent then
-                        pcall(function()
-                            hrp.Anchored = false
-                            if savedCFrame and Utility and Utility.isLocalAlive and Utility.isLocalAlive() then
-                                hrp.CFrame = savedCFrame
-                            end
-                        end)
-                    end
-                end
-
-                local function attemptEscape()
-                    if State.antiOwnershipConns["AntiOwn2Task"] then return end
-                    
-                    local char = LocalPlayer.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    
-                    if hrp then
-                        savedCFrame = hrp.CFrame
-                        pcall(function() hrp.Anchored = true end)
-                    end
-
-                    State.antiOwnershipConns["AntiOwn2Task"] = task.spawn(function()
-                        while (isHeld and isHeld.Value) do
-                            if not Settings.Anti.AntiOwnership2 then break end
-                            if Utility and Utility.isLocalAlive and not Utility.isLocalAlive() then break end
-                            
-                            if struggleEvent and RemoteDispatcher then
-                                RemoteDispatcher:Fire(struggleEvent, LocalPlayer)
-                            end
-                            task.wait(0.05)
-                        end
-                        
-                        restorePosition()
-                        State.antiOwnershipConns["AntiOwn2Task"] = nil
-                    end)
-                end
-
-                State.antiOwnershipConns["AntiOwn2Conn"] = isHeld.Changed:Connect(function(heldState)
-                    if not Settings.Anti.AntiOwnership2 then return end
-                    if Utility and Utility.isLocalAlive and not Utility.isLocalAlive() then return end
-
-                    if heldState then
-                        attemptEscape()
-                    else
-                        restorePosition()
-                    end
-                end)
-
-                if State.antiOwnershipConns["AntiOwn2CharConn"] then
-                    State.antiOwnershipConns["AntiOwn2CharConn"]:Disconnect()
-                end
-                State.antiOwnershipConns["AntiOwn2CharConn"] = LocalPlayer.CharacterAdded:Connect(function(char)
-                    savedCFrame = nil
-                    task.wait(0.6)
-                    if Utility and Utility.isLocalAlive and Utility.isLocalAlive() then
-                        local hrp = char:WaitForChild("HumanoidRootPart", 5)
-                        if hrp then savedCFrame = hrp.CFrame end
-                    end
-                end)
-
-                if isHeld.Value then
-                    attemptEscape()
-                end
-            end)
-
-            if not success then
-                warn("[AntiOwnership2] Error: " .. tostring(err))
-                Settings.Anti.AntiOwnership2 = false
-            end
-        end)
-    end
-})
-end
-                    
+                       
 
   do
-  Antis:AddDivider("안티 폭탄,불 계열")
+  Antis:AddDivider("Anti Explosion,Burn")
 Antis:AddToggle("AntiExplosion", {
-			Text = "안티 폭탄",
+			Text = "Anti Explosion",
 			Default = false,
 			Tooltip = "Makes you not able to be exploded",
 			Callback = function(antiExplosion)
@@ -44592,9 +43048,9 @@ Antis:AddToggle("AntiExplosion", {
     end
 
     Antis:AddToggle("AntiSpawnExplode", {
-        Text = "안티 폭탄 스폰",
+        Text = "Anti Bomb Spawn",
         Default = false,
-        Tooltip = "폭탄 스폰을 막고 스폰될시 오븐을 활용해 폭탄을 제거합니다.",
+        Tooltip = "Block bomb spawns and, if spawned, use an oven to remove the bomb.",
         Callback = function(Value)
             AntiBombRunning = Value
             getgenv().AntiBombRunning = Value
@@ -44606,9 +43062,9 @@ Antis:AddToggle("AntiExplosion", {
     local localPlayer = Players.LocalPlayer
 
     Antis:AddToggle("AntiexeV", {
-        Text = "안티 폭탄 (비주얼)",
+        Text = "Anti bomb (Visual)",
         Default = false,
-        Tooltip = "폭발의 효과밑 이펙트를 비활성화 하지만 영향은 그대로 받습니다.",
+        Tooltip = "It deactivates the effects under the explosion, but still retains the impact.",
         Callback = function(Value)
             local PlayerScripts = localPlayer:FindFirstChild("PlayerScripts")
             if not PlayerScripts then
@@ -44628,7 +43084,7 @@ Antis:AddToggle("AntiExplosion", {
 end
 
 		Antis:AddToggle("AntiBurn", {
-			Text = "안티 불",
+			Text = "Anti Burn",
 			Default = false,
 			Tooltip = "불데미지를 입지않게 해주며 즉시 불음 꺼줍니다.",
 			Callback = function(antiBurn)
@@ -44637,18 +43093,18 @@ end
 		})
 
 		Antis:AddToggle("AntiVoid", {
-			Text = "안티 보이드",
+			Text = "Anti-void",
 			Default = false,
-			Tooltip = "보이드 파드ㅡ 속으로 들어가면 순간이동시켜 줍니다.",
+			Tooltip = "It teleports you when you enter the void part.",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiVoid", arg)
 			end,
 		})
-      Antis:AddDivider("안티 킥 계열")
+      Antis:AddDivider("Anti kick")
 		Antis:AddToggle("AntiKick", {
-			Text = "안티킥 [표창]",
+			Text = "Anti-kick [Shurikan]",
 			Default = false,
-			Tooltip = "기본적인 표창 안티킥",
+			Tooltip = "Basic Shurikan anti-kick",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiKick", arg)
 				tbl12.WakeRuntimeGate("PCLDTracking")
@@ -44698,9 +43154,9 @@ local function spawnToy(name, cframe, vector3)
 end
 
 Antis:AddToggle("AntikickPenc", {
-    Text = "안티 킥(연필 ✏)",
+    Text = "Anti-kick(Pencil ✏)",
     Default = false,
-    Tooltip = "킥을 막아주면서 덤으로 꼬추를 만들어줘 이쁜케릭터를 임신 시킬수있습니다.",
+    Tooltip = "By blocking kicks and adding a bonus, you can impregnate pretty characters.",
     Callback = function(Value)
         state.enabled = Value
         if state.enabled then
@@ -44801,9 +43257,9 @@ local function getFolder()
 end
 
 Antis:AddToggle("AutoNinjaKatana", {
-    Text = "카타나 홀드 안티 킥",
+    Text = "Katana Hold Anti-Kick",
     Default = false,
-    Tooltip = "카타나를 왼손,오른손,양손등 들어서 킥을 방지 합니다.",
+    Tooltip = "Lift the katana with your left hand, right hand, and both hands to prevent kicks.",
     Callback = function(v)
         _G.KatanaState.enabled = v
         if v then
@@ -44912,231 +43368,31 @@ Antis:AddToggle("AutoNinjaKatana", {
         end
     end
 })
-_G.AntiKickItemState = _G.AntiKickItemState or {
-    enabled = false,
-    task = nil,
-    detector = nil,
-    detectorConn = nil,
-    selectedToy = "Spooky Candle"
-}
-
-local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
-local localPlayer = Players.LocalPlayer
-
-local GrabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
-local SetNetworkOwner = GrabEvents and GrabEvents:FindFirstChild("SetNetworkOwner")
-local MenuToys = ReplicatedStorage:FindFirstChild("MenuToys")
-local DestroyToy = MenuToys and MenuToys:FindFirstChild("DestroyToy")
-local SpawnToyRemoteFunction = MenuToys and MenuToys:FindFirstChild("SpawnToyRemoteFunction")
-
-local function FWD(parent, partName, timeout)
-    if not parent then return nil end
-    return parent:FindFirstChild(partName) or parent:WaitForChild(partName, timeout or 3)
-end
-
-Antis:AddToggle("Antikickitem", {
-    Text = "안티 킥 [아이텡]",
-    Default = false,
-    Tooltip = "붙는 파트가아닌 아이템을 이용한 안티킥이지만 생각보다 좋진않습니다.",
-    Callback = function(Val)
-        _G.AntiKickItemState.enabled = Val 
-        if Val then
-            if _G.AntiKickItemState.task then task.cancel(_G.AntiKickItemState.task) end
-            _G.AntiKickItemState.task = task.spawn(function()
-                while _G.AntiKickItemState.enabled do
-                    task.wait()
-                    local char = localPlayer.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    local hum = char and char:FindFirstChild("Humanoid")
-                    local inPlot = localPlayer:FindFirstChild("InPlot")
-                    local inv = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
-                    
-                    if not hrp or not hum or hum.Health <= 0 or not inv then 
-                        continue 
-                    end  
-                    if inPlot and inPlot.Value then 
-                        continue 
-                    end 
-                    
-                    if not _G.AntiKickItemState.detector and not _G.AntiKickItemState.detectorConn then
-                        _G.AntiKickItemState.detectorConn = RunService.Heartbeat:Connect(function()
-                            if _G.AntiKickItemState.detector or not hrp or not hrp.Parent then 
-                                if _G.AntiKickItemState.detectorConn then _G.AntiKickItemState.detectorConn:Disconnect() _G.AntiKickItemState.detectorConn = nil end
-                                return
-                            end
-                            for _, v in pairs(Workspace:GetChildren()) do 
-                                if v.Name == "PlayerCharacterLocationDetector" and v:IsA("BasePart") then
-                                    if (v.Position - hrp.Position).Magnitude <= 2 then 
-                                        _G.AntiKickItemState.detector = v
-                                        break
-                                    end
-                                end
-                            end
-                        end)
-                    end
-                    
-                    local Item = inv:FindFirstChild("AntiKickItem") 
-                    local SoundPart = Item and Item:FindFirstChild("Hitbox")
-                    
-                    if not Item or not SoundPart then
-                        for _, v in pairs(inv:GetChildren()) do 
-                            if v.Name == "AntiKickItem" and DestroyToy then 
-                                DestroyToy:FireServer(v)
-                            end
-                        end
-                        
-                        local toyInv = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
-                        local inPlotCheck = localPlayer:FindFirstChild("InPlot")
-                        local inOwnedPlot = localPlayer:FindFirstChild("InOwnedPlot")
-                        local canSpawnToy = localPlayer:FindFirstChild("CanSpawnToy")
-                        
-                        if inPlotCheck and inPlotCheck.Value and inOwnedPlot and not inOwnedPlot.Value then 
-                            inPlotCheck:GetPropertyChangedSignal("Value"):Wait()
-                        end 
-                        if canSpawnToy and not canSpawnToy.Value then 
-                            canSpawnToy:GetPropertyChangedSignal("Value"):Wait()
-                        end
-                        
-                        local currentHrp = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
-                        if not currentHrp then 
-                            Item = nil 
-                        else
-                            local SpawnCF = (_G.AntiKickItemState.detector or currentHrp).CFrame * CFrame.new(0, 14, 20)
-                            local homeContainer = nil
-                            local plotItems = Workspace:FindFirstChild("PlotItems")
-                            local plots = Workspace:FindFirstChild("Plots")
-                            
-                            if plots and plotItems then
-                                for i = 1, 5 do 
-                                    local Plot = plots:FindFirstChild("Plot" .. i)
-                                    if Plot then
-                                        local sign = Plot:FindFirstChild("PlotSign")
-                                        local owners = sign and sign:FindFirstChild("ThisPlotsOwners")
-                                        if owners then
-                                            for _, v in pairs(owners:GetChildren()) do 
-                                                if v.Value == localPlayer.Name then 
-                                                    homeContainer = plotItems:FindFirstChild("Plot" .. i)
-                                                    break
-                                                end
-                                            end
-                                        end
-                                    end
-                                    if homeContainer then break end
-                                end
-                            end
-                            
-                            local Container = (inOwnedPlot and inOwnedPlot.Value) and homeContainer or toyInv
-                            if not Container then 
-                                Item = nil 
-                            else
-                                local spawnedObject = nil
-                                local connection
-                                connection = Container.ChildAdded:Connect(function(child)
-                                    if child.Name == _G.AntiKickItemState.selectedToy then
-                                        spawnedObject = child
-                                    end
-                                end)
-                                
-                                if SpawnToyRemoteFunction then
-                                    task.spawn(function()
-                                        pcall(function() if SpawnToyRemoteFunction and SpawnToyRemoteFunction.InvokeServer then SpawnToyRemoteFunction:InvokeServer(_G.AntiKickItemState.selectedToy, SpawnCF, Vector3.zero) end end)
-                                    end)
-                                end
-                                
-                                local start = tick()
-                                repeat task.wait(0.05) until spawnedObject or (tick() - start) > 2.5 or not _G.AntiKickItemState.enabled
-                                if connection then connection:Disconnect() end
-                                Item = spawnedObject
-                            end
-                        end
-                        
-                        if not Item then continue end 
-                        
-                        SoundPart = Item and FWD(Item, "Hitbox", 0.5)
-                        if SoundPart and SetNetworkOwner then 
-                            SetNetworkOwner:FireServer(SoundPart, SoundPart.CFrame) 
-                        end
-                        
-                        for _, v in pairs(Item:GetChildren()) do 
-                            if v:IsA("BasePart") then 
-                                v.CanCollide = false 
-                                v.Transparency = 0.8
-                                v.Color = Color3.fromRGB(0, 255, 255)
-                            end
-                        end
-                        Item.Name = "AntiKickItem"
-                    end
-                    
-                    local isNotOwner = false
-                    if SoundPart then
-                        local po = SoundPart:FindFirstChild("PartOwner")
-                        if not (po and po.Value == localPlayer.Name) then
-                            isNotOwner = true
-                        end
-                    end
-                    
-                    if SoundPart and isNotOwner and SetNetworkOwner then 
-                        SetNetworkOwner:FireServer(SoundPart, SoundPart.CFrame)
-                    end
-                    
-                    local targetPart = _G.AntiKickItemState.detector or hrp:FindFirstChild("FirePlayerPart") or hrp
-                    if SoundPart and targetPart then
-                        SoundPart.CFrame = targetPart.CFrame
-                        SoundPart.AssemblyLinearVelocity = Vector3.zero
-                        SoundPart.AssemblyAngularVelocity = Vector3.zero
-                    end
-                end
-            end)
-        else
-            if _G.AntiKickItemState.detectorConn then 
-                _G.AntiKickItemState.detectorConn:Disconnect() 
-                _G.AntiKickItemState.detectorConn = nil 
-            end
-            _G.AntiKickItemState.detector = nil
-            if _G.AntiKickItemState.task then
-                task.cancel(_G.AntiKickItemState.task)
-                _G.AntiKickItemState.task = nil
-            end
-            task.spawn(function()
-                local inv = Workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
-                if inv and DestroyToy then
-                    for _, v in pairs(inv:GetChildren()) do 
-                        if v.Name == "AntiKickItem" then 
-                            DestroyToy:FireServer(v)
-                        end
-                    end
-                end
-            end)
-        end
-    end
-})
+                   
 end
 
 		Antis:AddToggle("AntiKick2", {
-			Text = "[PCLD 삭제] 안티 킥",
+			Text = "[PCLD Braker] Anti-kick",
 			Default = false,
-			Tooltip = "킥 조건을 제거하여 어떤경우에도 킥당할수없지만 핵전중 사용시 애미가 없다는소리를 듣습니다.",
+			Tooltip = "The kick condition has been removed, making it impossible to be kicked under any circumstances, but during nuclear warfare, there are complaints that there is no support.",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiKick2", arg)
 			end,
 		})
         Antis:AddToggle("AutoReset", {
-			Text = "오토 리셋",
+			Text = "Auto reset",
 			Default = true,
-			Tooltip = "킥을 감지하면 자동으로 재설정해 막습니다.",
+			Tooltip = "It automatically resets and blocks when it detects a kick.",
 			Callback = function(autoReset)
 				tbl8.AutoReset = autoReset
 			end,
 		})
 
-Antis:AddDivider("헬퍼 안티  계열")
+Antis:AddDivider("Helper Anti")
 		Antis:AddToggle("AntiSticky", {
-			Text = "안티 스티키",
+			Text = "Anti sticky",
 			Default = false,
-			Tooltip = "몸에 붙는 파트를 붙지않게 보호해 줍니다.",
+			Tooltip = "It protects parts that stick to the body from sticking.",
 			Callback = function(antiSticky)
 				tbl8.AntiSticky = antiSticky
 
@@ -45173,9 +43429,9 @@ Antis:AddDivider("헬퍼 안티  계열")
 		})
 
 		Antis:AddToggle("AntiSnowball", {
-			Text = "안티 스노우볼",
+			Text = "Anti Snowball",
 			Default = false,
-			Tooltip = "스노우볼의 넉백을 막습니다.",
+			Tooltip = "Prevents snowballs from knocking back.",
 			Callback = function(arg)
 				tbl12.SetRuntimeToggle("AntiSnowball", arg)
 
@@ -45250,9 +43506,9 @@ local function onCharacter(char)
 end
 
 Antis:AddToggle("Antiragd", {
-    Text = "안티 래그돌",
+    Text = "Anti ragdoll",
     Default = false,
-    Tooltip = "래그돌 상태가되는것을 막지만 때때로 안티킬,안티그랩을 방해합니다.",
+    Tooltip = "It prevents ragdols from occurring, but sometimes it interferes with antikill and anti-grab.",
     Callback = function(Value)
         state.enabled = Value
         if Value then
@@ -45360,9 +43616,9 @@ local function logBlock(remoteName, totalBytes, biggest)
 end
 
                                                  
-   Antis:AddDivider("안티 바나나 계열")
+   Antis:AddDivider("Anti Banana")
 		Antis:AddToggle("AntiBanana", {
-			Text = "안티 바나나 (다리제거)",
+			Text = "Anti Banana (Leg remove)",
 			Default = false,
 			Tooltip = "Bananas won't touch you",
 			Callback = function(arg)
@@ -45374,9 +43630,9 @@ do
     local v1 = game:GetService("Players").LocalPlayer
 
     Antis:AddToggle("AntiBananaEat", {  
-        Text = '안티 바나나 (EAT)',  
+        Text = 'Anti Banana(EAT)',  
         Default = false,  
-        Tooltip = "바나나가 소환될시 바나나를 삭제 시킵니다.",
+        Tooltip = "When a banana is summoned, delete the banana.",
         Callback = function(value42)  
             local v146 = 0  
             if value42 then  
@@ -45431,11 +43687,11 @@ do
         end,  
     })  
 end
-       Antis:AddDivider("안티 페인트,독 계열")
+       Antis:AddDivider("Anti paint, poison")
 		Antis:AddToggle("AntiPaint", {
-			Text = "안티 페인트",
+			Text = "Anti paint",
 			Default = false,
-			Tooltip = "페인트에 색칠당하지않게 해줍니다.",
+			Tooltip = "It prevents you from being painted over by paint.",
 			Callback = function(antiPaint)
 				tbl8.AntiPaint = antiPaint
 
@@ -45479,9 +43735,9 @@ end
 		})
 
 		Antis:AddToggle("AntiPoison", {
-			Text = "안티 독",
+			Text = "Anti poison",
 			Default = false,
-			Tooltip = "독파트가 데미지를 주는걸 막습니다.",
+			Tooltip = "The poison prevents damage.",
 			Callback = function(arg)
 				local hole = map:FindFirstChild("Hole")
 				local poisonBigHole = hole and hole:FindFirstChild("PoisonBigHole")
@@ -45561,9 +43817,9 @@ do
     
 
     Antis:AddToggle("AntiInPlot", {
-        Text = "안티 인 플롯",
+        Text = "Anti in plot",
         Default = false,
-        Tooltip = "플롯내부를 교란시켜 블롭맨이 잡을수있게도와주고 서포트 해줍니다.",
+        Tooltip = "It disrupts the plot, helping and supporting Blobman to catch it.",
         Callback = function(Value)
             if Value then
                 if AntiInPlotsC then AntiInPlotsC:Disconnect() end
@@ -45638,140 +43894,8 @@ do
         end
     })
 end
-do
-    local Players = game:GetService("Players")
-    local LocalPlayer = Players.LocalPlayer
-    local Workspace = game:GetService("Workspace")
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-    local isRunning = false
-    local thread = nil
-
-    local function cleanup()
-        local char = LocalPlayer.Character
-        if char then
-            local hrp = char:FindFirstChild("HumanoidRootPart")
-            local truePosPart = char:FindFirstChild("TruePositionPart")
-            if hrp and truePosPart then
-                local rootAttachment = truePosPart:FindFirstChild("RootAttachment")
-                if rootAttachment then
-                    rootAttachment.Parent = hrp
-                end
-            end
-            if truePosPart then
-                truePosPart:Destroy()
-            end
-        end
-    end
-     
-    Antis:AddToggle("AntiBring", {
-        Text = "안티 브링",
-        Default = false,
-        Tooltip = "bring을 감지하며 그자리를 저장하고 탈출시 다시 그자리로 되돌아 갑니다.",
-        Callback = function(Value)
-            isRunning = Value
-            if not Value then
-                if thread then
-                    task.cancel(thread)
-                    thread = nil
-                end
-                cleanup()
-                return
-            end
-
-            local char = LocalPlayer.Character
-            if char and not char:FindFirstChild("TruePositionPart") then
-                local truePosPart = Instance.new("Part")
-                truePosPart.Parent = char
-                truePosPart.Name = "TruePositionPart"
-                truePosPart.Anchored = true
-                truePosPart.Transparency = 1
-                truePosPart.CanCollide = false
-                truePosPart.Size = Vector3.new(0.1, 0.1, 0.1)
-                truePosPart.CFrame = CFrame.new(0, -1E4, 0)
-            end
-
-            thread = task.spawn(function()
-                while isRunning do
-                    local c = LocalPlayer.Character
-                    if c then
-                        local hrp = c:FindFirstChild("HumanoidRootPart")
-                        local truePosPart = c:FindFirstChild("TruePositionPart")
-                        if hrp and truePosPart then
-                            local rootAttachment = hrp:FindFirstChild("RootAttachment")
-                            if rootAttachment and rootAttachment.Parent == hrp then
-                                rootAttachment.Parent = truePosPart
-                            end
-                            for _, part in pairs(c:GetChildren()) do
-                                if part:IsA("Part") and part.Massless then
-                                    part.Massless = false
-                                    local plotItems = Workspace:FindFirstChild("PlotItems")
-                                    if plotItems then
-                                        for _, plot in pairs(plotItems:GetChildren()) do
-                                            if plot.Name ~= "PlayersInPlots" then
-                                                for _, item in pairs(plot:GetChildren()) do
-                                                    if item.Name == "CreatureBlobman" then
-                                                        local blobScript = item:FindFirstChild("BlobmanSeatAndOwnerScript")
-                                                        local rightDetector = item:FindFirstChild("RightDetector")
-                                                        local leftDetector = item:FindFirstChild("LeftDetector")
-                                                        if blobScript and rightDetector and leftDetector then
-                                                            local dropEvent = blobScript:FindFirstChild("CreatureDrop")
-                                                            local rightWeld = rightDetector:FindFirstChild("RightWeld")
-                                                            local leftWeld = leftDetector:FindFirstChild("LeftWeld")
-                                                            if dropEvent and rightWeld and hrp then
-                                                                dropEvent:FireServer(rightWeld, hrp)
-                                                            end
-                                                            if dropEvent and leftWeld and hrp then
-                                                                dropEvent:FireServer(leftWeld, hrp)
-                                                            end
-                                                            local struggleEvent = ReplicatedStorage:FindFirstChild("CharacterEvents") and ReplicatedStorage.CharacterEvents:FindFirstChild("Struggle")
-                                                            if struggleEvent then
-                                                                struggleEvent:FireServer(LocalPlayer)
-                                                            end
-                                                        end
-                                                    end
-                                                end
-                                            end
-                                        end
-                                    end
-                                    for _, plr in pairs(Players:GetPlayers()) do
-                                        local toyFolder = Workspace:FindFirstChild(plr.Name .. "SpawnedInToys")
-                                        if toyFolder then
-                                            for _, item in pairs(toyFolder:GetChildren()) do
-                                                if item.Name == "CreatureBlobman" then
-                                                    local blobScript = item:FindFirstChild("BlobmanSeatAndOwnerScript")
-                                                    local rightDetector = item:FindFirstChild("RightDetector")
-                                                    local leftDetector = item:FindFirstChild("LeftDetector")
-                                                    if blobScript and rightDetector and leftDetector then
-                                                        local dropEvent = blobScript:FindFirstChild("CreatureDrop")
-                                                        local rightWeld = rightDetector:FindFirstChild("RightWeld")
-                                                        local leftWeld = leftDetector:FindFirstChild("LeftWeld")
-                                                        if dropEvent and rightWeld and hrp then
-                                                            dropEvent:FireServer(rightWeld, hrp)
-                                                        end
-                                                        if dropEvent and leftWeld and hrp then
-                                                            dropEvent:FireServer(leftWeld, hrp)
-                                                        end
-                                                        local struggleEvent = ReplicatedStorage:FindFirstChild("CharacterEvents") and ReplicatedStorage.CharacterEvents:FindFirstChild("Struggle")
-                                                        if struggleEvent then
-                                                            struggleEvent:FireServer(LocalPlayer)
-                                                        end
-                                                    end
-                                                end
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                    task.wait()
-                end
-            end)
-        end
-    })
-end  
-Antis:AddDivider("안티 렉 계열")
+Antis:AddDivider("Anti Lag")
 		
 do
 local Players = game:GetService("Players")
@@ -45788,7 +43912,7 @@ local featureState = {
 
 local configValues = {
 	AntiLagSens = 3,
-	AntiLagMode = "기본",
+	AntiLagMode = "normal",
 }
 
 local sharedState = {
@@ -46071,16 +44195,16 @@ do
 		local antiLagSens = configValues.AntiLagSens
 
 		if math.floor(1 / deltaTime) < antiLagSens and toggles.AntiLag and not toggles.AntiLag.Value then
-			notify("안티렉이 켜졌어요 || FPS가 낮아요", "오토 안티렉")
+			notify("The anti lag has turned on.|| The FPS is low.", "Auto Anti Lag")
 			toggles.AntiLag:SetValue(true)
 		end
 	end)
 end
 
 Antis:AddToggle("AntiLag", {
-	Text = "안티 렉",
+	Text = "Anti Lag",
 	Default = true,
-	Tooltip = "안티 라인렉&표창렉",
+	Tooltip = "Anti Line Lag & Shrikan Lag",
 	Callback = function(arg)
 		local enabled = not arg
 
@@ -46112,7 +44236,7 @@ Antis:AddToggle("AntiLag", {
 
 		stopDeepAntiLag()
 
-		if configValues.AntiLagMode == "정밀" then
+		if configValues.AntiLagMode == "precision" then
 			if arg then
 				startDeepAntiLag()
 			else
@@ -46143,14 +44267,14 @@ Antis:AddToggle("AntiLag", {
 }):AddKeyPicker("AntiLagK", { Text = "Anti Lag", Default = nil, Mode = "Toggle", NoUI = false, SyncToggleState = true })
 
 Antis:AddDropdown("AntiLagMode", {
-	Values = { "기본", "정밀" },
+	Values = { "normal", "precision" },
 	ValueImages = {
-		["기본"] = "circle",
-		["정밀"] = "zap",
+		["normal"] = "circle",
+		["precision"] = "zap",
 	},
 	Default = 1,
-	Text = "안티 렉 모드",
-	Tooltip = "정밀 모드는 Sticky 및 Touch Detection을 추가로 비활성화하고 리스폰 후에도 유지하며 RakNet 패킷 필터링을 적용합니다.",
+	Text = "Anti lag mode",
+	Tooltip = "The precision mode additionally disables Sticky and Touch Detection, maintains it even after responsoring, and applies RakNet packet filtering.",
 	Callback = function(mode)
 		configValues.AntiLagMode = mode
 
@@ -46158,7 +44282,7 @@ Antis:AddDropdown("AntiLagMode", {
 			return
 		end
 
-		if mode == "정밀" then
+		if mode == "precision" then
 			startDeepAntiLag()
 		else
 			stopDeepAntiLag()
@@ -46179,16 +44303,16 @@ Antis:AddDropdown("AntiLagMode", {
 })
 
 Antis:AddToggle("AutoAntiLag", {
-	Text = "오토 안티렉",
+	Text = "Auto Anti Lag",
 	Default = true,
-	Tooltip = "FPS가 슬라이더의 설정값보다 낮을때 자동으로 안티렉을 켭니다.",
+	Tooltip = "The anti-reck is automatically turned on when the FPS is below the slider's set value.",
 	Callback = function(autoAntiLag)
 		featureState.AutoAntiLag = autoAntiLag
 	end,
 })
 
 Antis:AddSlider("AntiLagSens", {
-	Text = "오토 안티렉 FPS",
+	Text = "Auto Anti Lag FPS",
 	Default = 3,
 	Min = 1,
 	Max = 60,
@@ -46200,11 +44324,11 @@ Antis:AddSlider("AntiLagSens", {
 end	
 
 		
-Antis:AddDivider("기타")
+Antis:AddDivider("Others")
 		Antis:AddToggle("AntiInvis", {
-			Text = "안티 투명",
+			Text = "Anti invis",
 			Default = false,
-			Tooltip = "구찌로 투명상태가된 사람을 볼수있게 해줍니다.",
+			Tooltip = "Gucci allows you to see people who are transparent.",
 			Callback = function()
 				task.spawn(function()
 					while toggles.AntiInvis and toggles.AntiInvis.Value do
@@ -46235,9 +44359,9 @@ Antis:AddDivider("기타")
 
 		
 		Antis:AddToggle("LoopTP", {
-			Text = "루프 TP",
+			Text = "Loop TP",
 			Default = false,
-			Tooltip = "무한히 이동시켜 붙잡히지 않도록 합니다.",
+			Tooltip = "Move it infinitely to avoid being caught.",
 			Callback = function(loopTP)
 				tbl8.LoopTP = loopTP
 
@@ -46281,56 +44405,26 @@ _G.KatanaState = _G.KatanaState or {
     armMode = "Right",
     waitTime = 0.35
 }
-OS:AddDivider("안티킥 [카타나]")
+OS:AddDivider("Anti-kick [Katana]")
 OS:AddDropdown("KatanaArmMode", {
-    Text = "카타나 안티킥 설정 파트",
-    Values = {"Right", "Left", "Both"},
+    Text = "Katana Anti-Kick Settings Part",
+    Values = {"Right", "Left"},
     Default = "Right",
     Callback = function(value)
         _G.KatanaState.armMode = value
     end
 })
 
-_G.AntiKickItemState = _G.AntiKickItemState or {
-    enabled = false,
-    task = nil,
-    detector = nil,
-    detectorConn = nil,
-    selectedToy = "Spooky Candle"
-}
-OS:AddDivider("안티킥 [아이템]")
-OS:AddDropdown("AntikickitemD", {
-    Text = "안티킥 물건 설정 (아이템용)",
-    Values = (function()
-        local values = {}
-        if toyList then
-            for shortName, _ in pairs(toyList) do
-                table.insert(values, shortName)
-            end
-            table.sort(values)
-        else
-            values = {"Spooky Candle"}
-        end
-        return values
-    end)(),
-    Default = "Spooky Candle", 
-    Callback = function(Value)
-        if toyList and toyList[Value] then
-            _G.AntiKickItemState.selectedToy = toyList[Value]
-        else
-            _G.AntiKickItemState.selectedToy = Value
-        end
-    end
-})
+
 end
 
 	do
 		local Miscellaneous = tbl15.Invincibility:AddRightGroupbox("Miscellaneous", "bolt")
 
 		Miscellaneous:AddToggle("DisblVoid", {
-			Text = "보이드 상태 끄기",
+			Text = "Destroy Void",
 			Default = true,
-			Tooltip = "보이드 파트가 죽일수 없게 해줍니다.",
+			Tooltip = "The void part makes it impossible to kill.",
 			DisabledTooltip = "This function is currently being managed by another function.",
 			Callback = function(destroyVoid)
 				tbl8.DestroyVoid = destroyVoid
@@ -46344,9 +44438,9 @@ end
 		})
 
 		Miscellaneous:AddToggle("WaterWalk", {
-			Text = "바다 걷기",
+			Text = "Water walk",
 			Default = false,
-			Tooltip = "바다를 걸을수있게 해줍니다.",
+			Tooltip = "It allows you to walk along the sea.",
 			Callback = function(arg)
 				for _, child in pairs(alwaysHereTweenedObjects.Ocean.Object.ObjectModel:GetChildren()) do
 					local tbl16 = tbl7.WaterPartStates[child]
@@ -46383,7 +44477,7 @@ end
 		})
 
 		Miscellaneous:AddToggle("DeleteBarriers", {
-			Text = "노클립 베리어",
+			Text = "Noclip barrier",
 			Default = false,
 			Callback = function(arg)
 				local plots = workspace:FindFirstChild("Plots")
@@ -46406,7 +44500,7 @@ end
 		})
 
 		Miscellaneous:AddToggle("OtherInvCollisions", {
-			Text = "안티 플링 [장난감 노클립]",
+			Text = "Anti fling [Toy NoClip]",
 			Default = false,
 			Callback = function(arg)
 				if arg then
@@ -46515,9 +44609,9 @@ do
     end
 
     Miscellaneous:AddToggle("AntiSpawnFood", {
-        Text = "안티 스폰 음식&악기",
+        Text = "Anti Spawn food &instruments",
         Default = false,
-        Tooltip = "모든 음식소환을 감지하여 음식을 소환하면 삭제 시킵니다.",
+        Tooltip = "It detects all food summons and deletes any food when it is summoned.",
         Callback = function(Value)
             isMonitoring = Value
 
@@ -47005,7 +45099,7 @@ do
     end
 
     KI:AddToggle("NewGodModeToggle_Encapsulated", {
-        Text = "갓 모드",
+        Text = "God mode",
         Risky = false,
         Default = false,
         Callback = function(enabled)
@@ -47015,17 +45109,7 @@ do
     })
 end
 
-TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
-    Text = "킬 바이패스",
-    Risky = false,
-    Default = false,
-    Callback = function(arg)
-        loopActiveV2 = arg
-        if arg then
-            task.spawn(StartPlatformLoopV2)
-        end
-    end,
-})
+
 	do
 		local v20 = tbl15.Invincibility:AddLeftGroupbox("Counter-attack", "airplay")
 
@@ -47041,9 +45125,9 @@ TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
 		})
 
 		v20:AddToggle("CAToggle", {
-			Text = "오토 어택",
+			Text = "Auto Attack",
 			Default = false,
-			Tooltip = "나를  만지를 사람을 모드에있는거로 좆되게 합니다.",
+			Tooltip = "It makes the person who touches me turn into a mode.",
 			Callback = function(counterAttack)
 				tbl8.CounterAttack = counterAttack
 			end,
@@ -47051,7 +45135,7 @@ TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
 
 		local v21 = v20:AddDependencyBox()
 		v21:SetupDependencies({ { options.CADropdown, "Delete Limbs" } })
-		v21:AddDivider("팔다리 삭제 설정")
+		v21:AddDivider("Setting to delete limbs")
 
 		v21:AddDropdown("deleteLimbsCounterBoxDropdown", {
 			Values = { "Legs", "Arms", "All" },
@@ -47069,10 +45153,10 @@ TPToggleV2 = KI:AddToggle("PlatformTPLoopToggle", {
 	do
   local Config2 = tbl15.Invincibility:AddRightGroupbox("ANTI IN PLOT", "settings")
      
-Config2:AddDivider("안티 인플롯")
+Config2:AddDivider("Anti in plot")
 
 Config2:AddDropdown("AntiInPlotsType", {
-	Text = "안티 인 플롯 모드",
+	Text = "Anti in plot mode",
 	Default = {},
 	Values = { "Players & Toy", "Toy Grab", "VehicleSeat" },
 	Multi = true,
@@ -47091,35 +45175,24 @@ Config2:AddDropdown("AntiInPlotsType", {
 		local Config = tbl15.Invincibility:AddRightGroupbox("CONFIG", "settings")
 
 		
-		Config:AddDivider("오토 리셋설정")
+		Config:AddDivider("Auto Reset setting")
 
 		Config:AddToggle("AutoLeave", {
-			Text = "오토 킥",
+			Text = "Auto kick",
 			Default = true,
-			Tooltip = "4번의 킥 감지 후 계속 초기화되지 않으면 자기 자신이 직접 킥을해 밴을 방지합니다.",
+			Tooltip = "If it doesn't reset after detecting four kicks, you can kick it yourself to prevent the ban.",
 			Callback = function(autoLeave)
 				tbl8.AutoLeave = autoLeave
 			end,
 		})
+   Config:AddDivider("Gucci type")
 
-		Config:AddDivider("안티그랩 기본형")
-
-		Config:AddDropdown("AGTDropdown", {
-			Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-			Default = 1,
-			Multi = false,
-			Text = "안티 그랩 타입",
-			Tooltip = "기본적인 안티그랩과 연관",
-			Callback = function(agType)
-				tbl9.AGType = agType
-			end,
-		})
-
+		
 		Config:AddDropdown("GTDropdown", {
 			Values = { "Blobman", "Tractor [Invisible]", "Train [Invisible]", "Sleigh [Invisible]" },
 			Default = 1,
 			Multi = false, 
-            Tooltip = "구찌 동안 앉을 장난감 선택 (블롭맨을 제외한 다른거는 투명효과가 적용됩니다)",
+            Tooltip = "Choose the toy to sit on for the Gucci period (except for Blobman, all other items are transparent).",
 			Callback = function(arg)
 				if arg == "Blobman" then
 					tbl9.GucciType = "CreatureBlobman"
@@ -47169,7 +45242,7 @@ Config2:AddDropdown("AntiInPlotsType", {
 			},
 			Default = 1,
 			Multi = false,
-			Text = "타입",
+			Text = "type",
 			Tooltip = "What interactable item will you use when doing anti-Net Owner",
 			Callback = function(antiInputType)
 				tbl9.AntiInputType = antiInputType
@@ -47177,7 +45250,7 @@ Config2:AddDropdown("AntiInPlotsType", {
 		})
 
 		Config:AddSlider("AntiInpLagDel", {
-			Text = "그랩 & 드롭 딜레이",
+			Text = "Grab & Drop delay",
 			Default = 0.05,
 			Min = 0,
 			Max = 0.3,
@@ -47188,10 +45261,10 @@ Config2:AddDropdown("AntiInPlotsType", {
 			end,
 		})
 
-		Config:AddLabel("0.05이상으로 할시 핑이 오를수도있습니다.")
+		Config:AddLabel("If it's above 0.05, the ping may increase.")
 
 		Config:AddSlider("ItemTransAK", {
-			Text = "아이템 투명",
+			Text = "Item invisible numerical value",
 			Default = tbl9.AILTransparency,
 			Min = 0,
 			Max = 1,
@@ -47201,11 +45274,11 @@ Config2:AddDropdown("AntiInPlotsType", {
 			end,
 		})
 
-		Config:AddDivider("안티 킥")
+		Config:AddDivider("Anti kick")
 		local antiKickSettings = tbl7.AntiKickSettings
 
 		local AntiKickHL = Config:AddToggle("AntiKickHL", {
-			Text = "하이라이트 표시",
+			Text = "Highlight display",
 			Default = antiKickSettings.Highlight,
 			Tooltip = "Highlights the shuriken",
 			Callback = function(highlight)
@@ -47229,11 +45302,11 @@ Config2:AddDropdown("AntiInPlotsType", {
 			end,
 		})
 
-		tbl12.AddRainbowToggle(Config, "무지개 내부", "RGB Fill", "AKFill")
-		tbl12.AddRainbowToggle(Config, "무지개 테두리", "RGB Outline", "AKOutline")
+		tbl12.AddRainbowToggle(Config, "inside of the rainbow", "RGB Fill", "AKFill")
+		tbl12.AddRainbowToggle(Config, "Rainbow border", "RGB Outline", "AKOutline")
 
 		Config:AddSlider("FillTransAK", {
-			Text = "내부 투명성",
+			Text = "Internal transparency",
 			Default = antiKickSettings.HighlightFT,
 			Min = 0,
 			Max = 1,
@@ -47244,7 +45317,7 @@ Config2:AddDropdown("AntiInPlotsType", {
 		})
 
 		Config:AddSlider("OutlTransAK", {
-			Text = "테두리 투명성",
+			Text = "border transparency",
 			Default = antiKickSettings.HighlightOT,
 			Min = 0,
 			Max = 1,
@@ -47255,7 +45328,7 @@ Config2:AddDropdown("AntiInPlotsType", {
 		})
 
 		Config:AddSlider("ShurTransAK", {
-			Text = "표창 투명성",
+			Text = "Transparency of awards",
 			Default = antiKickSettings.Transparency,
 			Min = 0,
 			Max = 1,
@@ -47363,7 +45436,7 @@ local G = v20:AddDependencyBox()
     local BlobKickDropdown = G:AddDropdown("BlobKickBypassTarget", {
         Values  = initialList,
         Multi   = false,
-        Text    = "바이패스킥 전용 선택",
+        Text    = "Bypass kick only selection",
         Default = 1,
         Callback = function(value)
             if value and value ~= "" then
@@ -49183,7 +47256,6 @@ end
 			if ragdollBP then
 				ragdollBP.MaxForce = Vector3.zero
 			end
-
 			local now3 = tick()
 
 			while true do
@@ -50411,7 +48483,7 @@ do
 		},
 		Multi = true,
 		AllowNull = true,
-		Text = "모드",
+		Text = "mode",
 		Callback = function(targetMethods)
 			sharedState2.TargetMethods2 = targetMethods
 		end,
@@ -50422,25 +48494,18 @@ do
 	killDepBox2:AddDivider("Kill Settings")
 
 	killDepBox2:AddToggle("UnbypassableKill2", {
-		Text = "우회 불가능한 킬",
+		Text = "Ragdoll Kill",
 		Default = false,
-		Tooltip = "자동으로 판자가 소환되며 일반적인 안티그랩으로는 우회가 불가능합니다.",
+		Tooltip = "The board is automatically summoned, and it cannot be bypassed with a standard anti-grab.",
 		Callback = function(state)
 			featureState2.UnbypassableKill2 = state
 		end,
 	})
 
-	killDepBox2:AddToggle("CustomKillOption2", {
-		Text = "블츠형킬로 변환",
-		Default = false,
-		Callback = function(state)
-			featureState2.CustomKillOption2 = state
-		end,
-	})
-
+	
 	local kickDepBox2 = methodBox2:AddDependencyGroupbox()
 	kickDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Kick" } })
-	kickDepBox2:AddDivider("킥 세팅")
+	kickDepBox2:AddDivider("Kick setting")
 
 		kickDepBox2:AddDropdown("KickMode2", {
 		Values = { "NormalSetOwner", "Seatless" },
@@ -50450,7 +48515,7 @@ do
 		},
 		Multi = false,
 		Default = 1,
-		Text = "킥 모드",
+		Text = "Kick mode",
 		Callback = function(kickMode)
 			configValues2.KickMode2 = kickMode
 		end,
@@ -50467,14 +48532,14 @@ do
 		},
 		Multi = false,
 		Default = 1,
-		Text = "딜레이 모드",
+		Text = "delay mode",
 		Callback = function(nkDelayMode)
 			configValues2.NKDelayMode2 = nkDelayMode
 		end,
 	})
 
 	normalKickOpts2:AddToggle("RagdollNK2", {
-		Text = "루프 래그돌",
+		Text = "Loop ragdoll",
 		Default = true,
 		Callback = function(ragdollInNK)
 			featureState2.RagdollInNK2 = ragdollInNK
@@ -50482,7 +48547,7 @@ do
 	})
 
 	normalKickOpts2:AddToggle("AntiKickRemoverNK2", {
-		Text = "안티 킥 제거",
+		Text = "Anti Kick Remover",
 		Default = true,
 		Callback = function(deleteShurInNK)
 			featureState2.DeleteShurInNK2 = deleteShurInNK
@@ -50490,11 +48555,11 @@ do
 	})
 
 	normalKickOpts2:AddToggle("EKIToggle2", {
-		Text = "에어락 [최종]",
+		Text = "Air lock",
 		Risky = true,
 		Default = featureState2.EKI2,
-		Tooltip = "상대의 PCLD를 고정 시켜 탈출을 매우힘들게 하며 고정력을 매우상승 시킵니다.",
-		DisabledTooltip = "이실행기는 좆꾸져서 안됨 못쓴다는거",
+		Tooltip = "It fixes the opponent's PCLD, making escape very difficult and significantly increasing the fixation force.",
+		DisabledTooltip = "This executor is so freaking out that it can't be used.",
 		Disabled = typeof(sethiddenproperty) ~= "function",
 		Callback = function(eki)
 			featureState2.EKI2 = eki
@@ -50502,9 +48567,9 @@ do
 	})
 
 	normalKickOpts2:AddToggle("InvisibleTeleportation", {
-		Text = "보이지 않는 TP",
+		Text = "invisible TP",
 		Default = false,
-		Tooltip = "긴 셀프 텔레포트를 짧은 스텝으로 분할하여 서버가 한 번의 큰 점프 대신 정상적인 움직임을 볼 수 있도록 합니다.",
+		Tooltip = "The long self-teleport is divided into short steps so that the server can see normal movements instead of one big jump.",
 		Callback = function(invisibleTeleportation)
 			featureState2.InvisibleTeleportation2 = invisibleTeleportation
 		end,
@@ -50514,10 +48579,10 @@ do
 	seatlessKickOpts2:SetupDependencies({ { options.KickMode2, "Seatless" } })
 
 	seatlessKickOpts2:AddDropdown("KickSettingBlob2", {
-		Values = { "Grab-Drop", "Grab-Release" },
+		Values = { "Grab-Drop" },
 		Default = 1,
 		Multi = false,
-		Text = "시트리스 킥 방식",
+		Text = "seatless kick system",
 		Callback = function(arg)
 			configValues2.BKMethod2 = arg == "Grab-Drop" and 1 or 2
 		end,
@@ -50542,7 +48607,7 @@ do
 	})
 
 	kickDepBox2:AddSlider("HeightNK2", {
-		Text = "킥 높이",
+		Text = "Kick height",
 		Default = 15,
 		Min = 0,
 		Max = 30,
@@ -50561,9 +48626,9 @@ do
 	end
 
 	kickDepBox2:AddButton({
-		Text = "보이드 플랫폼으로 Tp",
+		Text = "Tp via void platform",
 		Icon = "crosshair",
-		Tooltip = "보이드로 TP하여 상대물건소환을 막지만 안티킥(표창)이 필수입니다.",
+		Tooltip = "Using voids to prevent the summoning of the opponent's object, but an anti-kick (commendation) is essential.",
 		Func = tpToVoidPlatform2,
 	}):AddKeyPicker("VoidPlatformTPKey2", {
 		Text = "TP To Void Platform",
@@ -50573,7 +48638,7 @@ do
 		Callback = tpToVoidPlatform2,
 	})
 
-	kickDepBox2:AddDivider("올킥 세팅")
+	kickDepBox2:AddDivider("All kick Setting")
 
 	kickDepBox2:AddDropdown("KickServerMethod2", {
 		Values = { "Circle + Lag", "Void" },
@@ -50583,7 +48648,7 @@ do
 		},
 		Multi = false,
 		Default = 1,
-		Text = "올킥 모드",
+		Text = "All kick mode",
 		Callback = function(kickServerMethod)
 			configValues2.KickServerMethod2 = kickServerMethod
 		end,
@@ -50591,34 +48656,34 @@ do
 
 	local rgDepBox2 = methodBox2:AddDependencyGroupbox()
 	rgDepBox2:SetupDependencies({ { options.MethodSettingsTargets2, "Remove Gucci" } })
-	rgDepBox2:AddDivider("리무브 구찌 타입")
+	rgDepBox2:AddDivider("Remove Gucci type")
 	rgDepBox2:AddToggle("SeatVoidGucciRG2", {
-		Text = "구찌 파괴(어떤경우에도)",
+		Text = "destroy Gucci (in any case)",
 		Default = false,
-		Tooltip = "타겟의 블롭맨·트랙터 등 VehicleSeat에 강제 탑승해 보이드로 떨어뜨립니다",
+		Tooltip = "Forced into the target's Blobman, tractor, etc., and drop them into the void.",
 		Callback = function(state)
 			featureState2.SeatVoidGucciRG2 = state
 		end,
 	})
 
 	rgDepBox2:AddToggle("RagdollInRG2", {
-		Text = "플레이어 브래이커 [무한 래그돌]",
+		Text = "Player Bracker [Infinite Ragdol]",
 		Default = false,
-		Tooltip = "시간은 좀 걸리지만 방해하는데엔 효과적 입니다.",
+		Tooltip = "It takes some time, but it's effective in disrupting.",
 		Callback = function(ragdollInRG)
 			featureState2.RagdollInRG2 = ragdollInRG
 		end,
 	})
 
 	rgDepBox2:AddToggle("PauseGucciRG2", {
-		Text = "구찌 일시적으로 끄기",
+		Text = "Gucci temporarily turned off",
 		Default = false,
-		Tooltip = "타겟의 구찌를 해제할때 잠시 구찌를 끕니다.",
+		Tooltip = "When unlocking the Gucci on the target, turn it off briefly.",
 		Callback = function(pauseGucciRG)
 			configValues2.PauseGucciRG2 = pauseGucciRG
 		end,
 	})
-
+--[[
 	rgDepBox2:AddButton({
 		Text = "구찌 고치기",
 		Tooltip = "가끔 구찌 씹창날때가 있는데 그때 누르셈",
@@ -50645,7 +48710,7 @@ do
 		end,
 	})
 end
-
+]]
 do
 PS = game:GetService("Players")
 W = game:GetService("Workspace")
