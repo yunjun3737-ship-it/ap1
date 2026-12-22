@@ -46301,17 +46301,12 @@ end
 	rightWeld.Enabled = false
 	rightOri.Enabled = false
 
-	local alphaApi = tbl12 or getgenv().ALPHA_API
-	local n36 = v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)
-	api2.Teleport2(v26, n36)
-	task.wait(0.07)
-
-	if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
-		return false
-	end
-
 	local hasOwner = api2.IsPartOwner2(v26) or api2.SNO2(v26, 0.25) or releaseTarget2(targetPlayer)
 	if hasOwner then
+		if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
+			return false
+		end
+
 		v27.Sit = true
 		task.delay(0.5, function()
 			if v27 and v27.Parent then
@@ -46319,8 +46314,11 @@ end
 			end
 		end)
 
+		local alphaApi = tbl12 or getgenv().ALPHA_API
+		local n36 = v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)
+		api2.Teleport2(v26, n36)
 		local v29, v30 = alphaApi.CreateAlign(v26, true)
-		v29.Position = (v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)).Position
+		v29.Position = n36.Position
 
 		dropRE:FireServer(rightWeld)
 		dropRE:FireServer(leftWeld)
@@ -46395,7 +46393,6 @@ end
 
 	return false
 end
-
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
