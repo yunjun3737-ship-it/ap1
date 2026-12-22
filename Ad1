@@ -46266,13 +46266,14 @@ end
 
 
 	
-			local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
+			
+		local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
 	local blob, grabRE, dropRE, releaseRE = getActiveBlobmanRemotes2()
 	if not blob then
 		return false
 	end
 	local v22, v23, v24 = api2.Char2()
-	if not (v23 and v24) then
+	if not (v23 and v24 and v24.Health > 0) then
 		return false
 	end
 	local v25, v26, v27 = api2.Char2(targetPlayer)
@@ -46301,7 +46302,32 @@ end
 	rightWeld.Enabled = false
 	rightOri.Enabled = false
 
-	if api2.SNO2(v26) or releaseTarget2(targetPlayer) then
+	local states = sharedState2.States2
+	if not states.BlobLastChar2 then
+		states.BlobLastChar2 = setmetatable({}, { __mode = "k" })
+	end
+	if not states.BlobPullSNOAt2 then
+		states.BlobPullSNOAt2 = setmetatable({}, { __mode = "k" })
+	end
+	local now = os.clock()
+	local isNewChar = states.BlobLastChar2[targetPlayer] ~= initChar
+	if isNewChar then
+		states.BlobLastChar2[targetPlayer] = initChar
+		states.BlobPullSNOAt2[targetPlayer] = 0
+	end
+	local dist = api2.GetMagnitude2(v23, v26)
+	local alreadyOwned = api2.IsNetworkOwner2(v26) or api2.IsPartOwner2(v26)
+	local canPullSNO = (now - (states.BlobPullSNOAt2[targetPlayer] or 0) >= 1.5) and (isNewChar or dist > 41)
+	local hasOwner = alreadyOwned
+	if not hasOwner and canPullSNO then
+		states.BlobPullSNOAt2[targetPlayer] = now
+		hasOwner = api2.SNO2(v26, 0.2)
+	end
+	if not hasOwner then
+		hasOwner = releaseTarget2(targetPlayer, 0.35)
+	end
+
+	if hasOwner then
 		if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
 			return false
 		end
@@ -46319,45 +46345,49 @@ end
 		local v29, v30 = alphaApi.CreateAlign(v26, true)
 		v29.Position = n36.Position
 
-		dropRE:FireServer(rightWeld)
-		dropRE:FireServer(leftWeld)
-		task.wait(0.001)
-		rootAttachment.Parent = v25
+		states.BlobSpamChar2 = v25
+		pcall(function()
+			dropRE:FireServer(rightWeld)
+			dropRE:FireServer(leftWeld)
+			task.wait(0.001)
+			rootAttachment.Parent = v25
 
-		while not unloaded2 and targetPlayer.Parent and targetPlayer.Character == initChar and v25.Parent and v26.Parent and v27.Parent and v27.Health > 0 and blob and blob.Parent and sharedState2.SelectedPlayers2[targetPlayer] and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and isSeatlessKickMode2() and api2.GetMagnitude2(v23, v26) <= 41 and not v27.SeatPart do
-			task.spawn(function()
-				v27.RequiresNeck = false
-				api2.ToggleMotor6D2(v25, false, true)
-				api2.RepositionLimbs2(v25)
-			end)
+			while not unloaded2 and targetPlayer.Parent and targetPlayer.Character == initChar and v23.Parent and v24.Parent and v24.Health > 0 and v25.Parent and v26.Parent and v27.Parent and v27.Health > 0 and blob and blob.Parent and sharedState2.SelectedPlayers2[targetPlayer] and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and isSeatlessKickMode2() and api2.GetMagnitude2(v23, v26) <= 41 and not v27.SeatPart do
+				task.spawn(function()
+					v27.RequiresNeck = false
+					api2.ToggleMotor6D2(v25, false, true)
+					api2.RepositionLimbs2(v25)
+				end)
 
-			task.spawn(api2.ToggleCollisions2, v25, false)
-			rightOri.Enabled = false
-			rightWeld.Enabled = false
-			rightOri.Attachment0 = nil
-			rightWeld.Attachment0 = nil
-			v29.Position = (v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)).Position
-			api2.ResetVelocity2(v26)
+				task.spawn(api2.ToggleCollisions2, v25, false)
+				rightOri.Enabled = false
+				rightWeld.Enabled = false
+				rightOri.Attachment0 = nil
+				rightWeld.Attachment0 = nil
+				v29.Position = (v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)).Position
+				api2.ResetVelocity2(v26)
 
-			if featureState2.DeleteShurInBlobK2 then
-				task.spawn(api2.RemoveSticky2, v25)
+				if featureState2.DeleteShurInBlobK2 then
+					task.spawn(api2.RemoveSticky2, v25)
+				end
+
+				if featureState2.RagdollInBlobK2 then
+					task.spawn(api2.Ragdoll2, v25)
+				end
+
+				for _ = 1, 1 do
+					grabRE:FireServer(rightDetector, v26, rightWeld)
+					dropRE:FireServer(rightWeld)
+				end
+				task.wait()
+
+				if featureState2.NetworkOwnerInKick2 then
+					api2.Grab2(v26)
+					api2.RNO2(v26)
+				end
 			end
-
-			if featureState2.RagdollInBlobK2 then
-				task.spawn(api2.Ragdoll2, v25)
-			end
-
-			for _ = 1, 1 do
-				grabRE:FireServer(rightDetector, v26, rightWeld)
-				dropRE:FireServer(rightWeld)
-			end
-			task.wait()
-
-			if featureState2.NetworkOwnerInKick2 then
-				api2.Grab2(v26)
-				api2.RNO2(v26)
-			end
-		end
+		end)
+		states.BlobSpamChar2 = nil
 
 		if rootAttachment and rootAttachment.Parent and v26 and v26.Parent then
 			rootAttachment.Parent = v26
@@ -47029,9 +47059,12 @@ end
 		return cf + api2.GetCustomVelocity2(arg) * ping
 	end
 
-	api2.Grab2 = function(arg, arg2)
+		api2.Grab2 = function(arg, arg2)
 		local _, myRoot, myHum = api2.Char2()
 		if not myRoot or not myHum or myHum.Health == 0 or not arg or not arg.Parent or not arg:IsA("BasePart") then
+			return
+		end
+		if not featureState2.NetworkOwnerInKick2 and sharedState2.States2.BlobSpamChar2 and arg:IsDescendantOf(sharedState2.States2.BlobSpamChar2) then
 			return
 		end
 		local origin = (arg2 or myRoot.CFrame) * CFrame.new(0, 1.593, 0)
@@ -47040,8 +47073,8 @@ end
 			targetCf = CFrame.new(origin.Position, targetCf.Position)
 		end
 		remotes2.SetNetworkOwner:FireServer(arg, targetCf)
-		
 	end
+
 
 	api2.RNO2 = function(arg)
 		remotes2.DestroyGrabLine:FireServer(arg)
