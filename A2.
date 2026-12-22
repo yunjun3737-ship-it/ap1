@@ -46301,7 +46301,9 @@ end
 	rightWeld.Enabled = false
 	rightOri.Enabled = false
 
-	local hasOwner = api2.IsPartOwner2(v26) or api2.SNO2(v26, 0.25) or releaseTarget2(targetPlayer)
+	local hasOwner = api2.IsPartOwner2(v26)
+		or (featureState2.NetworkOwnerInKick2 and api2.SNO2(v26, 0.25))
+		or releaseTarget2(targetPlayer)
 	if hasOwner then
 		if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
 			return false
@@ -46388,11 +46390,12 @@ end
 		end
 		if v30 then v30:Destroy() end
 		if v29 then v29:Destroy() end
-		return false
+		return true
 	end
 
 	return false
 end
+
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
