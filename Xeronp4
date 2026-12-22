@@ -47330,105 +47330,106 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	end
 
 if isSeatlessKickMode2() then
-local savedPullCf = myRoot.CFrame
-local pullStart = tick()
-local draggingPull = false
-local lastUserId = targetPlayer.UserId
-local lastHRP = targetHRP
+	local savedPullCf = myRoot.CFrame
+	local pullStart = tick()
+	local draggingPull = false
+	local lastUserId = targetPlayer.UserId
+	local lastHRP = targetHRP
 
-while not unloaded2 and targetPlayer.Parent and targetHRP.Parent and targetHum.Parent and targetHum.Health > 0 and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[targetPlayer] and isSeatlessKickMode2() do  
-		if lastUserId ~= targetPlayer.UserId or lastHRP ~= targetHRP then  
-			lastUserId = targetPlayer.UserId  
-			lastHRP = targetHRP  
-			draggingPull = false  
-			pullStart = tick()  
-			task.wait(0.3)  
-		end  
-		local dist = (myRoot.Position - targetHRP.Position).Magnitude  
-		if dist >= 500 then  
-			draggingPull = false  
-			pullStart = tick()  
-			task.wait(0.2)  
-		end  
+	while not unloaded2 and targetPlayer.Parent and targetHRP.Parent and targetHum.Parent and targetHum.Health > 0 and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[targetPlayer] and isSeatlessKickMode2() do
+		if lastUserId ~= targetPlayer.UserId or lastHRP ~= targetHRP then
+			lastUserId = targetPlayer.UserId
+			lastHRP = targetHRP
+			draggingPull = false
+			pullStart = tick()
+			task.wait(0.3)
+		end
+		local dist = (myRoot.Position - targetHRP.Position).Magnitude
+		if dist >= 500 then
+			draggingPull = false
+			pullStart = tick()
+			task.wait(0.2)
+		end
 
-		if not draggingPull then  
-			seatlessBlobPullSpam(targetHRP, savedPullCf, false)  
-			if tick() - pullStart > 0.3 then  
-				draggingPull = true  
-				acquired = true  
-				break  
-			end  
-		else  
-			break  
-		end  
-		RunService.Heartbeat:Wait()  
-		end  
+		if not draggingPull then
+			seatlessBlobPullSpam(targetHRP, savedPullCf, false)
+			if tick() - pullStart > 0.3 then
+				draggingPull = true
+				acquired = true
+				break
+			end
+		else
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
 
-	if acquired then  
-		local lockCf = savedPullCf * CFrame.new(0, 0, 0)  
-		targetHum.Sit = true  
-		task.delay(0.5, function()  
-			if targetHum and targetHum.Parent then  
-				targetHum.Sit = false  
-			end  
-		end)  
-		api2.Teleport2(targetHRP, targetPos)  
-		local kickAP = targetHRP:FindFirstChild("KickAP2")  
-		if kickAP and kickAP:IsA("BodyPosition") then  
-			kickAP.Position = targetPos  
-		end  
-		api2.ToggleCollisions2(targetChar, false)  
-		local lastSticky = 0  
+	if acquired then
+		local lockCf = savedPullCf * CFrame.new(0, 0, 0)
+		targetHum.Sit = true
+		task.delay(0.5, function()
+			if targetHum and targetHum.Parent then
+				targetHum.Sit = false
+			end
+		end)
+		api2.Teleport2(targetHRP, targetPos)
+		local kickAP = targetHRP:FindFirstChild("KickAP2")
+		if kickAP and kickAP:IsA("BodyPosition") then
+			kickAP.Position = targetPos
+		end
+		api2.ToggleCollisions2(targetChar, false)
+		local lastSticky = 0
 
-		while targetPlayer.Parent and targetHRP.Parent and targetHum.Parent and targetHum.Health > 0 and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[targetPlayer] and isSeatlessKickMode2() do  
-			local now = os.clock()  
-			local seatlessMethod = (options.KickSettingBlob2 and options.KickSettingBlob2.Value == "Grab-Release") and 2 or 1  
-			api2.RepositionLimbs2(targetChar, true)  
-			rightWeld.Enabled = false  
-			rightWeld.Attachment0 = nil  
-			if rightOri then  
-				rightOri.Enabled = false  
-				rightOri.Attachment0 = nil  
-			end  
-			if kickAP and kickAP:IsA("BodyPosition") then  
-				kickAP.Position = targetPos  
-			end  
-			api2.ResetVelocity2(targetHRP)  
+		while targetPlayer.Parent and targetHRP.Parent and targetHum.Parent and targetHum.Health > 0 and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and sharedState2.SelectedPlayers2[targetPlayer] and isSeatlessKickMode2() do
+			local now = os.clock()
+			local seatlessMethod = 1 -- 2번째 모드("Grab-Release") 비활성화, 1번째 모드 고정
+			api2.RepositionLimbs2(targetChar, true)
+			rightWeld.Enabled = false
+			rightWeld.Attachment0 = nil
+			if rightOri then
+				rightOri.Enabled = false
+				rightOri.Attachment0 = nil
+			end
+			if kickAP and kickAP:IsA("BodyPosition") then
+				kickAP.Position = targetPos
+			end
+			api2.ResetVelocity2(targetHRP)
 
-			if (featureState2.DeleteShurInBlobK2 or featureState2.DeleteShurInNK2) and now - lastSticky >= 0.15 then  
-				lastSticky = now  
-				api2.RemoveSticky2(targetChar)  
-			end  
+			if (featureState2.DeleteShurInBlobK2 or featureState2.DeleteShurInNK2) and now - lastSticky >= 0.15 then
+				lastSticky = now
+				api2.RemoveSticky2(targetChar)
+			end
 
-			seatlessBlobPullSpam(targetHRP, lockCf, true)  
+			seatlessBlobPullSpam(targetHRP, lockCf, true)
 
-			if seatlessMethod == 1 then  
-				rightWeld.Enabled = false  
-				grabRE:FireServer(rightDetector, targetHRP, rightWeld)  
-				task.wait(0.05)  
-				dropRE:FireServer(rightWeld)  
-				if featureState2.NetworkOwnerInKick2 then  
-					api2.Grab2(targetHRP)  
-					api2.RNO2(targetHRP)  
-				end  
-			else 
-			    rightWeld.Enabled = false  
-				grabRE:FireServer(rightDetector, targetHRP, rightWeld)  
-				task.wait(0.05)  
-				dropRE:FireServer(rightWeld)  
-				api2.Grab2(targetHRP)  
-				task.spawn(api2.Ragdoll2, targetChar)  
-				if weldConstraint and weldConstraint.Enabled then  
-					api2.RNO2(targetHRP)  
-				end  
-				task.wait(0.1)  
-			end  
-			RunService.Heartbeat:Wait()  
-		end  
-		api2.ToggleCollisions2(targetChar, true)  
-		return true  
-	end  
-	
+			if seatlessMethod == 1 then
+				rightWeld.Enabled = false
+				grabRE:FireServer(rightDetector, targetHRP, rightWeld)
+				task.wait(0.005)
+				dropRE:FireServer(rightWeld)
+				if featureState2.NetworkOwnerInKick2 then
+					api2.Grab2(targetHRP)
+					api2.RNO2(targetHRP)
+				end
+			-- else
+			-- 	rightWeld.Enabled = false
+			-- 	grabRE:FireServer(rightDetector, targetHRP, rightWeld)
+			-- 	task.wait(0.05)
+			-- 	dropRE:FireServer(rightWeld)
+			-- 	api2.Grab2(targetHRP)
+			-- 	task.spawn(api2.Ragdoll2, targetChar)
+			-- 	if weldConstraint and weldConstraint.Enabled then
+			-- 		api2.RNO2(targetHRP)
+			-- 	end
+			-- 	task.wait(0.1)
+			end
+			RunService.Heartbeat:Wait()
+		end
+		api2.ToggleCollisions2(targetChar, true)
+		return true
+	end
+end
+
 	return false  
 else
 end
@@ -49749,7 +49750,7 @@ do
 
 	local seatlessKickOpts2 = kickDepBox2:AddDependencyBox()
 	seatlessKickOpts2:SetupDependencies({ { (options and options.KickMode2), "Seatless" } })
-
+--[[
 	seatlessKickOpts2:AddDropdown("KickSettingBlob2", {
 		Values = { "Grab-Drop" },
 		Default = 1,
@@ -49759,7 +49760,7 @@ do
 			configValues2.BKMethod2 = arg == "Grab-Drop" and 1 or 2
 		end,
 	})
-
+]]
 	seatlessKickOpts2:AddToggle("ShurikenDeleteBlob2", {
 		Text = "Remove Anti-Kick [Sticky]",
 		Default = true,
@@ -49772,7 +49773,7 @@ do
 	seatlessGrabDropOnly2:SetupDependencies({ { (options and options.KickSettingBlob2), "Grab-Drop" } })
 	seatlessGrabDropOnly2:AddToggle("NetOwninKick2", {
 		Default = false,
-		Text = "Net Owner Spam",
+		Text = "SetOwner Spam",
 		Callback = function(state)
 			featureState2.NetworkOwnerInKick2 = state
 		end,
