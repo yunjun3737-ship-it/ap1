@@ -46264,7 +46264,8 @@ local function releaseTarget2(arg, arg2)
 	end
 end
 
-local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
+
+	local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
 	local blob, grabRE, dropRE, releaseRE = getActiveBlobmanRemotes2()
 	if not blob then
 		return false
@@ -46274,13 +46275,12 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 		return false
 	end
 	local v25, v26, v27 = api2.Char2(targetPlayer)
-	local rootAttachment = v26 and v26:FindFirstChild("RootAttachment")
-	local flag12 = v26 and v27 and v27.Health > 0
-
-	if flag12 then
-		flag12 = not (v26.AssemblyRootPart or v26).Massless
+	if not (v25 and v26 and v27 and v27.Health > 0) then
+		return false
 	end
-
+	local initChar = v25
+	local rootAttachment = v26:FindFirstChild("RootAttachment")
+	local flag12 = not (v26.AssemblyRootPart or v26).Massless
 	if not (flag12 and rootAttachment) then
 		return false
 	end
@@ -46300,22 +46300,31 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	rightWeld.Enabled = false
 	rightOri.Enabled = false
 
+	local alphaApi = tbl12 or getgenv().ALPHA_API
+	local n36 = v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)
+	api2.Teleport2(v26, n36)
+	task.wait(0.05)
+
+	if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
+		return false
+	end
+
 	if api2.SNO2(v26) or releaseTarget2(targetPlayer) then
 		v27.Sit = true
-
 		task.delay(0.5, function()
-			v27.Sit = false
+			if v27 and v27.Parent then
+				v27.Sit = false
+			end
 		end)
 
-		local alphaApi = tbl12 or getgenv().ALPHA_API
-		local n36 = v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)
-		api2.Teleport2(v26, n36)
 		local v29, v30 = alphaApi.CreateAlign(v26, true)
-		v29.Position = n36.Position
+		v29.Position = (v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)).Position
 
 		task.delay(0.7, function()
-			--api2.Grab2(v26)
-			api2.RNO2(v26)
+			if v26 and v26.Parent and targetPlayer.Character == initChar then
+				--api2.Grab2(v26)
+				api2.RNO2(v26)
+			end
 		end)
 
 		dropRE:FireServer(rightWeld)
@@ -46323,7 +46332,21 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 		task.wait(0.001)
 		rootAttachment.Parent = v25
 
-		while not unloaded2 and targetPlayer.Parent and v26.Parent and v27.Parent and v27.Health > 0 and blob and blob.Parent and sharedState2.SelectedPlayers2[targetPlayer] and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and isSeatlessKickMode2() and api2.GetMagnitude2(v23, v26) <= 41 and not v27.SeatPart do
+		while not unloaded2
+			and targetPlayer.Parent
+			and targetPlayer.Character == initChar
+			and v25.Parent
+			and v26.Parent
+			and v27.Parent
+			and v27.Health > 0
+			and blob and blob.Parent
+			and sharedState2.SelectedPlayers2[targetPlayer]
+			and featureState2.LoopApplyMethodT2
+			and sharedState2.TargetMethods2.Kick
+			and isSeatlessKickMode2()
+			and api2.GetMagnitude2(v23, v26) <= 41
+			and not v27.SeatPart do
+
 			task.spawn(function()
 				v27.RequiresNeck = false
 				api2.ToggleMotor6D2(v25, false, true)
@@ -46341,9 +46364,14 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 			if featureState2.DeleteShurInBlobK2 then
 				task.spawn(api2.RemoveSticky2, v25)
 			end
-			
-            if featureState2.RagdollInBlobK2 then
-				task.spawn(api2.Ragdoll2, v26)
+
+			if featureState2.RagdollInBlobK2 then
+				task.spawn(function()
+					local ok = pcall(api2.Ragdoll2, v25)
+					if not ok then
+						sharedState2.States2.Ragdolling2 = false
+					end
+				end)
 			end
 
 			for _ = 1, 1 do
@@ -46358,12 +46386,16 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 			end
 		end
 
-		rootAttachment.Parent = v26
-		task.spawn(api2.ToggleMotor6D2, v25, true)
-		task.spawn(api2.ToggleCollisions2, v25, true)
-		v30:Destroy()
-		v29:Destroy()
-		return true
+		if rootAttachment and rootAttachment.Parent and v26 and v26.Parent then
+			rootAttachment.Parent = v26
+		end
+		if v25 and v25.Parent then
+			task.spawn(api2.ToggleMotor6D2, v25, true)
+			task.spawn(api2.ToggleCollisions2, v25, true)
+		end
+		if v30 then v30:Destroy() end
+		if v29 then v29:Destroy() end
+		return false
 	end
 
 	return false
