@@ -46301,15 +46301,12 @@ end
 	rightWeld.Enabled = false
 	rightOri.Enabled = false
 
-	local hasOwner = api2.IsPartOwner2(v26)
-		or (featureState2.NetworkOwnerInKick2 and api2.SNO2(v26, 0.25))
-		or releaseTarget2(targetPlayer)
-	if hasOwner then
+	if api2.SNO2(v26) or releaseTarget2(targetPlayer) then
 		if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
 			return false
 		end
-
 		v27.Sit = true
+
 		task.delay(0.5, function()
 			if v27 and v27.Parent then
 				v27.Sit = false
@@ -46327,21 +46324,7 @@ end
 		task.wait(0.001)
 		rootAttachment.Parent = v25
 
-		while not unloaded2
-			and targetPlayer.Parent
-			and targetPlayer.Character == initChar
-			and v25.Parent
-			and v26.Parent
-			and v27.Parent
-			and v27.Health > 0
-			and blob and blob.Parent
-			and sharedState2.SelectedPlayers2[targetPlayer]
-			and featureState2.LoopApplyMethodT2
-			and sharedState2.TargetMethods2.Kick
-			and isSeatlessKickMode2()
-			and api2.GetMagnitude2(v23, v26) <= 41
-			and not v27.SeatPart do
-
+		while not unloaded2 and targetPlayer.Parent and targetPlayer.Character == initChar and v25.Parent and v26.Parent and v27.Parent and v27.Health > 0 and blob and blob.Parent and sharedState2.SelectedPlayers2[targetPlayer] and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and isSeatlessKickMode2() and api2.GetMagnitude2(v23, v26) <= 41 and not v27.SeatPart do
 			task.spawn(function()
 				v27.RequiresNeck = false
 				api2.ToggleMotor6D2(v25, false, true)
@@ -46361,12 +46344,7 @@ end
 			end
 
 			if featureState2.RagdollInBlobK2 then
-				task.spawn(function()
-					local ok = pcall(api2.Ragdoll2, v25)
-					if not ok then
-						sharedState2.States2.Ragdolling2 = false
-					end
-				end)
+				task.spawn(api2.Ragdoll2, v25)
 			end
 
 			for _ = 1, 1 do
@@ -46388,14 +46366,17 @@ end
 			task.spawn(api2.ToggleMotor6D2, v25, true)
 			task.spawn(api2.ToggleCollisions2, v25, true)
 		end
-		if v30 then v30:Destroy() end
-		if v29 then v29:Destroy() end
+		if v30 then
+			v30:Destroy()
+		end
+		if v29 then
+			v29:Destroy()
+		end
 		return true
 	end
 
 	return false
 end
-
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
