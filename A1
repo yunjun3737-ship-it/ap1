@@ -46265,7 +46265,8 @@ local function releaseTarget2(arg, arg2)
 end
 
 
-	local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
+	
+			local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
 	local blob, grabRE, dropRE, releaseRE = getActiveBlobmanRemotes2()
 	if not blob then
 		return false
@@ -46303,13 +46304,14 @@ end
 	local alphaApi = tbl12 or getgenv().ALPHA_API
 	local n36 = v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)
 	api2.Teleport2(v26, n36)
-	task.wait(0.05)
+	task.wait(0.005)
 
 	if not (targetPlayer.Parent and targetPlayer.Character == initChar and v26.Parent and v27.Parent and v27.Health > 0) then
 		return false
 	end
 
-	if api2.SNO2(v26) or releaseTarget2(targetPlayer) then
+	local hasOwner = api2.IsPartOwner2(v26) or api2.SNO2(v26, 0.25) or releaseTarget2(targetPlayer)
+	if hasOwner then
 		v27.Sit = true
 		task.delay(0.5, function()
 			if v27 and v27.Parent then
@@ -46319,13 +46321,6 @@ end
 
 		local v29, v30 = alphaApi.CreateAlign(v26, true)
 		v29.Position = (v23.CFrame * CFrame.new(0, configValues2.NKOffset2, 0)).Position
-
-		task.delay(0.7, function()
-			if v26 and v26.Parent and targetPlayer.Character == initChar then
-				--api2.Grab2(v26)
-				api2.RNO2(v26)
-			end
-		end)
 
 		dropRE:FireServer(rightWeld)
 		dropRE:FireServer(leftWeld)
@@ -46381,7 +46376,7 @@ end
 			task.wait()
 
 			if featureState2.NetworkOwnerInKick2 then
-				--api2.Grab2(v26)
+				api2.Grab2(v26)
 				api2.RNO2(v26)
 			end
 		end
@@ -46400,6 +46395,7 @@ end
 
 	return false
 end
+
 
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
