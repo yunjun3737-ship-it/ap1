@@ -40621,7 +40621,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
        Antis:AddDivider("Anti-Grab")
 		
 
-local function setupAntiGrab()
+
+	
+	
+					
+		
+		local function setupAntiGrab()
 	if _G.__AntiGrabV7_Unload then pcall(_G.__AntiGrabV7_Unload) end
 
 	local featureState = type(featureState) == "table" and featureState or {}
@@ -40645,7 +40650,7 @@ local function setupAntiGrab()
 		SlotSpacing = 4,
 		KeepRadius = 4,
 		MemoTime = 1.5,
-		ReleaseDelay = 0.35,
+		ReleaseDelay = 1.0,   -- 끊어 치는 스팸 사이에는 잠금 유지
 		LostWait = 3,
 		StaleTime = 1.5,
 		ReturnTime = 1.5,
@@ -40654,12 +40659,29 @@ local function setupAntiGrab()
 		PingLimit = 0.25,
 		PingCount = 20,
 		EscapeSpeed = 1.25,
+		SeverJoints = true,
+		GhostPush = true,
+		GhostRadius = 30,
+		GhostLimit = 80,
+		GhostInterval = 0.05,
+		GhostLinger = 0.6,
+		SelfOwner = true,
+		ClaimInterval = 0,    -- 0 = 물리 프레임마다 되찾기 요청
+		SendWindow = 0.2,     -- 소유권을 되찾은 직후 위치 전송 시간 (앵커, 슬립 끔)
 		RagdollInterval = 0.1,
 		LineInterval = 0.12,
 		UseDestroyGrabLine = true,
 		PulseOn = 0.05,
 		PulseOff = 0.05,
-		SemiAnchor = true,
+		AnchorMode = "Frame", -- "Frame" = 물리 계산 동안만 앵커 / "Pulse" = 0.05초 점멸 / "Off"
+		NetworkSleep = true,  -- 잡힌 동안 가만히 있으면 NetworkIsSleeping 을 프레임마다 켰다 끔
+		BurstTime = 0.25,     -- 잡힌 직후 Struggle 몰아치는 시간
+		BurstCount = 15,      -- 그동안 PreSimulation, Heartbeat 마다 보내는 수
+		StakeRange = 3,       -- 이 거리 안 + 정지일 때 3점 말뚝을 고정 장치에 덧댐
+		AnchorRange = 0.5,
+		KeepToy = true,       -- Escapes 모드: 스팸이 끝날 때까지 트랙터를 두고 다시 앉기
+		ReseatInterval = 0.6,
+		PreArm = false,       -- [실험] Escapes 모드: 잡히기 전에 미리 한 번 앉아 둠    -- 원위치에서 이 거리 안일 때만 잠금
 		DragTolerance = 3,
 		VoidFloorY = -80,
 	}
@@ -40693,11 +40715,11 @@ local function setupAntiGrab()
 		tags = {}, lastTag = 0, idleConns = {}, charConns = {}, returnConn = nil,
 		snap = nil, snapStates = nil, snapCount = 0, knownForces = {},
 		cache = nil, dirty = true,
-		anchorToken = 0, anchorPart = nil,
+		anchorToken = 0, anchorPart = nil, returnLock = nil,
 		baseSpeed = 16, lastJump = 0,
 		escaping = false, seating = false, spawning = false, spawnFailed = false,
-		rays = nil, rayTick = 0, lineTick = 0, lineResult = false,
-		nextStruggle = 0,
+		tractor = nil, rays = nil, rayTick = 0, lineTick = 0, lineResult = false,
+		nextStruggle = 0, severed = {},
 	}
 
 	local function flat(v)
@@ -40745,7 +40767,7 @@ local function setupAntiGrab()
 		local ok, ping = pcall(function() return localPlayer:GetNetworkPing() end)
 		local count = (ok and ping > cfg.PingLimit) and cfg.PingCount or cfg.StruggleCount
 		for _ = 1, count do
-			fire("CharacterEvents", "Struggle")
+			fire("CharacterEvents", "Struggle", localPlayer)
 		end
 	end
 
@@ -40902,6 +40924,27 @@ local function setupAntiGrab()
 		end)
 	end
 
+	local function otherEnd(joint, part)
+		local first, second
+		if joint:IsA("Constraint") then
+			first = joint.Attachment0 and joint.Attachment0.Parent
+			second = joint.Attachment1 and joint.Attachment1.Parent
+		elseif joint:IsA("WeldConstraint") or joint:IsA("JointInstance") then
+			first, second = joint.Part0, joint.Part1
+		end
+		if first == part then return second end
+		return first
+	end
+
+	local function restoreSevered()
+		for joint in pairs(S.severed) do
+			pcall(function()
+				if joint.Parent and not joint:FindFirstAncestor("GrabParts") then joint.Enabled = true end
+			end)
+		end
+		table.clear(S.severed)
+	end
+
 	local function forceContainers(char, hrp)
 		local list = { char, hrp }
 		local torso = char:FindFirstChild("Torso")
@@ -41005,7 +41048,9 @@ local function setupAntiGrab()
 		S.anchorToken += 1
 		local part = S.anchorPart
 		S.anchorPart = nil
-		if part and part.Parent then part.Anchored = false end
+		if part and part.Parent then
+			part.Anchored = false
+		end
 	end
 
 	local function setAnchor(part, duration)
@@ -41026,44 +41071,64 @@ local function setupAntiGrab()
 		table.clear(lock.objects)
 	end
 
+	-- 3점 말뚝: 몸의 세 점을 월드(Terrain)의 고정점에 BallSocket 으로 묶는다.
+	-- 일직선이 아닌 세 점이라 위치와 회전이 다 잠기고, HRP 는 Anchored 가 아니다.
+	local PINS = { Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0), Vector3.new(0, 1.5, 0) }
+
 	local function buildLock(hrp)
-		if not cfg.SemiAnchor then return nil end
 		for _, child in ipairs(hrp:GetChildren()) do
-			if child:GetAttribute("_AGLock") then child:Destroy() end
+			if child.Name:sub(1, 6) == "_AG_L_" then child:Destroy() end
+		end
+		local lock = { hrp = hrp, objects = {}, sockets = {}, homes = {} }
+		local function make(class, name, parent)
+			local o = Instance.new(class)
+			o.Name = "_AG_L_" .. name
+			o:SetAttribute("_AGLock", true)
+			o.Parent = parent
+			table.insert(lock.objects, o)
+			return o
 		end
 
-		local att = Instance.new("Attachment")
-		att.Name = "_AG_Att"
-		att:SetAttribute("_AGLock", true)
-		att.Parent = hrp
+		for i, offset in ipairs(PINS) do
+			local mine = make("Attachment", "A" .. i, hrp)
+			mine.Position = offset
+			local home = make("Attachment", "H" .. i, workspace.Terrain)
+			local socket = make("BallSocketConstraint", "S" .. i, hrp)
+			socket.Enabled = false
+			socket.Attachment0 = mine
+			socket.Attachment1 = home
+			lock.sockets[i], lock.homes[i] = socket, home
+		end
 
-		local ap = Instance.new("AlignPosition")
-		ap.Name = "_AG_AP"
-		ap:SetAttribute("_AGLock", true)
+		local center = make("Attachment", "C", hrp)
+		local ap = make("AlignPosition", "AP", hrp)
+		ap.Enabled = false
 		ap.Mode = Enum.PositionAlignmentMode.OneAttachment
-		ap.Attachment0 = att
+		ap.Attachment0 = center
 		ap.ApplyAtCenterOfMass = false
 		ap.RigidityEnabled = true
-		ap.Enabled = false
-		ap.Parent = hrp
-
-		local ao = Instance.new("AlignOrientation")
-		ao.Name = "_AG_AO"
-		ao:SetAttribute("_AGLock", true)
-		ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-		ao.Attachment0 = att
-		ao.RigidityEnabled = true
+		local ao = make("AlignOrientation", "AO", hrp)
 		ao.Enabled = false
-		ao.Parent = hrp
-
-		return { ap = ap, ao = ao, objects = { ap, ao, att } }
+		ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		ao.Attachment0 = center
+		ao.RigidityEnabled = true
+		lock.ap, lock.ao = ap, ao
+		return lock
 	end
 
-	local function updateLock(lock, cf)
+	local function updateLock(lock, cf, moving)
 		if not lock or not lock.ap.Parent or not lock.ao.Parent then return end
+		local stake = false
 		if cf then
+			stake = not moving and (lock.hrp.Position - cf.Position).Magnitude <= cfg.StakeRange
+			for i, offset in ipairs(PINS) do
+				lock.homes[i].WorldPosition = cf:PointToWorldSpace(offset)
+			end
 			lock.ap.Position = cf.Position
 			lock.ao.CFrame = cf - cf.Position
+		end
+		for _, socket in ipairs(lock.sockets) do
+			socket.Enabled = stake
 		end
 		lock.ap.Enabled = cf ~= nil
 		lock.ao.Enabled = cf ~= nil
@@ -41146,15 +41211,35 @@ local function setupAntiGrab()
 		return spawned
 	end
 
+	local function dropTractor()
+		local tractor = S.tractor
+		S.tractor = nil
+		if tractor and tractor.Parent then
+			local destroy = getRemote("MenuToys", "DestroyToy")
+			if destroy then destroy:FireServer(tractor) end
+		end
+	end
+
+	-- 내가 붙잡아 둔 트랙터에 앉은 것은 "진짜 착석"으로 치지 않음
+	local function realSeat(hum)
+		local seat = hum.SeatPart
+		if seat and S.tractor and seat:IsDescendantOf(S.tractor) then return nil end
+		return seat
+	end
+
 	local function toyEscape()
 		local _, hrp, hum = getChar()
 		if not hum or hum.Health <= 0 or S.escaping or flag("InPlot") then return end
 		S.escaping = true
 		pcall(function()
-			local tractor = spawnTractor(hrp)
+			local tractor = S.tractor
+			if not (tractor and tractor.Parent) then
+				tractor = spawnTractor(hrp)
+			end
 			if not tractor then return end
+			S.tractor = tractor
 			local seat = tractor:WaitForChild("VehicleSeat", 1)
-			if seat and S.session and hum.Parent and hum.Health > 0 then
+			if seat and (S.session or cfg.PreArm) and hum.Parent and hum.Health > 0 then
 				local welded = false
 				local connection = seat.ChildAdded:Connect(function(child)
 					if child.Name == "SeatWeld" then
@@ -41165,6 +41250,7 @@ local function setupAntiGrab()
 				end)
 				releaseAnchor()
 				S.seating = true
+				fire("CharacterEvents", "RagdollRemote", hrp, 0)
 				hum.Sit = false
 				seat:Sit(hum)
 				local started = os.clock()
@@ -41174,16 +41260,29 @@ local function setupAntiGrab()
 				connection:Disconnect()
 				hum.Sit = false
 			end
-			local destroy = getRemote("MenuToys", "DestroyToy")
-			if destroy then destroy:FireServer(tractor) end
+			if not cfg.KeepToy or not (S.session or cfg.PreArm) then dropTractor() end
 		end)
 		S.seating = false
 		S.escaping = false
 	end
 
+	local function setSleep(part, value)
+		if type(sethidden) == "function" and part.Parent then
+			pcall(sethidden, part, "NetworkIsSleeping", value)
+		end
+	end
+
+	local function burst()
+		for _ = 1, cfg.BurstCount do
+			fire("CharacterEvents", "Struggle", localPlayer)
+		end
+	end
+
 	local startSession
 
 	local function stopReturn()
+		destroyLock(S.returnLock)
+		S.returnLock = nil
 		if S.returnConn then
 			S.returnConn:Disconnect()
 			S.returnConn = nil
@@ -41194,13 +41293,19 @@ local function setupAntiGrab()
 		stopReturn()
 		local char = localPlayer.Character
 		local deadline = os.clock() + cfg.ReturnTime
+		local _, root = getChar()
+		if root then
+			S.returnLock = buildLock(root)
+			updateLock(S.returnLock, final)
+		end
 		S.returnConn = RunService.Heartbeat:Connect(function()
 			local current, hrp, hum = getChar()
-			if current ~= char or hum.Health <= 0 or hum.SeatPart or os.clock() > deadline
+			if current ~= char or hum.Health <= 0 or realSeat(hum) or os.clock() > deadline
 				or hum.Jump or moveInput(hum).Magnitude > 0.05 then
 				stopReturn()
 				return
 			end
+			if S.returnLock then updateLock(S.returnLock, final) end
 			local offset = hrp.Position - final.Position
 			if flat(offset).Magnitude > cfg.DragTolerance or math.abs(offset.Y) > 4 then
 				if ownsPart(hrp) == false then
@@ -41223,10 +41328,21 @@ local function setupAntiGrab()
 		end
 		table.clear(sess.conns)
 		releaseAnchor()
+		setSleep(sess.hrp, false)
 		destroyLock(sess.lock)
+		local ghosts = sess.ghosts
+		task.delay(cfg.GhostLinger, function()
+			for _, shield in ipairs(ghosts) do
+				shield:Destroy()
+			end
+		end)
 
 		local char, hrp, hum = sess.char, sess.hrp, sess.hum
-		local usable = hrp.Parent ~= nil and char == localPlayer.Character and hum.Health > 0 and not hum.SeatPart
+		if not cfg.PreArm then
+			if hum.Parent and hum.SeatPart and not realSeat(hum) then hum.Sit = false end
+			dropTractor()
+		end
+		local usable = hrp.Parent ~= nil and char == localPlayer.Character and hum.Health > 0 and not realSeat(hum)
 		local final = sess.target
 		if hrp.Parent then hrp.Anchored = false end
 		if usable and validCF(final) then
@@ -41288,7 +41404,7 @@ local function setupAntiGrab()
 	function startSession()
 		if S.session or not S.on or S.dead or os.clock() < S.errorUntil then return end
 		local char, hrp, hum = getChar()
-		if not char or hum.Health <= 0 or hum.SeatPart then return end
+		if not char or hum.Health <= 0 or realSeat(hum) then return end
 		local torso = char:FindFirstChild("Torso")
 		if not torso then return end
 
@@ -41310,8 +41426,9 @@ local function setupAntiGrab()
 			target = safe, safe = safe, grounded = grounded, pinned = nil,
 			vy = 0, moveVel = Vector3.zero, jumpQueued = false, sign = 1,
 			owned = ownsPart(hrp), lastThreat = now, lastDrag = 0,
-			phaseUntil = 0, releasedAt = 0,
-			nextRag = 0, nextLine = 0, nextEscape = now, nextCache = now + 0.5,
+			phaseUntil = 0, releasedAt = 0, nextClaim = 0,
+			ghosts = {}, ghosted = {}, ghostCount = 0, nextGhost = 0,
+			nextRag = 0, nextLine = 0, nextEscape = now, burstUntil = now + cfg.BurstTime, sendUntil = 0, sleepFlip = false, nextCache = now + 0.5,
 			journal = journal, states = {}, conns = {},
 		}
 		S.session = sess
@@ -41319,7 +41436,7 @@ local function setupAntiGrab()
 
 		local function invalid()
 			return not S.on or S.dead or localPlayer.Character ~= char or not hrp.Parent or not hum.Parent
-				or hum.Health <= 0 or (hum.SeatPart ~= nil and not S.escaping)
+				or hum.Health <= 0 or (realSeat(hum) ~= nil and not S.escaping)
 		end
 
 		local function unlock()
@@ -41374,6 +41491,52 @@ local function setupAntiGrab()
 			end
 		end
 
+		local function sever()
+			if not cfg.SeverJoints or S.seating or S.escaping then return end
+			local toys = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
+			for _, part in ipairs(cache.parts) do
+				if part.Parent then
+					for _, joint in ipairs(part:GetJoints()) do
+						local other = otherEnd(joint, part)
+						if other and not other:IsDescendantOf(char)
+							and not (toys and other:IsDescendantOf(toys)) and joint.Enabled
+							and not joint:GetAttribute("_AGLock") then
+							joint.Enabled = false
+							S.severed[joint] = true
+						end
+					end
+				end
+			end
+		end
+
+		local function ghost()
+			if not cfg.GhostPush or S.seating or S.escaping then return end
+			local clock = os.clock()
+			if clock < sess.nextGhost then return end
+			sess.nextGhost = clock + cfg.GhostInterval
+			local params = OverlapParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char }
+			for _, other in ipairs(workspace:GetPartBoundsInRadius(hrp.Position, cfg.GhostRadius, params)) do
+				if sess.ghostCount >= cfg.GhostLimit then return end
+				if not sess.ghosted[other] and not other.Anchored and other.CanCollide then
+					sess.ghosted[other] = true
+					sess.ghostCount += 1
+					for _, mine in ipairs(cache.parts) do
+						if mine.Parent and mine.CanCollide then
+							local shield = Instance.new("NoCollisionConstraint")
+							shield.Name = "_AG_Ghost"
+							shield:SetAttribute("_AGLock", true)
+							shield.Part0 = mine
+							shield.Part1 = other
+							shield.Parent = hrp
+							table.insert(sess.ghosts, shield)
+						end
+					end
+				end
+			end
+		end
+
 		local function placeBody(cf)
 			local neck = torso:FindFirstChild("Neck")
 			if neck and neck.Enabled then
@@ -41400,18 +41563,21 @@ local function setupAntiGrab()
 
 		local function pin()
 			local cf = sess.target
-			if hrp.Anchored then
-				if (hrp.Position - cf.Position).Magnitude > 0.05 then hrp.CFrame = cf end
-			else
-				sess.sign = -sess.sign
-				hrp.CFrame = cf
-				hrp.AssemblyLinearVelocity = sess.moveVel + Vector3.new(0, sess.sign * 0.05, 0)
-				hrp.AssemblyAngularVelocity = Vector3.zero
-				unstick(hrp)
+			local moving = sess.moveVel.Magnitude > 0.01
+			do
+				if hrp.Anchored then
+					if (hrp.Position - cf.Position).Magnitude > 0.05 then hrp.CFrame = cf end
+				else
+					sess.sign = -sess.sign
+					hrp.CFrame = cf
+					hrp.AssemblyLinearVelocity = sess.moveVel + Vector3.new(0, sess.sign * 0.05, 0)
+					hrp.AssemblyAngularVelocity = Vector3.zero
+					if not S.anchorPart then unstick(hrp) end
+				end
+				local real = char:FindFirstChild("realHrp")
+				if real and real:IsA("BasePart") then real.CFrame = cf end
 			end
-			local real = char:FindFirstChild("realHrp")
-			if real and real:IsA("BasePart") then real.CFrame = cf end
-			updateLock(sess.lock, cf)
+			updateLock(sess.lock, cf, moving)
 			placeBody(cf)
 			sess.pinned = cf.Position
 		end
@@ -41480,22 +41646,45 @@ local function setupAntiGrab()
 			return true
 		end
 
-		local function updateAnchor(active)
+		local function updateAnchor(active, dragged)
+			if cfg.AnchorMode == "Off" then return end
 			local clock = os.clock()
-			if active or not sess.grounded or S.escaping
-				or not groundBelow(hrp.Position, hipOffset(char, hrp, hum) + 0.8) then
+			if active or dragged or not sess.grounded or S.escaping or sess.owned == false
+				or clock < sess.sendUntil
+				or (hrp.Position - sess.target.Position).Magnitude > cfg.AnchorRange then
 				unlock()
-				sess.phaseUntil = 0
+				sess.phaseUntil = clock + cfg.PulseOff -- 풀린 상태로 위치를 먼저 전송
 				return
 			end
 			if clock < sess.phaseUntil then return end
-			if hrp.Anchored then
+			if cfg.AnchorMode == "Frame" then
+				
+				S.anchorPart = hrp
+				hrp.Anchored = true
+				return
+			end
+			if S.anchorPart then
 				unlock()
 				sess.releasedAt = clock
 				sess.phaseUntil = clock + cfg.PulseOff
 			else
 				setAnchor(hrp, cfg.PulseOn)
 				sess.phaseUntil = clock + cfg.PulseOn
+			end
+		end
+
+		local function claimSelf(clock)
+			if not cfg.SelfOwner or clock < sess.nextClaim then return end
+			sess.nextClaim = clock + cfg.ClaimInterval
+			local head = char:FindFirstChild("Head")
+			if head then fire("GrabEvents", "SetNetworkOwner", head, head.CFrame) end
+			fire("GrabEvents", "SetNetworkOwner", hrp, hrp.CFrame)
+			
+			for tag in pairs(S.tags) do
+				local part = tag.Parent
+				if part and part ~= head and part ~= hrp and part:IsA("BasePart") and isExternal(tag) then
+					fire("GrabEvents", "SetNetworkOwner", part, part.CFrame)
+				end
 			end
 		end
 
@@ -41519,10 +41708,34 @@ local function setupAntiGrab()
 				end
 				if held then fire("GrabEvents", "DestroyGrabLine", hrp) end
 			end
-			if mode == "Escapes Anything, but buggy" and clock >= sess.nextEscape then
-				sess.nextEscape = clock + 2
-				task.spawn(toyEscape)
+		end
+
+		local function reclaim()
+			if hrp.Anchored or S.seating or os.clock() - sess.releasedAt < 0.02 then return end
+			local owned = ownsPart(hrp)
+			if owned and sess.owned == false then
+				sess.sendUntil = os.clock() + cfg.SendWindow
+				unlock()
+				setSleep(hrp, false)
+				for _, part in ipairs(cache.parts) do
+					if part.Parent then
+						if type(sethidden) == "function" then pcall(sethidden, part, "PhysicsRepRootPart", nil) end
+						part.AssemblyLinearVelocity = Vector3.zero
+						part.AssemblyAngularVelocity = Vector3.zero
+					end
+				end
+				unstick(hrp)
+				sever()
+				pin()
+			elseif owned == false and sess.owned ~= false then
+				
+				sess.burstUntil = os.clock() + cfg.BurstTime
+				S.nextStruggle = 0
+				struggle()
+				sess.nextClaim = 0
+				claimSelf(os.clock())
 			end
+			sess.owned = owned
 		end
 
 		local function preStep(dt)
@@ -41532,14 +41745,22 @@ local function setupAntiGrab()
 				updateLock(sess.lock, nil)
 				return
 			end
+			if cfg.AnchorMode == "Frame" then
+				unlock()
+				reclaim() 
+			end
+			if os.clock() < sess.burstUntil then burst() end
+			if sess.owned == false or os.clock() < sess.burstUntil then claimSelf(os.clock()) end
 			local dragged = checkDrag()
 			neutralize()
+			sever()
+			ghost()
 			applyPosture()
 			local active = integrate(math.min(dt, 0.05))
 			if dragged then struggle() end
 			if active then unlock() end
 			pin()
-			updateAnchor(active)
+			updateAnchor(active, dragged)
 		end
 
 		local function postStep()
@@ -41547,7 +41768,8 @@ local function setupAntiGrab()
 			local clock = os.clock()
 			local dragged = false
 			if not S.seating then dragged = checkDrag() end
-			if not hrp.Anchored and clock - sess.releasedAt >= 0.02 then sess.owned = ownsPart(hrp) end
+			if cfg.AnchorMode == "Frame" then unlock() else reclaim() end
+			if clock < sess.burstUntil then burst() end
 
 			local held = flag("IsHeld")
 			local _, fresh = scanTags()
@@ -41562,11 +41784,19 @@ local function setupAntiGrab()
 			local threat = held or fresh
 			if threat then sess.lastThreat = clock end
 			local quiet = clock - sess.lastThreat
-			if not threat and quiet >= cfg.ReleaseDelay and (sess.owned ~= false or quiet >= cfg.LostWait) then
+			if not S.seating and not threat and quiet >= cfg.ReleaseDelay and (sess.owned ~= false or quiet >= cfg.LostWait) then
 				return finishSession(true)
 			end
-			if threat or sess.owned == false then struggle() end
+			if threat or sess.owned == false then
+				struggle()
+				claimSelf(clock)
+			end
 			if threat then sendDefense(clock, held) end
+			local danger = threat or sess.owned == false
+			if cfg.AGType == "Escapes Anything, but buggy" and danger and not S.escaping and clock >= sess.nextEscape then
+				sess.nextEscape = clock + (S.tractor and cfg.ReseatInterval or 2)
+				task.spawn(toyEscape)
+			end
 
 			if clock >= sess.nextCache then
 				sess.nextCache = clock + 0.5
@@ -41578,6 +41808,7 @@ local function setupAntiGrab()
 
 			if not S.seating then
 				neutralize()
+				sever()
 				applyPosture()
 				pin()
 			end
@@ -41589,6 +41820,12 @@ local function setupAntiGrab()
 			end
 			local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
 			if scream then scream.Playing = false end
+
+			if cfg.NetworkSleep then
+				local still = clock >= sess.sendUntil and not dragged and not hum.Jump and moveInput(hum).Magnitude <= 0.05
+				sess.sleepFlip = still and (threat or sess.owned == false) and not sess.sleepFlip
+				setSleep(hrp, sess.sleepFlip)
+			end
 		end
 
 		local function guard(fn)
@@ -41613,13 +41850,43 @@ local function setupAntiGrab()
 			set(hrp, "RootPriority", 127)
 			applyPosture()
 			neutralize()
+			sever()
+			ghost()
 			hrp.Anchored = false
 			sess.lock = buildLock(hrp)
+			S.nextStruggle = 0
+			struggle()
+			claimSelf(now)
 			pin()
-			updateAnchor(moveInput(hum).Magnitude > 0.05 or hum.Jump)
+			updateAnchor(moveInput(hum).Magnitude > 0.05 or hum.Jump, false)
 		end)()
 
 		if S.session ~= sess then return end
+
+		local lastTagHit = 0
+		sess.onTag = guard(function()
+			local clock = os.clock()
+			if S.seating then return end
+			sess.burstUntil = clock + cfg.BurstTime
+			sess.lastThreat = clock
+			setSleep(hrp, false)
+			sess.nextClaim = 0
+			claimSelf(clock)
+			if cfg.UseDestroyGrabLine then fire("GrabEvents", "DestroyGrabLine", hrp) end
+			if clock - lastTagHit < cfg.PulseOn then
+				burst()
+				return
+			end
+			lastTagHit = clock
+			unlock()
+			sess.phaseUntil = clock + cfg.PulseOff
+			S.nextStruggle = 0
+			struggle()
+			sess.nextClaim = 0
+			claimSelf(clock)
+			sess.owned = ownsPart(hrp)
+			pin()
+		end)
 
 		table.insert(sess.conns, UserInputService.JumpRequest:Connect(function()
 			sess.jumpQueued = true
@@ -41627,18 +41894,33 @@ local function setupAntiGrab()
 		table.insert(sess.conns, RunService.PreSimulation:Connect(guard(preStep)))
 		table.insert(sess.conns, RunService.PostSimulation:Connect(guard(function()
 			if invalid() or S.seating then return end
+			if cfg.AnchorMode == "Frame" then unlock() end
 			checkDrag()
+			if cfg.AnchorMode ~= "Frame" then reclaim() end
 			pin()
 		end)))
 		table.insert(sess.conns, RunService.Heartbeat:Connect(guard(postStep)))
 	end
 
-	local function touchTag(obj)
+	local function emptyOwner(v)
+		return v == nil or v == ""
+	end
+
+	local function touchTag(obj, changed)
 		local info = S.tags[obj]
-		if not info or not isExternal(obj) then return end
+		if not info then return end
+		local value, previous = obj.Value, info.last
+		info.last = value
+		
+		local flashed = changed and emptyOwner(value) and emptyOwner(previous)
+		if not flashed and not isExternal(obj) then return end
 		info.stale = false
 		S.lastTag = os.clock()
-		startSession()
+		if S.session then
+			if S.session.onTag then S.session.onTag() end
+		else
+			startSession()
+		end
 	end
 
 	local function watchTag(obj)
@@ -41646,7 +41928,7 @@ local function setupAntiGrab()
 		local info = { stale = false }
 		S.tags[obj] = info
 		info.conn = obj:GetPropertyChangedSignal("Value"):Connect(function()
-			touchTag(obj)
+			touchTag(obj, true)
 		end)
 		touchTag(obj)
 	end
@@ -41760,13 +42042,22 @@ local function setupAntiGrab()
 		S.on = false
 		stopReturn()
 		releaseAnchor()
+		dropTractor()
 		for _, connection in ipairs(S.idleConns) do
 			connection:Disconnect()
 		end
 		table.clear(S.idleConns)
 		clearChar()
+		restoreSevered()
 		S.slots, S.pending, S.last, S.memo, S.snap = {}, {}, nil, nil, nil
 		sharedState.AntiGrab11Active = false
+	end
+
+	local function preArm()
+		if not cfg.PreArm then return end
+		task.delay(1.5, function()
+			if S.on and cfg.AGType == "Escapes Anything, but buggy" then toyEscape() end
+		end)
 	end
 
 	local function enable()
@@ -41786,7 +42077,9 @@ local function setupAntiGrab()
 		table.insert(S.idleConns, localPlayer.CharacterAdded:Connect(function(char)
 			finishSession(false)
 			stopReturn()
+			dropTractor()
 			bindChar(char)
+			preArm()
 		end))
 		local elapsed = 0
 		table.insert(S.idleConns, RunService.Heartbeat:Connect(function(dt)
@@ -41798,6 +42091,7 @@ local function setupAntiGrab()
 		end))
 
 		bindChar(localPlayer.Character)
+		preArm()
 		if flag("IsHeld") then startSession() end
 	end
 
@@ -41822,7 +42116,7 @@ local function setupAntiGrab()
 	}
 
 	Antis:AddToggle("AntiGrab11", {
-		Text = "Anti grab",
+		Text = "Anti-grab",
 		Default = false,
 		Tooltip = "",
 		Callback = function(on)
