@@ -40622,9 +40622,10 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		
 
 
-	
-	
+				
 					
+			
+
 		
 		local function setupAntiGrab()
 	if _G.__AntiGrabV7_Unload then pcall(_G.__AntiGrabV7_Unload) end
@@ -40650,38 +40651,38 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		SlotSpacing = 4,
 		KeepRadius = 4,
 		MemoTime = 1.5,
-		ReleaseDelay = 1.0,   -- 끊어 치는 스팸 사이에는 잠금 유지
+		ReleaseDelay = 1.0,
 		LostWait = 3,
 		StaleTime = 1.5,
 		ReturnTime = 1.5,
-		StruggleCount = 41,
-		StruggleInterval = 0.05,
+		StruggleCount = 1,
+		StruggleInterval = 0.22,
 		PingLimit = 0.25,
-		PingCount = 20,
+		PingCount = 1,
 		EscapeSpeed = 1.25,
 		SeverJoints = true,
 		GhostPush = true,
-		GhostRadius = 30,
-		GhostLimit = 80,
-		GhostInterval = 0.05,
+		GhostRadius = 10,
+		GhostLimit = 8,
+		GhostInterval = 0.25,
 		GhostLinger = 0.6,
 		SelfOwner = true,
-		ClaimInterval = 0,    -- 0 = 물리 프레임마다 되찾기 요청
-		SendWindow = 0.2,     -- 소유권을 되찾은 직후 위치 전송 시간 (앵커, 슬립 끔)
-		RagdollInterval = 0.1,
-		LineInterval = 0.12,
+		ClaimInterval = 0.3,
+		SendWindow = 0.2,
+		RagdollInterval = 0.35,
+		LineInterval = 0.35,
 		UseDestroyGrabLine = true,
 		PulseOn = 0.05,
 		PulseOff = 0.05,
-		AnchorMode = "Frame", -- "Frame" = 물리 계산 동안만 앵커 / "Pulse" = 0.05초 점멸 / "Off"
-		NetworkSleep = true,  -- 잡힌 동안 가만히 있으면 NetworkIsSleeping 을 프레임마다 켰다 끔
-		BurstTime = 0.25,     -- 잡힌 직후 Struggle 몰아치는 시간
-		BurstCount = 15,      -- 그동안 PreSimulation, Heartbeat 마다 보내는 수
-		StakeRange = 3,       -- 이 거리 안 + 정지일 때 3점 말뚝을 고정 장치에 덧댐
+		AnchorMode = "Off",
+		NetworkSleep = false,
+		BurstTime = 0.12,
+		BurstCount = 1,
+		StakeRange = 3,
 		AnchorRange = 0.5,
-		KeepToy = true,       -- Escapes 모드: 스팸이 끝날 때까지 트랙터를 두고 다시 앉기
+		KeepToy = true,
 		ReseatInterval = 0.6,
-		PreArm = false,       -- [실험] Escapes 모드: 잡히기 전에 미리 한 번 앉아 둠    -- 원위치에서 이 거리 안일 때만 잠금
+		PreArm = false,
 		DragTolerance = 3,
 		VoidFloorY = -80,
 	}
@@ -40703,7 +40704,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		["Left Leg"] = CFrame.new(-0.5, -2, 0),
 		["Right Leg"] = CFrame.new(0.5, -2, 0),
 	}
-	local HEAVY = PhysicalProperties.new(100, 2, 0, 100, 100)
+	local HEAVY = PhysicalProperties.new(8, 1.5, 0.1, 1, 1)
 
 	if table.find(MODES, configValues.AGTDropdown11) then
 		cfg.AGType = configValues.AGTDropdown11
@@ -40762,13 +40763,8 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 	local function struggle()
 		local now = os.clock()
 		if now < S.nextStruggle then return end
-		if now - S.nextStruggle > cfg.StruggleInterval then S.nextStruggle = now end
-		S.nextStruggle += cfg.StruggleInterval
-		local ok, ping = pcall(function() return localPlayer:GetNetworkPing() end)
-		local count = (ok and ping > cfg.PingLimit) and cfg.PingCount or cfg.StruggleCount
-		for _ = 1, count do
-			fire("CharacterEvents", "Struggle", localPlayer)
-		end
+		S.nextStruggle = now + cfg.StruggleInterval
+		fire("CharacterEvents", "Struggle", localPlayer)
 	end
 
 	local function ownsPart(part)
@@ -41071,8 +41067,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		table.clear(lock.objects)
 	end
 
-	-- 3점 말뚝: 몸의 세 점을 월드(Terrain)의 고정점에 BallSocket 으로 묶는다.
-	-- 일직선이 아닌 세 점이라 위치와 회전이 다 잠기고, HRP 는 Anchored 가 아니다.
 	local PINS = { Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0), Vector3.new(0, 1.5, 0) }
 
 	local function buildLock(hrp)
@@ -41106,12 +41100,18 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 		ap.Attachment0 = center
 		ap.ApplyAtCenterOfMass = false
-		ap.RigidityEnabled = true
+		ap.RigidityEnabled = false
+		ap.MaxForce = math.clamp(hrp.AssemblyMass * workspace.Gravity * 18, 80000, 2500000)
+		ap.MaxVelocity = 100
+		ap.Responsiveness = 65
 		local ao = make("AlignOrientation", "AO", hrp)
 		ao.Enabled = false
 		ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 		ao.Attachment0 = center
-		ao.RigidityEnabled = true
+		ao.RigidityEnabled = false
+		ao.MaxTorque = math.clamp(hrp.AssemblyMass * workspace.Gravity * 120, 100000, 5000000)
+		ao.MaxAngularVelocity = 80
+		ao.Responsiveness = 55
 		lock.ap, lock.ao = ap, ao
 		return lock
 	end
@@ -41220,7 +41220,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 	end
 
-	-- 내가 붙잡아 둔 트랙터에 앉은 것은 "진짜 착석"으로 치지 않음
 	local function realSeat(hum)
 		local seat = hum.SeatPart
 		if seat and S.tractor and seat:IsDescendantOf(S.tractor) then return nil end
@@ -41273,9 +41272,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 	end
 
 	local function burst()
-		for _ = 1, cfg.BurstCount do
-			fire("CharacterEvents", "Struggle", localPlayer)
-		end
+		struggle()
 	end
 
 	local startSession
@@ -41305,10 +41302,17 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				stopReturn()
 				return
 			end
-			if S.returnLock then updateLock(S.returnLock, final) end
+			local owned = ownsPart(hrp)
+			if S.returnLock then
+				if owned == false then
+					updateLock(S.returnLock, nil, true)
+				else
+					updateLock(S.returnLock, final, false)
+				end
+			end
 			local offset = hrp.Position - final.Position
 			if flat(offset).Magnitude > cfg.DragTolerance or math.abs(offset.Y) > 4 then
-				if ownsPart(hrp) == false then
+				if owned == false then
 					startSession()
 					return
 				end
@@ -41430,6 +41434,9 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			ghosts = {}, ghosted = {}, ghostCount = 0, nextGhost = 0,
 			nextRag = 0, nextLine = 0, nextEscape = now, burstUntil = now + cfg.BurstTime, sendUntil = 0, sleepFlip = false, nextCache = now + 0.5,
 			journal = journal, states = {}, conns = {},
+			nextPin = 0, nextNeutralize = 0, nextSever = 0, nextPosture = 0,
+			nextReclaim = 0, nextVisual = 0, recoverFrom = nil,
+			recoverStarted = 0, recoverUntil = 0,
 		}
 		S.session = sess
 		sharedState.AntiGrab11Active = true
@@ -41445,6 +41452,9 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 
 		local function applyPosture()
+			local clock = os.clock()
+			if clock < sess.nextPosture then return end
+			sess.nextPosture = clock + 0.12
 			local antiKill = cfg.AGType == "Anti-Kill"
 			set(hum, "RequiresNeck", false)
 			set(hum, "AutoRotate", false)
@@ -41483,6 +41493,9 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 
 		local function neutralize()
+			local clock = os.clock()
+			if clock < sess.nextNeutralize then return end
+			sess.nextNeutralize = clock + 0.12
 			if not S.snap then return end
 			for _, container in ipairs(forceContainers(char, hrp)) do
 				for _, child in ipairs(container:GetChildren()) do
@@ -41492,6 +41505,9 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 
 		local function sever()
+			local clock = os.clock()
+			if clock < sess.nextSever then return end
+			sess.nextSever = clock + 0.12
 			if not cfg.SeverJoints or S.seating or S.escaping then return end
 			local toys = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
 			for _, part in ipairs(cache.parts) do
@@ -41562,26 +41578,39 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 
 		local function pin()
+			local clock = os.clock()
+			if clock < sess.nextPin then return end
+			sess.nextPin = clock + 1 / 30
 			local cf = sess.target
-			local moving = sess.moveVel.Magnitude > 0.01
-			do
-				if hrp.Anchored then
-					if (hrp.Position - cf.Position).Magnitude > 0.05 then hrp.CFrame = cf end
-				else
-					sess.sign = -sess.sign
-					hrp.CFrame = cf
-					hrp.AssemblyLinearVelocity = sess.moveVel + Vector3.new(0, sess.sign * 0.05, 0)
-					hrp.AssemblyAngularVelocity = Vector3.zero
-					if not S.anchorPart then unstick(hrp) end
-				end
-				local real = char:FindFirstChild("realHrp")
-				if real and real:IsA("BasePart") then real.CFrame = cf end
+			local hasAuthority = sess.owned ~= false
+			if not hasAuthority then
+				updateLock(sess.lock, nil, true)
+				sess.pinned = cf.Position
+				return
 			end
-			updateLock(sess.lock, cf, moving)
-			placeBody(cf)
+			local moving = sess.moveVel.Magnitude > 0.01 or clock < sess.recoverUntil
+			local output = cf
+			if sess.recoverFrom and clock < sess.recoverUntil then
+				local span = math.max(0.001, sess.recoverUntil - sess.recoverStarted)
+				local alpha = math.clamp((clock - sess.recoverStarted) / span, 0, 1)
+				output = sess.recoverFrom:Lerp(cf, alpha)
+			elseif sess.recoverFrom then
+				sess.recoverFrom = nil
+			end
+			if hrp.Anchored then
+				hrp.CFrame = output
+			else
+				hrp.CFrame = output
+				hrp.AssemblyLinearVelocity = sess.moveVel
+				hrp.AssemblyAngularVelocity = Vector3.zero
+				if not S.anchorPart then unstick(hrp) end
+			end
+			local real = char:FindFirstChild("realHrp")
+			if real and real:IsA("BasePart") then real.CFrame = output end
+			updateLock(sess.lock, output, moving)
+			placeBody(output)
 			sess.pinned = cf.Position
 		end
-
 		local function checkDrag()
 			if sess.pinned and (hrp.Position - sess.pinned).Magnitude > cfg.DragTolerance then
 				sess.lastDrag = os.clock()
@@ -41653,12 +41682,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				or clock < sess.sendUntil
 				or (hrp.Position - sess.target.Position).Magnitude > cfg.AnchorRange then
 				unlock()
-				sess.phaseUntil = clock + cfg.PulseOff -- 풀린 상태로 위치를 먼저 전송
+				sess.phaseUntil = clock + cfg.PulseOff
 				return
 			end
 			if clock < sess.phaseUntil then return end
 			if cfg.AnchorMode == "Frame" then
-				
+
 				S.anchorPart = hrp
 				hrp.Anchored = true
 				return
@@ -41679,7 +41708,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			local head = char:FindFirstChild("Head")
 			if head then fire("GrabEvents", "SetNetworkOwner", head, head.CFrame) end
 			fire("GrabEvents", "SetNetworkOwner", hrp, hrp.CFrame)
-			
+
 			for tag in pairs(S.tags) do
 				local part = tag.Parent
 				if part and part ~= head and part ~= hrp and part:IsA("BasePart") and isExternal(tag) then
@@ -41711,10 +41740,15 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 
 		local function reclaim()
-			if hrp.Anchored or S.seating or os.clock() - sess.releasedAt < 0.02 then return end
+			local clock = os.clock()
+			if hrp.Anchored or S.seating or clock - sess.releasedAt < 0.02 or clock < sess.nextReclaim then return end
+			sess.nextReclaim = clock + 0.12
 			local owned = ownsPart(hrp)
 			if owned and sess.owned == false then
-				sess.sendUntil = os.clock() + cfg.SendWindow
+				sess.sendUntil = clock + cfg.SendWindow
+				sess.recoverFrom = hrp.CFrame
+				sess.recoverStarted = clock
+				sess.recoverUntil = clock + 0.18
 				unlock()
 				setSleep(hrp, false)
 				for _, part in ipairs(cache.parts) do
@@ -41728,7 +41762,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				sever()
 				pin()
 			elseif owned == false and sess.owned ~= false then
-				
+
 				sess.burstUntil = os.clock() + cfg.BurstTime
 				S.nextStruggle = 0
 				struggle()
@@ -41747,7 +41781,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 			if cfg.AnchorMode == "Frame" then
 				unlock()
-				reclaim() 
+				reclaim()
 			end
 			if os.clock() < sess.burstUntil then burst() end
 			if sess.owned == false or os.clock() < sess.burstUntil then claimSelf(os.clock()) end
@@ -41806,20 +41840,16 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 
-			if not S.seating then
-				neutralize()
-				sever()
-				applyPosture()
-				pin()
-			end
-
-			for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
-				if track.Animation and track.Animation.AnimationId == "rbxassetid://7047322890" then
-					track:Stop()
+			if not S.seating and clock >= sess.nextVisual then
+				sess.nextVisual = clock + 0.25
+				for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+					if track.Animation and track.Animation.AnimationId == "rbxassetid://7047322890" then
+						track:Stop()
+					end
 				end
+				local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
+				if scream then scream.Playing = false end
 			end
-			local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
-			if scream then scream.Playing = false end
 
 			if cfg.NetworkSleep then
 				local still = clock >= sess.sendUntil and not dragged and not hum.Jump and moveInput(hum).Magnitude <= 0.05
@@ -41897,7 +41927,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			if cfg.AnchorMode == "Frame" then unlock() end
 			checkDrag()
 			if cfg.AnchorMode ~= "Frame" then reclaim() end
-			pin()
 		end)))
 		table.insert(sess.conns, RunService.Heartbeat:Connect(guard(postStep)))
 	end
@@ -41911,7 +41940,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if not info then return end
 		local value, previous = obj.Value, info.last
 		info.last = value
-		
+
 		local flashed = changed and emptyOwner(value) and emptyOwner(previous)
 		if not flashed and not isExternal(obj) then return end
 		info.stale = false
@@ -42146,7 +42175,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 end
 
 setupAntiGrab()
-
 	 
 do
     local antiGrabV2Active = false
