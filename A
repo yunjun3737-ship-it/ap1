@@ -42654,184 +42654,243 @@ Antis:AddToggle("AntiKill", {
 		})
 Antis:AddDivider("Anti-Blob & Blobkill")
 
-local rs           = game:GetService("ReplicatedStorage")
-local rs2          = game:GetService("RunService")
-local Players      = game:GetService("Players")
-local LocalPlayer  = Players.LocalPlayer
+do
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local localPlayer = Players.LocalPlayer
 
-local antiBlobKillConnection   = nil
-local antiBlobKillFrameCounter = 0
+featureState2 = featureState2 or {}
+featureState2.AntiBlobman = false
 
-local antiBlobGrabEnabled        = false
-local antiBlobGrabConnection     = nil
-local antiBlobGrabNotifyCooldown = {}
-local spawnedInToys              = workspace:WaitForChild(LocalPlayer.Name .. "SpawnedInToys")
+local antiBlobConnections = {}
+local antiBlobBlobConns = {}
+local antiBlobStashedAtt = nil
+local antiBlobDummyVal = nil
+local antiBlobLoopRunning = false
+local antiBlobUnloaded = false
 
-local function CheckBlobGrab(blobman, rootPart, rootAttachment, grabberName)
-    if not blobman:FindFirstChild("BlobmanSeatAndOwnerScript") then return end
-
-    for _, side in ipairs({ "Left", "Right" }) do
-        local detector = blobman:FindFirstChild(side .. "Detector")
-        if detector then
-            local weld             = detector:FindFirstChild(side .. "Weld")
-            local alignOrientation = detector:FindFirstChild(side .. "AlignOrientation")
-
-            local isGrabbingMe = weld
-                and weld:IsA("AlignPosition")
-                and weld.Attachment0 == rootAttachment
-
-            if isGrabbingMe then
-                local notifyKey = grabberName .. " → " .. side .. " Grab"
-                local now = tick()
-
-                if not antiBlobGrabNotifyCooldown[notifyKey]
-                   or now - antiBlobGrabNotifyCooldown[notifyKey] >= 2 then
-                    antiBlobGrabNotifyCooldown[notifyKey] = now
-                    lib:Notify({
-                        Title = "[ ✊ ]",
-                        Description = notifyKey,
-                        Time = 3,
-                    })
-                end
-
-                pcall(function()
-                    rs.CharacterEvents.RagdollRemote:FireServer(rootPart, 0)
-
-                    local character = LocalPlayer.Character
-                    if not character then return end
-
-                    local head     = character:FindFirstChild("Head")
-                    local leftArm  = character:FindFirstChild("Left Arm")
-                    local rightArm = character:FindFirstChild("Right Arm")
-                    local leftLeg  = character:FindFirstChild("Left Leg")
-                    local rightLeg = character:FindFirstChild("Right Leg")
-                    local humanoid = character:FindFirstChildOfClass("Humanoid")
-
-                    if humanoid then humanoid.PlatformStand = true end
-
-                    local parts = {}
-                    if rootPart then table.insert(parts, rootPart) end
-                    if head     then table.insert(parts, head)     end
-                    if leftArm  then table.insert(parts, leftArm)  end
-                    if rightArm then table.insert(parts, rightArm) end
-                    if leftLeg  then table.insert(parts, leftLeg)  end
-                    if rightLeg then table.insert(parts, rightLeg) end
-
-                    for _, part in ipairs(parts) do
-                        part.AssemblyLinearVelocity  = Vector3.new(0, 0, 0)
-                        part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                    end
-
-                    alignOrientation.Attachment0 = nil
-                    weld.Attachment0             = nil
-                    weld.Enabled                 = false
-                    alignOrientation.Enabled     = false
-
-                    for _, part in ipairs(parts) do
-                        part.AssemblyLinearVelocity  = Vector3.new(0, 0, 0)
-                        part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                    end
-
-                    weld.Enabled             = true
-                    alignOrientation.Enabled = true
-
-                    if humanoid then humanoid.PlatformStand = false end
-
-                    for _, part in ipairs(parts) do
-                        part.AssemblyLinearVelocity  = Vector3.new(0, 0, 0)
-                        part.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                    end
-                end)
-            end
-        end
-    end
+local function getAntiBlobChar()
+	local char = localPlayer.Character
+	local root = char and (char:FindFirstChild("realHrp") or char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso"))
+	local hum = char and char:FindFirstChild("Humanoid")
+	return char, root, hum
 end
 
-local function StartAntiPermGrab()
-    if antiBlobGrabConnection then
-        antiBlobGrabConnection:Disconnect()
-        antiBlobGrabConnection = nil
-    end
+local function disconnectList(list)
+	for i = #list, 1, -1 do
+		local conn = list[i]
+		if conn and typeof(conn) == "RBXScriptConnection" then
+			pcall(function()
+				conn:Disconnect()
+			end)
+		end
+		list[i] = nil
+	end
+end
 
-    antiBlobGrabConnection = rs2.Stepped:Connect(function()
-        if not antiBlobGrabEnabled then
-            if antiBlobGrabConnection then
-                antiBlobGrabConnection:Disconnect()
-                antiBlobGrabConnection = nil
-            end
-            return
-        end
+local function restoreRootAttachment()
+	local _, root = getAntiBlobChar()
+	if antiBlobStashedAtt then
+		if antiBlobStashedAtt.Parent and root then
+			antiBlobStashedAtt.Parent = root
+		end
+		antiBlobStashedAtt = nil
+	end
+	if antiBlobDummyVal then
+		if antiBlobDummyVal.Parent then
+			antiBlobDummyVal:Destroy()
+		end
+		antiBlobDummyVal = nil
+	end
+	if root and not root:FindFirstChild("RootAttachment") then
+		local att = Instance.new("Attachment")
+		att.Name = "RootAttachment"
+		att.Parent = root
+	end
+end
 
-        local character = LocalPlayer.Character
-        if not character then return end
+local function getBlobAligns(blobModel)
+	local rightDetector = blobModel:FindFirstChild("RightDetector")
+	local leftDetector = blobModel:FindFirstChild("LeftDetector")
+	return {
+		rightDetector and rightDetector:FindFirstChildOfClass("AlignPosition"),
+		rightDetector and rightDetector:FindFirstChildOfClass("AlignOrientation"),
+		leftDetector and leftDetector:FindFirstChildOfClass("AlignPosition"),
+		leftDetector and leftDetector:FindFirstChildOfClass("AlignOrientation"),
+	}
+end
 
-        local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
-        local rootAttachment   = humanoidRootPart and humanoidRootPart:FindFirstChild("RootAttachment")
+local function hookBlobmanModel(blobModel)
+	if not blobModel or blobModel.Name ~= "CreatureBlobman" or antiBlobBlobConns[blobModel] then
+		return
+	end
+	local modelConns = {}
+	antiBlobBlobConns[blobModel] = modelConns
 
-        if not (humanoidRootPart and rootAttachment) then return end
+	task.spawn(function()
+		task.wait(0.1)
+		if not blobModel.Parent or not featureState2.AntiBlobman then
+			return
+		end
 
-        if spawnedInToys then
-            for _, toy in ipairs(spawnedInToys:GetChildren()) do
-                if toy.Name == "CreatureBlobman" then
-                    local grabberName = "{me}"
-                    local vehicleSeat = toy:FindFirstChild("VehicleSeat")
-                    if vehicleSeat and vehicleSeat.Occupant then
-                        local occupantParent = vehicleSeat.Occupant.Parent
-                        if occupantParent then
-                            local occupantPlayer = Players:GetPlayerFromCharacter(occupantParent)
-                            if occupantPlayer then grabberName = occupantPlayer.Name end
-                        end
-                    end
-                    CheckBlobGrab(toy, humanoidRootPart, rootAttachment, grabberName)
-                end
-            end
-        end
+		local aligns = getBlobAligns(blobModel)
+		local seat = blobModel:FindFirstChildOfClass("VehicleSeat")
 
-        for _, player in ipairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer then
-                local otherToys = workspace:FindFirstChild(player.Name .. "SpawnedInToys")
-                if otherToys then
-                    for _, toy in ipairs(otherToys:GetChildren()) do
-                        if toy.Name == "CreatureBlobman" then
-                            local grabberName = player.Name
-                            local vehicleSeat = toy:FindFirstChild("VehicleSeat")
-                            if vehicleSeat and vehicleSeat.Occupant then
-                                local occupantParent = vehicleSeat.Occupant.Parent
-                                if occupantParent then
-                                    local occupantPlayer = Players:GetPlayerFromCharacter(occupantParent)
-                                    if occupantPlayer then grabberName = occupantPlayer.Name end
-                                end
-                            end
-                            CheckBlobGrab(toy, humanoidRootPart, rootAttachment, grabberName)
-                        end
-                    end
-                end
-            end
-        end
+		local function setAligns(enabled)
+			for _, obj in ipairs(aligns) do
+				if obj and obj.Parent then
+					obj.Enabled = enabled
+				end
+			end
+		end
 
-        local plotItems = workspace:FindFirstChild("PlotItems")
-        if plotItems then
-            for i = 1, 5 do
-                local plot = plotItems:FindFirstChild("Plot" .. i)
-                if plot then
-                    for _, toy in ipairs(plot:GetChildren()) do
-                        if toy.Name == "CreatureBlobman" then
-                            local grabberName = "Plot " .. i
-                            local vehicleSeat = toy:FindFirstChild("VehicleSeat")
-                            if vehicleSeat and vehicleSeat.Occupant then
-                                local occupantParent = vehicleSeat.Occupant.Parent
-                                if occupantParent then
-                                    local occupantPlayer = Players:GetPlayerFromCharacter(occupantParent)
-                                    if occupantPlayer then grabberName = occupantPlayer.Name end
-                                end
-                            end
-                            CheckBlobGrab(toy, humanoidRootPart, rootAttachment, grabberName)
-                        end
-                    end
-                end
-            end
-        end
-    end)
+		local myChar = localPlayer.Character
+		local isMySeat = seat and seat.Occupant and myChar and seat.Occupant:IsDescendantOf(myChar)
+		setAligns(isMySeat == true)
+
+		if seat then
+			table.insert(modelConns, seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+				if not featureState2.AntiBlobman then
+					return
+				end
+				local curChar = localPlayer.Character
+				if seat.Occupant and curChar and seat.Occupant:IsDescendantOf(curChar) then
+					setAligns(true)
+				else
+					setAligns(false)
+				end
+			end))
+		end
+
+		for _, obj in ipairs(aligns) do
+			if obj and obj.Parent then
+				table.insert(modelConns, obj:GetPropertyChangedSignal("Attachment0"):Connect(function()
+					if not featureState2.AntiBlobman then
+						return
+					end
+					local att0 = obj.Attachment0
+					local curChar = localPlayer.Character
+					if att0 and curChar and att0:IsDescendantOf(curChar) then
+						obj.Enabled = false
+					elseif att0 then
+						obj.Enabled = true
+					else
+						obj.Enabled = false
+					end
+				end))
+			end
+		end
+	end)
+end
+
+local function enableBlobmanWatch()
+	disconnectList(antiBlobConnections)
+	for model, conns in pairs(antiBlobBlobConns) do
+		disconnectList(conns)
+		antiBlobBlobConns[model] = nil
+	end
+
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj.Name == "CreatureBlobman" then
+			hookBlobmanModel(obj)
+		end
+	end
+
+	table.insert(antiBlobConnections, Workspace.DescendantAdded:Connect(function(obj)
+		if featureState2.AntiBlobman and obj.Name == "CreatureBlobman" then
+			hookBlobmanModel(obj)
+		end
+	end))
+end
+
+local function disableBlobmanWatch()
+	disconnectList(antiBlobConnections)
+	for model, conns in pairs(antiBlobBlobConns) do
+		disconnectList(conns)
+		antiBlobBlobConns[model] = nil
+	end
+
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj.Name == "CreatureBlobman" then
+			for _, align in ipairs(getBlobAligns(obj)) do
+				if align and align.Parent then
+					align.Enabled = true
+				end
+			end
+		end
+	end
+end
+
+local function setAntiBlobman(enabled)
+	featureState2.AntiBlobman = enabled == true
+
+	if featureState2.AntiBlobman then
+		enableBlobmanWatch()
+
+		if not antiBlobLoopRunning then
+			antiBlobLoopRunning = true
+			task.spawn(function()
+				while task.wait() do
+					if antiBlobUnloaded then
+						restoreRootAttachment()
+						disableBlobmanWatch()
+						antiBlobLoopRunning = false
+						return
+					end
+
+					if not featureState2.AntiBlobman then
+						restoreRootAttachment()
+						antiBlobLoopRunning = false
+						return
+					end
+
+					local _, root, hum = getAntiBlobChar()
+					if not root or not hum then
+						if antiBlobStashedAtt then
+							antiBlobStashedAtt:Destroy()
+							antiBlobStashedAtt = nil
+						end
+						if antiBlobDummyVal then
+							if antiBlobDummyVal.Parent then
+								antiBlobDummyVal:Destroy()
+							end
+							antiBlobDummyVal = nil
+						end
+					else
+						local ra = not (antiBlobStashedAtt and antiBlobStashedAtt.Parent) and root:FindFirstChild("RootAttachment")
+						if ra and ra:IsA("Attachment") then
+							task.wait(0.5)
+							if featureState2.AntiBlobman and ra.Parent == root then
+								antiBlobStashedAtt = ra
+								antiBlobStashedAtt.Parent = ReplicatedStorage
+								antiBlobDummyVal = Instance.new("BoolValue")
+								antiBlobDummyVal.Name = "RootAttachment"
+								antiBlobDummyVal.Parent = root
+							end
+						end
+
+						if root.Massless then
+							root.Massless = false
+						end
+					end
+				end
+			end)
+		end
+	else
+		disableBlobmanWatch()
+		restoreRootAttachment()
+	end
+end
+
+Antis:AddToggle("AntiBlobma1n", {
+	Text = "Anti Blobman",
+	Default = false,
+	Tooltip = "People can't grab you using Blobman",
+	Callback = function(state)
+		setAntiBlobman(state)
+	end,
+})
 end
 
 Antis:AddToggle("AntiBlobKillToggle", {
