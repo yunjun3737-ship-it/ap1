@@ -40622,27 +40622,22 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		
 
 
-				
-					
+	
 			
-
-		
-		local function setupAntiGrab()
+			
+			
+			 local function setupAntiGrab()
 	if _G.__AntiGrabV7_Unload then pcall(_G.__AntiGrabV7_Unload) end
-
 	local featureState = type(featureState) == "table" and featureState or {}
 	local configValues = type(configValues) == "table" and configValues or {}
 	local sharedState = type(sharedState) == "table" and sharedState or {}
 	local api = type(api) == "table" and api or {}
-
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local RunService = game:GetService("RunService")
 	local UserInputService = game:GetService("UserInputService")
-
 	local localPlayer = Players.LocalPlayer
 	local sethidden = sethiddenproperty or set_hidden_property or set_hidden_prop
-
 	local cfg = {
 		AGType = "Normal",
 		SampleInterval = 0.1,
@@ -40656,27 +40651,27 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		StaleTime = 1.5,
 		ReturnTime = 1.5,
 		StruggleCount = 1,
-		StruggleInterval = 0.22,
+		StruggleInterval = 0.2,
 		PingLimit = 0.25,
 		PingCount = 1,
 		EscapeSpeed = 1.25,
 		SeverJoints = true,
 		GhostPush = true,
-		GhostRadius = 10,
-		GhostLimit = 8,
-		GhostInterval = 0.25,
-		GhostLinger = 0.6,
+		GhostRadius = 14,
+		GhostLimit = 14,
+		GhostInterval = 0.2,
+		GhostLinger = 0.25,
 		SelfOwner = true,
-		ClaimInterval = 0.3,
+		ClaimInterval = 0.6,
 		SendWindow = 0.2,
-		RagdollInterval = 0.35,
-		LineInterval = 0.35,
+		RagdollInterval = 0.3,
+		LineInterval = 0.4,
 		UseDestroyGrabLine = true,
 		PulseOn = 0.05,
 		PulseOff = 0.05,
-		AnchorMode = "Off",
+		AnchorMode = "Adaptive",
 		NetworkSleep = false,
-		BurstTime = 0.12,
+		BurstTime = 0.25,
 		BurstCount = 1,
 		StakeRange = 3,
 		AnchorRange = 0.5,
@@ -40686,7 +40681,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		DragTolerance = 3,
 		VoidFloorY = -80,
 	}
-
 	local MODES = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" }
 	local STATES = { Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Physics }
 	local BAD_STATES = {
@@ -40704,12 +40698,10 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		["Left Leg"] = CFrame.new(-0.5, -2, 0),
 		["Right Leg"] = CFrame.new(0.5, -2, 0),
 	}
-	local HEAVY = PhysicalProperties.new(8, 1.5, 0.1, 1, 1)
-
+	local HEAVY = PhysicalProperties.new(100, 2, 0, 100, 100)
 	if table.find(MODES, configValues.AGTDropdown11) then
 		cfg.AGType = configValues.AGTDropdown11
 	end
-
 	local S = {
 		on = false, dead = false, session = nil, controls = nil,
 		slots = {}, pending = {}, last = nil, memo = nil, unstableUntil = 0, errorUntil = 0,
@@ -40717,22 +40709,20 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		snap = nil, snapStates = nil, snapCount = 0, knownForces = {},
 		cache = nil, dirty = true,
 		anchorToken = 0, anchorPart = nil, returnLock = nil,
+		nextOwnerClaim = 0,
 		baseSpeed = 16, lastJump = 0,
 		escaping = false, seating = false, spawning = false, spawnFailed = false,
 		tractor = nil, rays = nil, rayTick = 0, lineTick = 0, lineResult = false,
 		nextStruggle = 0, severed = {},
 	}
-
 	local function flat(v)
 		return Vector3.new(v.X, 0, v.Z)
 	end
-
 	local function validCF(cf)
 		if not cf then return false end
 		local p = cf.Position
 		return p.X == p.X and p.Y == p.Y and p.Z == p.Z and p.Magnitude < 1e6 and p.Y > cfg.VoidFloorY
 	end
-
 	local function getChar()
 		local char = localPlayer.Character
 		if not char then return nil end
@@ -40741,17 +40731,20 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if not (hrp and hum) then return nil end
 		return char, hrp, hum
 	end
-
 	local function flag(name)
 		local value = localPlayer:FindFirstChild(name)
 		return value ~= nil and value.Value == true
 	end
-
+	local remoteCache = {}
 	local function getRemote(folderName, name)
+		local key = folderName .. "/" .. name
+		local cached = remoteCache[key]
+		if cached and cached.Parent then return cached end
 		local folder = ReplicatedStorage:FindFirstChild(folderName)
-		return folder and folder:FindFirstChild(name)
+		local remote = folder and folder:FindFirstChild(name)
+		if remote then remoteCache[key] = remote end
+		return remote
 	end
-
 	local function fire(folderName, name, ...)
 		local remote = getRemote(folderName, name)
 		if not remote then return end
@@ -40759,27 +40752,28 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			remote:FireServer(...)
 		end, ...)
 	end
-
+	local function networkDelay(base, highPing)
+		local ok, ping = pcall(function() return localPlayer:GetNetworkPing() end)
+		if ok and ping > cfg.PingLimit then return math.max(base, highPing) end
+		return base
+	end
 	local function struggle()
 		local now = os.clock()
 		if now < S.nextStruggle then return end
-		S.nextStruggle = now + cfg.StruggleInterval
+		S.nextStruggle = now + networkDelay(cfg.StruggleInterval, 0.32)
 		fire("CharacterEvents", "Struggle", localPlayer)
 	end
-
 	local function ownsPart(part)
 		if type(isnetworkowner) ~= "function" then return nil end
 		local ok, result = pcall(isnetworkowner, part)
 		if ok and type(result) == "boolean" then return result end
 		return nil
 	end
-
 	local function unstick(part)
 		if type(sethidden) ~= "function" then return end
 		pcall(sethidden, part, "NetworkIsSleeping", false)
 		pcall(sethidden, part, "PhysicsRepRootPart", nil)
 	end
-
 	local function isExternal(obj)
 		if obj:IsA("StringValue") then
 			return obj.Value ~= "" and obj.Value ~= localPlayer.Name
@@ -40788,14 +40782,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return false
 	end
-
 	local function dropTag(obj)
 		local info = S.tags[obj]
 		if not info then return end
 		if info.conn then info.conn:Disconnect() end
 		S.tags[obj] = nil
 	end
-
 	local function scanTags()
 		local any, fresh = false, false
 		local char = localPlayer.Character
@@ -40809,7 +40801,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return any, fresh
 	end
-
 	local function lineGrabbed(char)
 		local now = os.clock()
 		if now - S.lineTick < 0.1 then return S.lineResult end
@@ -40828,7 +40819,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return S.lineResult
 	end
-
 	local function rayParams()
 		local now = os.clock()
 		if S.rays and now - S.rayTick < 0.5 then return S.rays end
@@ -40848,16 +40838,13 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		S.rays, S.rayTick = params, now
 		return params
 	end
-
 	local function hipOffset(char, hrp, hum)
 		local leg = char:FindFirstChild("Left Leg")
 		return hrp.Size.Y * 0.5 + (leg and leg.Size.Y or 2) + hum.HipHeight
 	end
-
 	local function groundBelow(position, depth)
 		return workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -(depth + 1), 0), rayParams())
 	end
-
 	local function pushSlot(cf)
 		local newest = S.slots[#S.slots]
 		if newest and (newest.base - cf.Position).Magnitude < cfg.SlotSpacing then
@@ -40868,7 +40855,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		sharedState.AntiGrab11SafeCFrame = cf
 	end
-
 	local function pickSafe(char, hrp, hum)
 		local hip = hipOffset(char, hrp, hum)
 		if S.memo and os.clock() - S.memo.t <= cfg.MemoTime and groundBelow(S.memo.cf.Position, hip + 1) then
@@ -40898,13 +40884,11 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return CFrame.new(0, 10, 0), false
 	end
-
 	local function isForce(o)
 		return o:IsA("BodyMover") or o:IsA("AlignPosition") or o:IsA("AlignOrientation")
 			or o:IsA("LinearVelocity") or o:IsA("VectorForce") or o:IsA("LineForce") or o:IsA("Torque")
 			or o:IsA("AngularVelocity") or o:IsA("RopeConstraint") or o:IsA("SpringConstraint")
 	end
-
 	local function killForce(o)
 		if o:GetAttribute("_AGLock") then return end
 		pcall(function()
@@ -40919,7 +40903,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 		end)
 	end
-
 	local function otherEnd(joint, part)
 		local first, second
 		if joint:IsA("Constraint") then
@@ -40931,7 +40914,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if first == part then return second end
 		return first
 	end
-
 	local function restoreSevered()
 		for joint in pairs(S.severed) do
 			pcall(function()
@@ -40940,7 +40922,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		table.clear(S.severed)
 	end
-
 	local function forceContainers(char, hrp)
 		local list = { char, hrp }
 		local torso = char:FindFirstChild("Torso")
@@ -40949,7 +40930,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if head then table.insert(list, head) end
 		return list
 	end
-
 	local function collect(char)
 		local cache = { parts = {}, sockets = {}, welds = {}, motors = {} }
 		for _, o in ipairs(char:GetDescendants()) do
@@ -40969,7 +40949,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		S.cache, S.dirty = cache, false
 		return cache
 	end
-
 	local function takeSnapshot(char, hrp, hum)
 		local cache = (not S.dirty and S.cache) or collect(char)
 		local snap = {}
@@ -41004,7 +40983,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		S.snap, S.snapStates, S.knownForces = snap, states, known
 	end
-
 	local function makeJournal()
 		local entries, seen = {}, {}
 		local journal = {}
@@ -41039,7 +41017,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return journal
 	end
-
 	local function releaseAnchor()
 		S.anchorToken += 1
 		local part = S.anchorPart
@@ -41048,7 +41025,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			part.Anchored = false
 		end
 	end
-
 	local function setAnchor(part, duration)
 		S.anchorToken += 1
 		local token = S.anchorToken
@@ -41058,7 +41034,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			if S.anchorToken == token then releaseAnchor() end
 		end)
 	end
-
 	local function destroyLock(lock)
 		if not lock then return end
 		for _, o in ipairs(lock.objects) do
@@ -41066,9 +41041,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		table.clear(lock.objects)
 	end
-
 	local PINS = { Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0), Vector3.new(0, 1.5, 0) }
-
 	local function buildLock(hrp)
 		for _, child in ipairs(hrp:GetChildren()) do
 			if child.Name:sub(1, 6) == "_AG_L_" then child:Destroy() end
@@ -41082,7 +41055,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			table.insert(lock.objects, o)
 			return o
 		end
-
 		for i, offset in ipairs(PINS) do
 			local mine = make("Attachment", "A" .. i, hrp)
 			mine.Position = offset
@@ -41093,47 +41065,47 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			socket.Attachment1 = home
 			lock.sockets[i], lock.homes[i] = socket, home
 		end
-
 		local center = make("Attachment", "C", hrp)
 		local ap = make("AlignPosition", "AP", hrp)
 		ap.Enabled = false
 		ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 		ap.Attachment0 = center
-		ap.ApplyAtCenterOfMass = false
-		ap.RigidityEnabled = false
-		ap.MaxForce = math.clamp(hrp.AssemblyMass * workspace.Gravity * 18, 80000, 2500000)
-		ap.MaxVelocity = 100
-		ap.Responsiveness = 65
+		ap.ApplyAtCenterOfMass = true
+		ap.RigidityEnabled = true
 		local ao = make("AlignOrientation", "AO", hrp)
 		ao.Enabled = false
 		ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 		ao.Attachment0 = center
-		ao.RigidityEnabled = false
-		ao.MaxTorque = math.clamp(hrp.AssemblyMass * workspace.Gravity * 120, 100000, 5000000)
-		ao.MaxAngularVelocity = 80
-		ao.Responsiveness = 55
+		ao.RigidityEnabled = true
 		lock.ap, lock.ao = ap, ao
 		return lock
 	end
-
-	local function updateLock(lock, cf, moving)
+	local function updateLock(lock, cf, moving, stakeOverride)
 		if not lock or not lock.ap.Parent or not lock.ao.Parent then return end
 		local stake = false
 		if cf then
-			stake = not moving and (lock.hrp.Position - cf.Position).Magnitude <= cfg.StakeRange
-			for i, offset in ipairs(PINS) do
-				lock.homes[i].WorldPosition = cf:PointToWorldSpace(offset)
+			if stakeOverride ~= nil then
+				stake = stakeOverride
+			else
+				stake = not moving and (lock.hrp.Position - cf.Position).Magnitude <= cfg.StakeRange
 			end
-			lock.ap.Position = cf.Position
-			lock.ao.CFrame = cf - cf.Position
+			for i, offset in ipairs(PINS) do
+				local worldPosition = cf:PointToWorldSpace(offset)
+				if (lock.homes[i].WorldPosition - worldPosition).Magnitude > 0.001 then
+					lock.homes[i].WorldPosition = worldPosition
+				end
+			end
+			if (lock.ap.Position - cf.Position).Magnitude > 0.001 then lock.ap.Position = cf.Position end
+			local targetRotation = cf - cf.Position
+			if lock.ao.CFrame ~= targetRotation then lock.ao.CFrame = targetRotation end
 		end
 		for _, socket in ipairs(lock.sockets) do
-			socket.Enabled = stake
+			if socket.Enabled ~= stake then socket.Enabled = stake end
 		end
-		lock.ap.Enabled = cf ~= nil
-		lock.ao.Enabled = cf ~= nil
+		local alignEnabled = cf ~= nil and not stake
+		if lock.ap.Enabled ~= alignEnabled then lock.ap.Enabled = alignEnabled end
+		if lock.ao.Enabled ~= alignEnabled then lock.ao.Enabled = alignEnabled end
 	end
-
 	local function getControls()
 		local ok, result = pcall(function()
 			local scripts = localPlayer:FindFirstChild("PlayerScripts")
@@ -41143,7 +41115,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if ok then return result end
 		return nil
 	end
-
 	local function moveInput(hum)
 		local direction = flat(hum.MoveDirection)
 		if direction.Magnitude > 0.05 then return direction.Unit end
@@ -41161,7 +41132,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return Vector3.zero
 	end
-
 	local function jumpVelocity(hum)
 		local gravity = workspace.Gravity > 0 and workspace.Gravity or 196.2
 		if not hum.UseJumpPower and hum.JumpHeight > 0 then
@@ -41170,7 +41140,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		if hum.JumpPower > 0 then return math.clamp(hum.JumpPower, 25, 160) end
 		return 50
 	end
-
 	local function spawnTractor(hrp)
 		if S.spawnFailed or S.spawning then return nil end
 		local toys = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
@@ -41210,7 +41179,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		return spawned
 	end
-
 	local function dropTractor()
 		local tractor = S.tractor
 		S.tractor = nil
@@ -41219,13 +41187,11 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			if destroy then destroy:FireServer(tractor) end
 		end
 	end
-
 	local function realSeat(hum)
 		local seat = hum.SeatPart
 		if seat and S.tractor and seat:IsDescendantOf(S.tractor) then return nil end
 		return seat
 	end
-
 	local function toyEscape()
 		local _, hrp, hum = getChar()
 		if not hum or hum.Health <= 0 or S.escaping or flag("InPlot") then return end
@@ -41264,19 +41230,15 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		S.seating = false
 		S.escaping = false
 	end
-
 	local function setSleep(part, value)
 		if type(sethidden) == "function" and part.Parent then
 			pcall(sethidden, part, "NetworkIsSleeping", value)
 		end
 	end
-
 	local function burst()
 		struggle()
 	end
-
 	local startSession
-
 	local function stopReturn()
 		destroyLock(S.returnLock)
 		S.returnLock = nil
@@ -41285,7 +41247,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			S.returnConn = nil
 		end
 	end
-
 	local function startReturn(final)
 		stopReturn()
 		local char = localPlayer.Character
@@ -41302,17 +41263,10 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				stopReturn()
 				return
 			end
-			local owned = ownsPart(hrp)
-			if S.returnLock then
-				if owned == false then
-					updateLock(S.returnLock, nil, true)
-				else
-					updateLock(S.returnLock, final, false)
-				end
-			end
+			if S.returnLock then updateLock(S.returnLock, final) end
 			local offset = hrp.Position - final.Position
 			if flat(offset).Magnitude > cfg.DragTolerance or math.abs(offset.Y) > 4 then
-				if owned == false then
+				if ownsPart(hrp) == false then
 					startSession()
 					return
 				end
@@ -41322,7 +41276,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 		end)
 	end
-
 	local function finishSession(snapBack)
 		local sess = S.session
 		if not sess then return end
@@ -41340,7 +41293,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				shield:Destroy()
 			end
 		end)
-
 		local char, hrp, hum = sess.char, sess.hrp, sess.hum
 		if not cfg.PreArm then
 			if hum.Parent and hum.SeatPart and not realSeat(hum) then hum.Sit = false end
@@ -41359,9 +41311,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 			hrp.AssemblyLinearVelocity = sess.moveVel
 		end
-
 		sess.journal.restore()
-
 		if hum.Parent then
 			for state, enabled in pairs(sess.states) do
 				pcall(function() hum:SetStateEnabled(state, enabled) end)
@@ -41381,7 +41331,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end)
 			end
 		end
-
 		if usable then
 			pcall(function()
 				if BAD_STATES[hum:GetState()] then
@@ -41394,37 +41343,30 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				S.memo = { cf = final, t = os.clock() }
 			end
 		end
-
 		S.pending, S.last = {}, nil
 		S.unstableUntil = os.clock() + 0.3
 		S.dirty = true
 		sharedState.AntiGrab11Active = false
-
 		if snapBack and usable and sess.grounded and S.on and not S.dead then
 			startReturn(final)
 		end
 	end
-
 	function startSession()
 		if S.session or not S.on or S.dead or os.clock() < S.errorUntil then return end
 		local char, hrp, hum = getChar()
 		if not char or hum.Health <= 0 or realSeat(hum) then return end
 		local torso = char:FindFirstChild("Torso")
 		if not torso then return end
-
 		stopReturn()
 		struggle()
-
 		local safe, grounded = pickSafe(char, hrp, hum)
 		local look = flat(safe.LookVector)
 		if look.Magnitude < 0.001 then look = Vector3.new(0, 0, -1) end
 		safe = CFrame.lookAt(safe.Position, safe.Position + look.Unit)
-
 		local now = os.clock()
 		local journal = makeJournal()
 		local set = journal.set
 		local cache = (not S.dirty and S.cache) or collect(char)
-
 		local sess = {
 			char = char, hrp = hrp, hum = hum,
 			target = safe, safe = safe, grounded = grounded, pinned = nil,
@@ -41433,24 +41375,19 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			phaseUntil = 0, releasedAt = 0, nextClaim = 0,
 			ghosts = {}, ghosted = {}, ghostCount = 0, nextGhost = 0,
 			nextRag = 0, nextLine = 0, nextEscape = now, burstUntil = now + cfg.BurstTime, sendUntil = 0, sleepFlip = false, nextCache = now + 0.5,
+			nextPin = 0, nextNeutralize = 0, nextSever = 0, nextPosture = 0, nextReclaim = 0, nextVisual = 0,
 			journal = journal, states = {}, conns = {},
-			nextPin = 0, nextNeutralize = 0, nextSever = 0, nextPosture = 0,
-			nextReclaim = 0, nextVisual = 0, recoverFrom = nil,
-			recoverStarted = 0, recoverUntil = 0,
 		}
 		S.session = sess
 		sharedState.AntiGrab11Active = true
-
 		local function invalid()
 			return not S.on or S.dead or localPlayer.Character ~= char or not hrp.Parent or not hum.Parent
 				or hum.Health <= 0 or (realSeat(hum) ~= nil and not S.escaping)
 		end
-
 		local function unlock()
 			releaseAnchor()
 			if hrp.Anchored then hrp.Anchored = false end
 		end
-
 		local function applyPosture()
 			local clock = os.clock()
 			if clock < sess.nextPosture then return end
@@ -41491,7 +41428,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		local function neutralize()
 			local clock = os.clock()
 			if clock < sess.nextNeutralize then return end
@@ -41503,11 +41439,10 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		local function sever()
 			local clock = os.clock()
 			if clock < sess.nextSever then return end
-			sess.nextSever = clock + 0.12
+			sess.nextSever = clock + 0.15
 			if not cfg.SeverJoints or S.seating or S.escaping then return end
 			local toys = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
 			for _, part in ipairs(cache.parts) do
@@ -41524,7 +41459,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		local function ghost()
 			if not cfg.GhostPush or S.seating or S.escaping then return end
 			local clock = os.clock()
@@ -41552,7 +41486,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		local function placeBody(cf)
 			local neck = torso:FindFirstChild("Neck")
 			if neck and neck.Enabled then
@@ -41576,39 +41509,31 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		local function pin()
+			if S.escaping or S.seating then
+				updateLock(sess.lock, nil, true, false)
+				return
+			end
 			local clock = os.clock()
 			if clock < sess.nextPin then return end
 			sess.nextPin = clock + 1 / 30
 			local cf = sess.target
-			local hasAuthority = sess.owned ~= false
-			if not hasAuthority then
-				updateLock(sess.lock, nil, true)
-				sess.pinned = cf.Position
-				return
-			end
-			local moving = sess.moveVel.Magnitude > 0.01 or clock < sess.recoverUntil
-			local output = cf
-			if sess.recoverFrom and clock < sess.recoverUntil then
-				local span = math.max(0.001, sess.recoverUntil - sess.recoverStarted)
-				local alpha = math.clamp((clock - sess.recoverStarted) / span, 0, 1)
-				output = sess.recoverFrom:Lerp(cf, alpha)
-			elseif sess.recoverFrom then
-				sess.recoverFrom = nil
-			end
+			local inputMoving = moveInput(hum).Magnitude > 0.05 or hum.Jump
+			local moving = sess.moveVel.Magnitude > 0.01 or inputMoving
 			if hrp.Anchored then
-				hrp.CFrame = output
+				if (hrp.Position - cf.Position).Magnitude > 0.05 then hrp.CFrame = cf end
 			else
-				hrp.CFrame = output
-				hrp.AssemblyLinearVelocity = sess.moveVel
+				sess.sign = -sess.sign
+				hrp.CFrame = cf
+				hrp.AssemblyLinearVelocity = sess.moveVel + Vector3.new(0, sess.sign * 0.05, 0)
 				hrp.AssemblyAngularVelocity = Vector3.zero
 				if not S.anchorPart then unstick(hrp) end
 			end
 			local real = char:FindFirstChild("realHrp")
-			if real and real:IsA("BasePart") then real.CFrame = output end
-			updateLock(sess.lock, output, moving)
-			placeBody(output)
+			if real and real:IsA("BasePart") then real.CFrame = cf end
+			local stake = cfg.AnchorMode == "Adaptive" and sess.grounded and not moving and not S.escaping and not S.seating
+			updateLock(sess.lock, cf, moving, stake)
+			placeBody(cf)
 			sess.pinned = cf.Position
 		end
 		local function checkDrag()
@@ -41618,7 +41543,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 			return false
 		end
-
 		local function integrate(dt)
 			local input = moveInput(hum)
 			local moving = input.Magnitude > 0.05
@@ -41634,7 +41558,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				sess.moveVel = Vector3.zero
 				return false
 			end
-
 			local speed = math.max(hum.WalkSpeed, S.baseSpeed)
 			local horizontal = input * speed * cfg.EscapeSpeed
 			local hip = hipOffset(char, hrp, hum)
@@ -41660,7 +41583,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				nextPos = sess.safe.Position
 				sess.vy, sess.grounded = 0, true
 			end
-
 			local face = moving and input or nil
 			local camera = workspace.CurrentCamera
 			if camera and (camera.CFrame.Position - camera.Focus.Position).Magnitude < 1 then
@@ -41674,9 +41596,23 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			sess.moveVel = Vector3.new(horizontal.X, sess.grounded and 0 or sess.vy, horizontal.Z)
 			return true
 		end
-
 		local function updateAnchor(active, dragged)
-			if cfg.AnchorMode == "Off" then return end
+			if cfg.AnchorMode == "Off" then
+				updateLock(sess.lock, sess.target, true, false)
+				return
+			end
+			if cfg.AnchorMode == "Adaptive" then
+				if S.escaping or S.seating then
+					updateLock(sess.lock, nil, true, false)
+					if hrp.Anchored or S.anchorPart then unlock() end
+					return
+				end
+				local moving = active or moveInput(hum).Magnitude > 0.05 or hum.Jump or not sess.grounded
+				local stake = not moving
+				updateLock(sess.lock, sess.target, moving, stake)
+				if hrp.Anchored or S.anchorPart then unlock() end
+				return
+			end
 			local clock = os.clock()
 			if active or dragged or not sess.grounded or S.escaping or sess.owned == false
 				or clock < sess.sendUntil
@@ -41687,7 +41623,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 			if clock < sess.phaseUntil then return end
 			if cfg.AnchorMode == "Frame" then
-
 				S.anchorPart = hrp
 				hrp.Anchored = true
 				return
@@ -41701,26 +41636,27 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				sess.phaseUntil = clock + cfg.PulseOn
 			end
 		end
-
 		local function claimSelf(clock)
-			if not cfg.SelfOwner or clock < sess.nextClaim then return end
-			sess.nextClaim = clock + cfg.ClaimInterval
+			if not cfg.SelfOwner or clock < sess.nextClaim or clock < S.nextOwnerClaim then return end
+			S.nextOwnerClaim = clock + networkDelay(cfg.ClaimInterval, 0.85)
+			sess.nextClaim = S.nextOwnerClaim
 			local head = char:FindFirstChild("Head")
 			if head then fire("GrabEvents", "SetNetworkOwner", head, head.CFrame) end
 			fire("GrabEvents", "SetNetworkOwner", hrp, hrp.CFrame)
-
+			local taggedCount = 0
 			for tag in pairs(S.tags) do
 				local part = tag.Parent
 				if part and part ~= head and part ~= hrp and part:IsA("BasePart") and isExternal(tag) then
 					fire("GrabEvents", "SetNetworkOwner", part, part.CFrame)
+					taggedCount += 1
+					if taggedCount >= 1 then break end
 				end
 			end
 		end
-
 		local function sendDefense(clock, held)
 			local mode = cfg.AGType
 			if clock >= sess.nextRag then
-				sess.nextRag = clock + cfg.RagdollInterval
+				sess.nextRag = clock + networkDelay(cfg.RagdollInterval, 0.45)
 				if mode == "Normal" then
 					fire("CharacterEvents", "RagdollRemote", hrp, 0)
 				elseif mode == "Anti-Kill" then
@@ -41728,27 +41664,27 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 			if cfg.UseDestroyGrabLine and clock >= sess.nextLine then
-				sess.nextLine = clock + cfg.LineInterval
+				sess.nextLine = clock + networkDelay(cfg.LineInterval, 0.55)
+				local sent = false
 				for tag in pairs(S.tags) do
 					local part = tag.Parent
 					if part and part:IsA("BasePart") and isExternal(tag) then
 						fire("GrabEvents", "DestroyGrabLine", part)
+						sent = true
+						break
 					end
 				end
-				if held then fire("GrabEvents", "DestroyGrabLine", hrp) end
+				if held and not sent then fire("GrabEvents", "DestroyGrabLine", hrp) end
 			end
 		end
-
 		local function reclaim()
 			local clock = os.clock()
-			if hrp.Anchored or S.seating or clock - sess.releasedAt < 0.02 or clock < sess.nextReclaim then return end
-			sess.nextReclaim = clock + 0.12
+			if clock < sess.nextReclaim then return end
+			sess.nextReclaim = clock + 0.08
+			if hrp.Anchored or S.seating or clock - sess.releasedAt < 0.02 then return end
 			local owned = ownsPart(hrp)
 			if owned and sess.owned == false then
-				sess.sendUntil = clock + cfg.SendWindow
-				sess.recoverFrom = hrp.CFrame
-				sess.recoverStarted = clock
-				sess.recoverUntil = clock + 0.18
+				sess.sendUntil = os.clock() + cfg.SendWindow
 				unlock()
 				setSleep(hrp, false)
 				for _, part in ipairs(cache.parts) do
@@ -41762,7 +41698,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				sever()
 				pin()
 			elseif owned == false and sess.owned ~= false then
-
 				sess.burstUntil = os.clock() + cfg.BurstTime
 				S.nextStruggle = 0
 				struggle()
@@ -41771,7 +41706,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			end
 			sess.owned = owned
 		end
-
 		local function preStep(dt)
 			if invalid() then return finishSession(true) end
 			if S.seating then
@@ -41796,7 +41730,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			pin()
 			updateAnchor(active, dragged)
 		end
-
 		local function postStep()
 			if invalid() then return finishSession(true) end
 			local clock = os.clock()
@@ -41804,7 +41737,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			if not S.seating then dragged = checkDrag() end
 			if cfg.AnchorMode == "Frame" then unlock() else reclaim() end
 			if clock < sess.burstUntil then burst() end
-
 			local held = flag("IsHeld")
 			local _, fresh = scanTags()
 			if fresh and not held and sess.owned ~= false
@@ -41814,7 +41746,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 				fresh = false
 			end
-
 			local threat = held or fresh
 			if threat then sess.lastThreat = clock end
 			local quiet = clock - sess.lastThreat
@@ -41831,7 +41762,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				sess.nextEscape = clock + (S.tractor and cfg.ReseatInterval or 2)
 				task.spawn(toyEscape)
 			end
-
 			if clock >= sess.nextCache then
 				sess.nextCache = clock + 0.5
 				cache = collect(char)
@@ -41839,9 +41769,14 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 					sess.grounded = false
 				end
 			end
-
-			if not S.seating and clock >= sess.nextVisual then
-				sess.nextVisual = clock + 0.25
+			if not S.seating then
+				neutralize()
+				sever()
+				applyPosture()
+				if dragged then pin() end
+			end
+			if clock >= sess.nextVisual then
+				sess.nextVisual = clock + 0.15
 				for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
 					if track.Animation and track.Animation.AnimationId == "rbxassetid://7047322890" then
 						track:Stop()
@@ -41850,14 +41785,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
 				if scream then scream.Playing = false end
 			end
-
 			if cfg.NetworkSleep then
 				local still = clock >= sess.sendUntil and not dragged and not hum.Jump and moveInput(hum).Magnitude <= 0.05
 				sess.sleepFlip = still and (threat or sess.owned == false) and not sess.sleepFlip
 				setSleep(hrp, sess.sleepFlip)
 			end
 		end
-
 		local function guard(fn)
 			return function(...)
 				local ok, err = pcall(fn, ...)
@@ -41868,7 +41801,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				end
 			end
 		end
-
 		guard(function()
 			local original = S.snapStates or {}
 			for _, state in ipairs(STATES) do
@@ -41890,10 +41822,9 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			pin()
 			updateAnchor(moveInput(hum).Magnitude > 0.05 or hum.Jump, false)
 		end)()
-
 		if S.session ~= sess then return end
-
 		local lastTagHit = 0
+		local nextTagDestroy = 0
 		sess.onTag = guard(function()
 			local clock = os.clock()
 			if S.seating then return end
@@ -41902,7 +41833,10 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			setSleep(hrp, false)
 			sess.nextClaim = 0
 			claimSelf(clock)
-			if cfg.UseDestroyGrabLine then fire("GrabEvents", "DestroyGrabLine", hrp) end
+			if cfg.UseDestroyGrabLine and clock >= nextTagDestroy then
+				nextTagDestroy = clock + networkDelay(cfg.LineInterval, 0.55)
+				fire("GrabEvents", "DestroyGrabLine", hrp)
+			end
 			if clock - lastTagHit < cfg.PulseOn then
 				burst()
 				return
@@ -41910,14 +41844,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			lastTagHit = clock
 			unlock()
 			sess.phaseUntil = clock + cfg.PulseOff
-			S.nextStruggle = 0
 			struggle()
 			sess.nextClaim = 0
 			claimSelf(clock)
 			sess.owned = ownsPart(hrp)
 			pin()
 		end)
-
 		table.insert(sess.conns, UserInputService.JumpRequest:Connect(function()
 			sess.jumpQueued = true
 		end))
@@ -41925,22 +41857,20 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		table.insert(sess.conns, RunService.PostSimulation:Connect(guard(function()
 			if invalid() or S.seating then return end
 			if cfg.AnchorMode == "Frame" then unlock() end
-			checkDrag()
+			local dragged = checkDrag()
 			if cfg.AnchorMode ~= "Frame" then reclaim() end
+			if dragged then pin() end
 		end)))
 		table.insert(sess.conns, RunService.Heartbeat:Connect(guard(postStep)))
 	end
-
 	local function emptyOwner(v)
 		return v == nil or v == ""
 	end
-
 	local function touchTag(obj, changed)
 		local info = S.tags[obj]
 		if not info then return end
 		local value, previous = obj.Value, info.last
 		info.last = value
-
 		local flashed = changed and emptyOwner(value) and emptyOwner(previous)
 		if not flashed and not isExternal(obj) then return end
 		info.stale = false
@@ -41951,7 +41881,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			startSession()
 		end
 	end
-
 	local function watchTag(obj)
 		if S.tags[obj] or not (obj:IsA("StringValue") or obj:IsA("ObjectValue")) then return end
 		local info = { stale = false }
@@ -41961,7 +41890,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end)
 		touchTag(obj)
 	end
-
 	local function clearChar()
 		for _, connection in ipairs(S.charConns) do
 			connection:Disconnect()
@@ -41971,7 +41899,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			dropTag(obj)
 		end
 	end
-
 	local function bindChar(char)
 		clearChar()
 		S.cache, S.dirty, S.snap, S.snapStates, S.rays = nil, true, nil, nil, nil
@@ -41994,7 +41921,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			if obj.Name == "PartOwner" then watchTag(obj) end
 		end
 	end
-
 	local function sample()
 		if S.session or not S.on then return end
 		if S.anchorPart then releaseAnchor() end
@@ -42003,7 +41929,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			S.pending, S.last, S.memo = {}, nil, nil
 			return
 		end
-
 		local clock = os.clock()
 		local position = hrp.Position
 		local held = flag("IsHeld")
@@ -42024,15 +41949,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			startSession()
 			return
 		end
-
 		if moveInput(hum).Magnitude > 0.05 or hum.Jump then S.memo = nil end
-
 		if hum.PlatformStand or BAD_STATES[hum:GetState()] or hrp.AssemblyLinearVelocity.Magnitude > 90 then
 			S.pending, S.last = {}, position
 			S.unstableUntil = clock + 0.5
 			return
 		end
-
 		local limit = math.max(hum.WalkSpeed, 16) * cfg.SampleInterval * 2.5 + 5
 		if S.last and flat(position - S.last).Magnitude > limit then
 			S.pending = {}
@@ -42040,14 +41962,12 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end
 		S.last = position
 		if clock < S.unstableUntil then return end
-
 		if hum.WalkSpeed > 0 then S.baseSpeed = hum.WalkSpeed end
 		S.snapCount += 1
 		if S.snapCount >= 5 or not S.snap then
 			S.snapCount = 0
 			takeSnapshot(char, hrp, hum)
 		end
-
 		if hum.FloorMaterial ~= Enum.Material.Air and validCF(hrp.CFrame)
 			and not (flag("InPlot") and not flag("InOwnedPlot"))
 			and groundBelow(position, hipOffset(char, hrp, hum) + 0.8) then
@@ -42057,13 +41977,11 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			pushSlot(table.remove(S.pending, 1).cf)
 		end
 	end
-
 	local function watchHeld(value)
 		table.insert(S.idleConns, value:GetPropertyChangedSignal("Value"):Connect(function()
 			if value.Value == true then startSession() end
 		end))
 	end
-
 	local function disable()
 		featureState.AntiGrab11 = false
 		if not S.on then return end
@@ -42081,20 +41999,17 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		S.slots, S.pending, S.last, S.memo, S.snap = {}, {}, nil, nil, nil
 		sharedState.AntiGrab11Active = false
 	end
-
 	local function preArm()
 		if not cfg.PreArm then return end
 		task.delay(1.5, function()
 			if S.on and cfg.AGType == "Escapes Anything, but buggy" then toyEscape() end
 		end)
 	end
-
 	local function enable()
 		if S.on or S.dead then return end
 		S.on = true
 		featureState.AntiGrab11 = true
 		task.spawn(function() S.controls = getControls() end)
-
 		local held = localPlayer:FindFirstChild("IsHeld")
 		if held then
 			watchHeld(held)
@@ -42118,18 +42033,15 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			local ok, err = pcall(sample)
 			if not ok then warn("[AntiGrab] " .. tostring(err)) end
 		end))
-
 		bindChar(localPlayer.Character)
 		preArm()
 		if flag("IsHeld") then startSession() end
 	end
-
 	local function unload()
 		disable()
 		S.dead = true
 	end
 	_G.__AntiGrabV7_Unload = unload
-
 	api.AntiGrab11 = {
 		IsActive = function()
 			return S.session ~= nil
@@ -42143,16 +42055,14 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end,
 		Unload = unload,
 	}
-
 	Antis:AddToggle("AntiGrab11", {
 		Text = "Anti-grab",
 		Default = false,
-		Tooltip = "",
+		--Tooltip = "PartOwner/IsHeld 감지 시에만 동작. 끝나면 잡히기 전 상태로 복원.",
 		Callback = function(on)
 			if on then enable() else disable() end
 		end,
 	})
-
 	Antis:AddDropdown("AGTDropdown11", {
 		Values = MODES,
 		ValueImages = {
@@ -42173,9 +42083,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		end,
 	})
 end
-
 setupAntiGrab()
-	 
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
