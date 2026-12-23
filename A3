@@ -40622,10 +40622,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		
 
 
-	
-		
-	
-			 local function setupAntiGrab()
+local function setupAntiGrab()
 	if _G.__AntiGrabV7_Unload then pcall(_G.__AntiGrabV7_Unload) end
 	local featureState = type(featureState) == "table" and featureState or {}
 	local configValues = type(configValues) == "table" and configValues or {}
@@ -40771,7 +40768,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 	local function unstick(part)
 		if type(sethidden) ~= "function" then return end
 		pcall(sethidden, part, "NetworkIsSleeping", false)
-		pcall(sethidden, part, "PhysicsRepRootPart", nil)
 	end
 	local function isExternal(obj)
 		if obj:IsA("StringValue") then
@@ -40959,7 +40955,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 			snap[inst] = record
 		end
 		for _, p in ipairs(cache.parts) do
-			if p.Parent then keep(p, "CanCollide", "CustomPhysicalProperties", "Massless") end
+			if p.Parent then keep(p, "CanCollide", "CustomPhysicalProperties") end
 		end
 		for _, group in ipairs({ cache.sockets, cache.welds, cache.motors }) do
 			for _, joint in ipairs(group) do
@@ -41742,7 +41738,6 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 				setSleep(hrp, false)
 				for _, part in ipairs(cache.parts) do
 					if part.Parent then
-						if type(sethidden) == "function" then pcall(sethidden, part, "PhysicsRepRootPart", nil) end
 						part.AssemblyLinearVelocity = Vector3.zero
 						part.AssemblyAngularVelocity = Vector3.zero
 					end
@@ -42115,7 +42110,7 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 		Unload = unload,
 	}
 	Antis:AddToggle("AntiGrab11", {
-		Text = "Anti-grab",
+		Text = "Anti grab",
 		Default = false,
 		Tooltip = "",
 		Callback = function(on)
@@ -42143,6 +42138,8 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 	})
 end
 setupAntiGrab()
+
+
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
@@ -46184,6 +46181,7 @@ do
 	configValues2 = {
 		NKOffset2 = 15,
 		SeatlessKickSpeed2 = "Normal",
+		SeatlessKickSpeed2 = "Normal",
 		NKDelayMode2 = "Normal",
 		KickServerMethod2 = "Circle + Lag",
 		KickMode2 = "NormalSetOwner",
@@ -46558,7 +46556,9 @@ end
 	
 			
 		
-local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
+	
+				
+	local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, targetHum, myRoot, targetPos)
 	local blob, grabRE, dropRE, releaseRE = getActiveBlobmanRemotes2()
 	if not blob then
 		return false
@@ -46596,34 +46596,106 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	if configValues2.SeatlessKickSpeed2 == "Fast" then
 		local savedPos = v23.CFrame
 		local lockPos = savedPos * CFrame.new(0, configValues2.NKOffset2, 0)
-		local dragging = false
-		local grabStartTime = 0
 		local states = sharedState2.States2
-		if not states.BlobLastChar2 then
-			states.BlobLastChar2 = setmetatable({}, { __mode = "k" })
-		end
-		if not states.BlobPullSNOAt2 then
-			states.BlobPullSNOAt2 = setmetatable({}, { __mode = "k" })
-		end
-		local now = os.clock()
-		local isNewChar = states.BlobLastChar2[targetPlayer] ~= initChar
-		if isNewChar then
-			states.BlobLastChar2[targetPlayer] = initChar
-			states.BlobPullSNOAt2[targetPlayer] = 0
-		end
 		local GE = ReplicatedStorage:FindFirstChild("GrabEvents")
 
-		states.BlobSpamChar2 = v25
+		local function isAliveFast()
+			return not unloaded2
+				and targetPlayer.Parent
+				and targetPlayer.Character == initChar
+				and v23.Parent
+				and v24.Parent
+				and v24.Health > 0
+				and v25.Parent
+				and v26.Parent
+				and v27.Parent
+				and v27.Health > 0
+				and blob
+				and blob.Parent
+				and sharedState2.SelectedPlayers2[targetPlayer]
+				and featureState2.LoopApplyMethodT2
+				and sharedState2.TargetMethods2.Kick
+				and isSeatlessKickMode2()
+				and configValues2.SeatlessKickSpeed2 == "Fast"
+		end
+
+		local function fireBlobSpamFast()
+			if grabRE and dropRE and leftWeld and rightWeld then
+				for _ = 1, 1 do
+					pcall(function()
+						grabRE:FireServer(leftDetector, v26, leftWeld)
+						grabRE:FireServer(rightDetector, v26, rightWeld)
+						dropRE:FireServer(leftWeld, v26)
+						dropRE:FireServer(rightWeld, v26)
+					end)
+				end
+			end
+		end
+
+		states.BlobSpamChar2 = nil
 		pcall(function()
-			while not unloaded2 and targetPlayer.Parent and targetPlayer.Character == initChar and v23.Parent and v24.Parent and v24.Health > 0 and v25.Parent and v26.Parent and v27.Parent and v27.Health > 0 and blob and blob.Parent and sharedState2.SelectedPlayers2[targetPlayer] and featureState2.LoopApplyMethodT2 and sharedState2.TargetMethods2.Kick and isSeatlessKickMode2() and configValues2.SeatlessKickSpeed2 == "Fast" do
-				if not dragging and (now - (states.BlobPullSNOAt2[targetPlayer] or 0) >= 1.5) and (isNewChar or api2.GetMagnitude2(v23, v26) > 41) then
-					states.BlobPullSNOAt2[targetPlayer] = os.clock()
-					api2.SNO2(v26, 0.2)
+			while isAliveFast() do
+				local owned = api2.IsPartOwner2(v26) or api2.IsNetworkOwner2(v26)
+				if owned then
+					break
 				end
 
 				pcall(function()
 					v26.AssemblyLinearVelocity = Vector3.zero
 					v26.AssemblyAngularVelocity = Vector3.zero
+					v23.CFrame = v26.CFrame
+					v27.PlatformStand = true
+				end)
+
+				fireBlobSpamFast()
+
+				if GE then
+					pcall(function()
+						GE.SetNetworkOwner:FireServer(v26, v23.CFrame)
+					end)
+				end
+
+				RunService.Heartbeat:Wait()
+			end
+
+			if not isAliveFast() then
+				return
+			end
+
+			local snoStart = os.clock()
+			while isAliveFast() and (os.clock() - snoStart) < 0.2 do
+				lockPos = savedPos * CFrame.new(0, configValues2.NKOffset2, 0)
+				pcall(function()
+					v23.CFrame = savedPos
+					v26.AssemblyLinearVelocity = Vector3.zero
+					v26.AssemblyAngularVelocity = Vector3.zero
+					v26.CFrame = lockPos
+					v27.PlatformStand = true
+				end)
+
+				if GE then
+					pcall(function()
+						GE.SetNetworkOwner:FireServer(v26, lockPos)
+						GE.DestroyGrabLine:FireServer(v26)
+					end)
+				end
+
+				RunService.Heartbeat:Wait()
+			end
+
+			if not isAliveFast() then
+				return
+			end
+
+			states.BlobSpamChar2 = v25
+			while isAliveFast() do
+				lockPos = savedPos * CFrame.new(0, configValues2.NKOffset2, 0)
+				pcall(function()
+					v23.CFrame = savedPos
+					v26.AssemblyLinearVelocity = Vector3.zero
+					v26.AssemblyAngularVelocity = Vector3.zero
+					v26.CFrame = lockPos
+					v27.PlatformStand = true
 				end)
 
 				if featureState2.DeleteShurInBlobK2 then
@@ -46634,51 +46706,13 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 					task.spawn(api2.Ragdoll2, v25)
 				end
 
-				if grabRE and dropRE and leftWeld and rightWeld then
-					for _ = 1, 2 do
-						pcall(function()
-							grabRE:FireServer(leftDetector, v26, leftWeld)
-							grabRE:FireServer(rightDetector, v26, rightWeld)
-							dropRE:FireServer(leftWeld, v26)
-							dropRE:FireServer(rightWeld, v26)
-						end)
-					end
-				end
+				fireBlobSpamFast()
 
-				if not dragging then
-					for _ = 1, 2 do
-						pcall(function()
-							v23.CFrame = v26.CFrame
-						end)
-						if GE and featureState2.NetworkOwnerInKick2 then
-							pcall(function()
-								v27.PlatformStand = true
-								GE.SetNetworkOwner:FireServer(v26, v23.CFrame)
-							end)
-						end
-					end
-					if grabStartTime == 0 then
-						grabStartTime = tick()
-					end
-					if tick() - grabStartTime > 0.3 then
-						dragging = true
-						grabStartTime = 0
-					end
-				else
-					lockPos = savedPos * CFrame.new(0, configValues2.NKOffset2, 0)
-					for _ = 1, 2 do
-						pcall(function()
-							v23.CFrame = savedPos
-							v26.CFrame = lockPos
-							v27.PlatformStand = true
-						end)
-						if GE and featureState2.NetworkOwnerInKick2 then
-							pcall(function()
-								GE.SetNetworkOwner:FireServer(v26, lockPos)
-								GE.DestroyGrabLine:FireServer(v26)
-							end)
-						end
-					end
+				if featureState2.NetworkOwnerInKick2 and GE then
+					pcall(function()
+						GE.SetNetworkOwner:FireServer(v26, lockPos)
+						GE.DestroyGrabLine:FireServer(v26)
+					end)
 				end
 
 				RunService.Heartbeat:Wait()
@@ -46800,7 +46834,6 @@ local function runNormalBlobKickForTarget2(targetPlayer, targetChar, targetHRP, 
 	return false
 end
 
-	
 		
 	local function acquireOwnershipByMode2(targetPart, timeout, checkFn, spoofCf)
 		if not targetPart or not targetPart:IsA("BasePart") or not targetPart.Parent then
@@ -47453,7 +47486,7 @@ end
 		return cf + api2.GetCustomVelocity2(arg) * ping
 	end
 
-			api2.Grab2 = function(arg, arg2)
+				api2.Grab2 = function(arg, arg2)
 		local _, myRoot, myHum = api2.Char2()
 		if not myRoot or not myHum or myHum.Health == 0 or not arg or not arg.Parent or not arg:IsA("BasePart") then
 			return
@@ -47468,6 +47501,7 @@ end
 		end
 		remotes2.SetNetworkOwner:FireServer(arg, targetCf)
 	end
+
 
 
 
