@@ -42139,7 +42139,12 @@ local function setupAntiGrab()
 end
 setupAntiGrab()
 
-local function setupAntiGrab()
+	
+	
+		
+				
+
+		local function setupAntiGrab()
 	if _G.__AntiGrabV7_Unload then pcall(_G.__AntiGrabV7_Unload) end
 
 	local featureState = type(featureState) == "table" and featureState or {}
@@ -42163,11 +42168,11 @@ local function setupAntiGrab()
 		SlotSpacing = 4,
 		KeepRadius = 4,
 		MemoTime = 1.5,
-		ReleaseDelay = 1.0,   -- 끊어 치는 스팸 사이에는 잠금 유지
+		ReleaseDelay = 1.0,
 		LostWait = 3,
 		StaleTime = 1.5,
 		ReturnTime = 1.5,
-		StruggleCount = 6, -- 0.05초마다 (초당 120)
+		StruggleCount = 6,
 		StruggleInterval = 0.05,
 		PingLimit = 0.15,
 		PingCount = 3,
@@ -42179,35 +42184,32 @@ local function setupAntiGrab()
 		GhostInterval = 0.2,
 		GhostLinger = 0.6,
 		SelfOwner = true,
-		ClaimInterval = 0.05, -- 되찾기 요청 간격
-		SendWindow = 0.2,     -- 소유권을 되찾은 직후 위치 전송 시간 (앵커, 슬립 끔)
+		ClaimInterval = 0.05,
+		SendWindow = 0.2,
 		RagdollInterval = 0.1,
 		LineInterval = 0.12,
 		UseDestroyGrabLine = true,
 		PulseOn = 0.05,
 		PulseOff = 0.05,
-		AnchorMode = "Off",   -- 앵커는 위치 전송을 막아 PCLD 가 뒤처질 수 있음. "Frame"/"Pulse" 로 다시 켤 수 있음
-		NetworkSleep = true,  -- 소유권을 뺏긴 동안에만 NetworkIsSleeping 점멸 (내 위치 전송은 안 막음)
-		SyncTolerance = 4,    -- PCLD 가 몸에서 이만큼 넘게 벌어지면 "못 따라옴"
+		AnchorMode = "Off",
+		SyncTolerance = 4,
 		SyncWait = 2.5,
-		RangeEvade = true,    -- 잡히는 즉시 상대 사거리 밖으로 짧게 이동
-		EvadeDistance = 40,   -- 상대와 벌릴 거리 (재잡기 거리 약 33 보다 크게)
-		EvadeInterval = 0.25, -- 따라올 때 다시 피하는 최소 간격
-		EvadeMax = 120,       -- 원래 자리에서 이 이상은 안 감
-		EvadeReturn = true,   -- 상대가 원래 자리에서 멀면 끝난 뒤 복귀
-		Freeze = false,       -- [위험] 잡힌 동안 물리 패킷 전송을 막아 PCLD 를 세워 둠 (UI 토글)
-		FreezeMax = 1.5,      -- 한 번에 최대 정지 시간
-		FreezeGap = 0.4,      -- 그 뒤 PCLD 가 따라오게 풀어 두는 시간
-		FreezeRange = 30,     -- 정지한 곳에서 이만큼 멀어지면 즉시 해제       -- PCLD 가 붙을 때까지 세션을 더 유지하는 최대 시간
-		BurstTime = 0.25,     -- 잡힌 직후 Struggle 몰아치는 시간
-		MaxRate = 240,        -- 모든 리모트 합계 초당 상한 (PC)
-		MobileRate = 150,     -- 터치 기기 상한
+		PcldHold = true,
+		HoldMax = 2,
+		HoldGap = 0.4,
+		HoldRange = 30,
+		HoldLinger = 0.35,
+		BurstStruggle = 41,
+		MaxReturn = 40,
+		BurstTime = 0.25,
+		MaxRate = 240,
+		MobileRate = 150,
 		MobileStruggle = 4,
-		StakeRange = 3,       -- 이 거리 안 + 정지일 때 3점 말뚝을 고정 장치에 덧댐
+		StakeRange = 3,
 		AnchorRange = 0.5,
-		KeepToy = true,       -- Escapes 모드: 스팸이 끝날 때까지 트랙터를 두고 다시 앉기
+		KeepToy = true,
 		ReseatInterval = 0.6,
-		PreArm = false,       -- [실험] Escapes 모드: 잡히기 전에 미리 한 번 앉아 둠    -- 원위치에서 이 거리 안일 때만 잠금
+		PreArm = false,
 		DragTolerance = 3,
 		VoidFloorY = -80,
 	}
@@ -42238,7 +42240,7 @@ local function setupAntiGrab()
 	local S = {
 		on = false, dead = false, session = nil, controls = nil,
 		slots = {}, pending = {}, last = nil, memo = nil, unstableUntil = 0, errorUntil = 0,
-		tags = {}, lastTag = 0, pcld = nil, pcldBase = 0, pcldCandidate = nil, pcldHits = 0, idleConns = {}, charConns = {}, returnConn = nil,
+		tags = {}, lastTag = 0, pcld = nil, pcldBase = 0, pcldCandidate = nil, pcldOffset = 0, holdPart = nil, holdToken = 0, nextBurst = 0, probeTime = 0, pcldMoved = 0, idleConns = {}, charConns = {}, returnConn = nil,
 		snap = nil, snapStates = nil, snapCount = 0, knownForces = {},
 		cache = nil, dirty = true,
 		anchorToken = 0, anchorPart = nil, returnLock = nil,
@@ -42284,7 +42286,6 @@ local function setupAntiGrab()
 	local function fire(folderName, name, ...)
 		local remote = getRemote(folderName, name)
 		if not remote then return end
-		-- 전송 예산: 상대 스팸이 아무리 빨라도 내 전송은 상한을 안 넘음
 		local now = os.clock()
 		if now >= (S.pingCheck or 0) then
 			S.pingCheck = now + 0.5
@@ -42310,6 +42311,17 @@ local function setupAntiGrab()
 		local count = S.highPing and cfg.PingCount or (isMobile() and cfg.MobileStruggle or cfg.StruggleCount)
 		for _ = 1, count do
 			fire("CharacterEvents", "Struggle", localPlayer)
+		end
+	end
+
+	local function burst()
+		local now = os.clock()
+		if now < S.nextBurst then return end
+		S.nextBurst = now + 0.5
+		local remote = getRemote("CharacterEvents", "Struggle")
+		if not remote then return end
+		for _ = 1, cfg.BurstStruggle do
+			pcall(function() remote:FireServer(localPlayer) end)
 		end
 	end
 
@@ -42428,7 +42440,9 @@ local function setupAntiGrab()
 		end
 		for i = #S.slots, 1, -1 do
 			local cf = S.slots[i].cf
-			if groundBelow(cf.Position, hip + 1) then return cf, true end
+			if (cf.Position - here.Position).Magnitude <= cfg.MaxReturn and groundBelow(cf.Position, hip + 1) then
+				return cf, true
+			end
 		end
 		if validCF(here) then
 			local hit = groundBelow(here.Position, 1000)
@@ -42613,8 +42627,6 @@ local function setupAntiGrab()
 		table.clear(lock.objects)
 	end
 
-	-- 3점 말뚝: 몸의 세 점을 월드(Terrain)의 고정점에 BallSocket 으로 묶는다.
-	-- 일직선이 아닌 세 점이라 위치와 회전이 다 잠기고, HRP 는 Anchored 가 아니다.
 	local PINS = { Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0), Vector3.new(0, 1.5, 0) }
 
 	local function buildLock(hrp)
@@ -42762,7 +42774,6 @@ local function setupAntiGrab()
 		end
 	end
 
-	-- 내가 붙잡아 둔 트랙터에 앉은 것은 "진짜 착석"으로 치지 않음
 	local function realSeat(hum)
 		local seat = hum.SeatPart
 		if seat and S.tractor and seat:IsDescendantOf(S.tractor) then return nil end
@@ -42809,18 +42820,83 @@ local function setupAntiGrab()
 	end
 
 	local function setSleep(part, value)
-		if type(sethidden) == "function" and part.Parent then
+		if type(sethidden) == "function" and part and part.Parent then
 			pcall(sethidden, part, "NetworkIsSleeping", value)
 		end
+	end
+
+	local function freezeSupported()
+		return type(raknet) == "table" and type(raknet.add_send_hook) == "function"
+			and type(raknet.remove_send_hook) == "function"
+	end
+
+	local function freezeStop()
+		local hook = S.holdHook
+		if not hook then return end
+		S.holdHook = nil
+		pcall(raknet.remove_send_hook, hook)
+	end
+
+	local function freezeStart()
+		if not freezeSupported() then return false end
+		local hook
+		hook = function(packet)
+			if S.holdHook == hook and os.clock() < S.holdUntil and packet.PacketId == 0x1B then
+				pcall(function() packet:Block() end)
+			end
+		end
+		S.holdHook = hook
+		if not pcall(raknet.add_send_hook, hook) then
+			S.holdHook = nil
+			return false
+		end
+		return true
+	end
+
+	local function holdRelease()
+		local part = S.holdPart
+		if not part then return end
+		S.holdPart = nil
+		S.holdToken += 1
+		S.holdNext = os.clock() + cfg.HoldGap
+		freezeStop()
+		setSleep(part, false)
+		if type(sethidden) == "function" and part.Parent then
+			pcall(sethidden, part, "PhysicsRepRootPart", nil)
+		end
+	end
+
+	local function holdUpdate(wanted, hrp)
+		local now = os.clock()
+		if S.holdPart then
+			if not wanted or not cfg.PcldHold or S.holdPart ~= hrp or now >= S.holdUntil
+				or (hrp.Position - S.holdAt).Magnitude > cfg.HoldRange then
+				holdRelease()
+			elseif not S.holdHook then
+				setSleep(hrp, true)
+			end
+			return
+		end
+		if not (wanted and cfg.PcldHold) or now < (S.holdNext or 0) then return end
+		if type(sethidden) ~= "function" and not freezeSupported() then return end
+		S.holdPart, S.holdAt, S.holdUntil = hrp, hrp.Position, now + cfg.HoldMax
+		S.holdToken += 1
+		local token = S.holdToken
+		if not freezeStart() then setSleep(hrp, true) end
+		task.delay(cfg.HoldMax + 0.3, function()
+			if S.holdToken == token then holdRelease() end
+		end)
 	end
 
 	local function validPcld(part)
 		return part ~= nil and part.Parent == workspace and part.Position.Magnitude > 1
 	end
 
-	-- 평소(안 잡힌 상태)에 내 몸에 계속 붙어 다니는 PCLD 를 내 것으로 기억
 	local function learnPcld(hrp)
-		if validPcld(S.pcld) and (S.pcld.Position - hrp.Position).Magnitude <= cfg.SyncTolerance + 4 then return end
+		if S.pcld then
+			if S.pcld.Parent == workspace then return end
+			S.pcld = nil
+		end
 		local best, bestDistance = nil, 6
 		for _, child in ipairs(workspace:GetChildren()) do
 			if child.Name == "PlayerCharacterLocationDetector" and child:IsA("BasePart") then
@@ -42828,79 +42904,20 @@ local function setupAntiGrab()
 				if distance < bestDistance then best, bestDistance = child, distance end
 			end
 		end
-		if best and best == S.pcldCandidate then
-			S.pcldHits += 1
-			if S.pcldHits >= 5 then S.pcld, S.pcldBase = best, bestDistance end
-		else
-			S.pcldCandidate, S.pcldHits = best, 0
+		if best ~= S.pcldCandidate then
+			S.pcldCandidate = best
+			if best then S.candidateMine, S.candidatePcld = hrp.Position, best.Position end
+		elseif best and (hrp.Position - S.candidateMine).Magnitude >= 10
+			and (best.Position - S.candidatePcld).Magnitude >= 8 then
+			S.pcld = best
+			S.pcldBase = math.min(bestDistance, 3)
+			S.pcldOffset = math.clamp(best.Position.Y - hrp.Position.Y, -3, 3)
 		end
 	end
 
 	local function pcldBehind(hrp)
 		if not validPcld(S.pcld) then return false end
 		return (S.pcld.Position - hrp.Position).Magnitude - (S.pcldBase or 0) > cfg.SyncTolerance
-	end
-
-	-- PCLD 정지: 실행기의 raknet 전송 훅으로 물리 패킷(0x1B)만 잠깐 막음
-	local function freezeSupported()
-		return type(raknet) == "table" and type(raknet.add_send_hook) == "function"
-			and type(raknet.remove_send_hook) == "function"
-	end
-
-	local function freezeStop()
-		local hook = S.freezeHook
-		if not hook then return end
-		S.freezeHook = nil
-		S.freezeNext = os.clock() + cfg.FreezeGap
-		pcall(raknet.remove_send_hook, hook)
-	end
-
-	local function freezeUpdate(wanted, hrp)
-		if S.freezeHook then
-			if not wanted or not cfg.Freeze or os.clock() >= S.freezeUntil
-				or (hrp.Position - S.freezeAt).Magnitude > cfg.FreezeRange then
-				freezeStop()
-			end
-			return
-		end
-		if not (wanted and cfg.Freeze and freezeSupported()) or os.clock() < (S.freezeNext or 0) then return end
-		local hook = function(packet)
-			-- 해제에 실패해도 시간이 지나면 저절로 통과
-			if S.freezeHook and os.clock() < S.freezeUntil and packet.PacketId == 0x1B then
-				pcall(function() packet:Block() end)
-			end
-		end
-		S.freezeUntil, S.freezeAt, S.freezeHook = os.clock() + cfg.FreezeMax, hrp.Position, hook
-		if not pcall(raknet.add_send_hook, hook) then S.freezeHook = nil end
-	end
-
-	local function playerRoot(player)
-		local character = player and player ~= localPlayer and player.Character
-		return character and character:FindFirstChild("HumanoidRootPart")
-	end
-
-	-- 태그 값에서 상대를 찾고, 이미 지워졌으면 기억해 둔 상대 / 가장 가까운 플레이어
-	local function findAttacker(position)
-		for obj in pairs(S.tags) do
-			if isExternal(obj) then
-				local value = obj.Value
-				local player = value
-				if type(value) == "string" then player = Players:FindFirstChild(value) end
-				if playerRoot(player) then
-					S.attacker = player
-					return playerRoot(player)
-				end
-			end
-		end
-		if playerRoot(S.attacker) then return playerRoot(S.attacker) end
-		local best, bestDistance = nil, cfg.EvadeDistance
-		for _, player in ipairs(Players:GetPlayers()) do
-			local root = playerRoot(player)
-			if root and (root.Position - position).Magnitude < bestDistance then
-				best, bestDistance = root, (root.Position - position).Magnitude
-			end
-		end
-		return best
 	end
 
 	local startSession
@@ -42953,7 +42970,7 @@ local function setupAntiGrab()
 		end
 		table.clear(sess.conns)
 		pcall(function() RunService:UnbindFromRenderStep("_AG_RenderPin") end)
-		freezeStop()
+		holdRelease()
 		releaseAnchor()
 		setSleep(sess.hrp, false)
 		destroyLock(sess.lock)
@@ -42965,14 +42982,6 @@ local function setupAntiGrab()
 		end)
 
 		local char, hrp, hum = sess.char, sess.hrp, sess.hum
-		-- 피해 있었던 경우: 상대가 원래 자리에서 멀어졌고 내가 걷지 않았으면 복귀 지점을 원래 자리로
-		if sess.evaded and not sess.walked and cfg.EvadeReturn then
-			local root = playerRoot(S.attacker)
-			if not root or flat(root.Position - sess.safe.Position).Magnitude > cfg.EvadeDistance then
-				sess.target = sess.safe
-				sess.grounded = true
-			end
-		end
 		if not cfg.PreArm then
 			if hum.Parent and hum.SeatPart and not realSeat(hum) then hum.Sit = false end
 			dropTractor()
@@ -43045,6 +43054,7 @@ local function setupAntiGrab()
 
 		stopReturn()
 		struggle()
+		burst()
 
 		local safe, grounded = pickSafe(char, hrp, hum)
 		local look = flat(safe.LookVector)
@@ -43063,7 +43073,7 @@ local function setupAntiGrab()
 			owned = ownsPart(hrp), lastThreat = now, lastDrag = 0,
 			phaseUntil = 0, releasedAt = 0, nextClaim = 0,
 			ghosts = {}, ghosted = {}, ghostCount = 0, nextGhost = 0,
-			nextRag = 0, nextLine = 0, nextEscape = now, burstUntil = now + cfg.BurstTime, sendUntil = 0, sleepFlip = false, nextCache = now + 0.5,
+			nextRag = 0, nextLine = 0, nextEscape = now, burstUntil = now + cfg.BurstTime, sendUntil = 0, nextCache = now + 0.5,
 			journal = journal, states = {}, conns = {},
 		}
 		S.session = sess
@@ -43198,32 +43208,6 @@ local function setupAntiGrab()
 			end
 		end
 
-		local function evade()
-			if not cfg.RangeEvade or S.seating or S.escaping then return end
-			local clock = os.clock()
-			if clock < (sess.nextEvade or 0) then return end
-			local root = findAttacker(sess.target.Position)
-			if not root then return end
-			local from, here = root.Position, sess.target.Position
-			local away = flat(here - from)
-			if away.Magnitude >= cfg.EvadeDistance - 1 then return end
-			local direction = away.Magnitude > 0.5 and away.Unit or Vector3.new(0, 0, 1)
-			local hip = hipOffset(char, hrp, hum)
-			for _, angle in ipairs({ 0, 45, -45, 90, -90, 135, -135, 180 }) do
-				local c, n = math.cos(math.rad(angle)), math.sin(math.rad(angle))
-				local turned = Vector3.new(direction.X * c - direction.Z * n, 0, direction.X * n + direction.Z * c)
-				local spot = Vector3.new(from.X, here.Y, from.Z) + turned * cfg.EvadeDistance
-				local hit = groundBelow(spot + Vector3.new(0, 10, 0), 40)
-				if hit and flat(spot - sess.safe.Position).Magnitude <= cfg.EvadeMax then
-					sess.nextEvade = clock + cfg.EvadeInterval
-					local position = Vector3.new(spot.X, hit.Position.Y + hip, spot.Z)
-					sess.target = CFrame.new(position) * (sess.target - sess.target.Position)
-					sess.grounded, sess.vy, sess.pinned, sess.evaded = true, 0, nil, true
-					return
-				end
-			end
-		end
-
 		local function pin()
 			local cf = sess.target
 			local moving = sess.moveVel.Magnitude > 0.01
@@ -43235,7 +43219,7 @@ local function setupAntiGrab()
 					hrp.CFrame = cf
 					hrp.AssemblyLinearVelocity = sess.moveVel + Vector3.new(0, sess.sign * 0.05, 0)
 					hrp.AssemblyAngularVelocity = Vector3.zero
-					if not S.anchorPart then unstick(hrp) end
+					if not S.anchorPart and not S.holdPart then setSleep(hrp, false) end
 				end
 				local real = char:FindFirstChild("realHrp")
 				if real and real:IsA("BasePart") then real.CFrame = cf end
@@ -43264,7 +43248,6 @@ local function setupAntiGrab()
 				sess.grounded = false
 				S.lastJump = clock
 			end
-			if moving then sess.walked = true end
 			if not moving and sess.grounded then
 				sess.moveVel = Vector3.zero
 				return false
@@ -43317,12 +43300,11 @@ local function setupAntiGrab()
 				or clock < sess.sendUntil
 				or (hrp.Position - sess.target.Position).Magnitude > cfg.AnchorRange then
 				unlock()
-				sess.phaseUntil = clock + cfg.PulseOff -- 풀린 상태로 위치를 먼저 전송
+				sess.phaseUntil = clock + cfg.PulseOff
 				return
 			end
 			if clock < sess.phaseUntil then return end
 			if cfg.AnchorMode == "Frame" then
-				-- 여기(PreSimulation)서 걸고 PostSimulation 에서 바로 푼다
 				S.anchorPart = hrp
 				hrp.Anchored = true
 				return
@@ -43343,7 +43325,6 @@ local function setupAntiGrab()
 			local head = char:FindFirstChild("Head")
 			if head then fire("GrabEvents", "SetNetworkOwner", head, head.CFrame) end
 			fire("GrabEvents", "SetNetworkOwner", hrp, hrp.CFrame)
-			-- 팔다리 등 다른 부위에 태그가 붙는 경우도 되찾기
 			for tag in pairs(S.tags) do
 				local part = tag.Parent
 				if part and part ~= head and part ~= hrp and part:IsA("BasePart") and isExternal(tag) then
@@ -43380,7 +43361,6 @@ local function setupAntiGrab()
 			if owned and sess.owned == false then
 				sess.sendUntil = os.clock() + cfg.SendWindow
 				unlock()
-				setSleep(hrp, false)
 				for _, part in ipairs(cache.parts) do
 					if part.Parent then
 						if type(sethidden) == "function" then pcall(sethidden, part, "PhysicsRepRootPart", nil) end
@@ -43388,11 +43368,10 @@ local function setupAntiGrab()
 						part.AssemblyAngularVelocity = Vector3.zero
 					end
 				end
-				unstick(hrp)
+				if not S.holdPart then unstick(hrp) end
 				sever()
 				pin()
 			elseif owned == false and sess.owned ~= false then
-				-- 태그 변화 없이 소유권만 뺏긴 경우
 				sess.burstUntil = os.clock() + cfg.BurstTime
 				S.nextStruggle = 0
 				struggle()
@@ -43411,7 +43390,7 @@ local function setupAntiGrab()
 			end
 			if cfg.AnchorMode == "Frame" then
 				unlock()
-				reclaim() -- 앵커가 풀린 지 한 프레임 지난 지금 소유권 확인
+				reclaim()
 			end
 			if sess.owned == false or os.clock() < sess.burstUntil then claimSelf(os.clock()) end
 			local dragged = checkDrag()
@@ -43445,12 +43424,10 @@ local function setupAntiGrab()
 
 			local threat = held or fresh
 			if threat then sess.lastThreat = clock end
-			-- 소유권을 뺏긴 동안은 서버 위치가 상대를 따르므로 막아도 소용없음
-			freezeUpdate(clock - sess.lastThreat < cfg.FreezeGap and sess.owned ~= false and not S.seating, hrp)
+			holdUpdate(clock - sess.lastThreat < cfg.HoldLinger and sess.owned ~= false and not S.seating, hrp)
 			local quiet = clock - sess.lastThreat
-			local behind = not S.freezeHook and sess.owned ~= false and pcldBehind(hrp)
+			local behind = not S.holdPart and sess.owned ~= false and pcldBehind(hrp)
 			if behind then
-				-- PCLD 가 따라오도록 앵커/슬립을 끄고 복제 기준을 되돌림
 				sess.sendUntil = clock + cfg.SendWindow
 				unlock()
 				if type(sethidden) == "function" and clock >= (sess.nextResync or 0) then
@@ -43470,7 +43447,6 @@ local function setupAntiGrab()
 				claimSelf(clock)
 			end
 			if threat then
-				evade()
 				sendDefense(clock, held)
 			end
 			local danger = threat or sess.owned == false
@@ -43502,18 +43478,13 @@ local function setupAntiGrab()
 			local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
 			if scream then scream.Playing = false end
 
-			if cfg.NetworkSleep then
-				local still = clock >= sess.sendUntil and not dragged and not hum.Jump and moveInput(hum).Magnitude <= 0.05
-				sess.sleepFlip = still and sess.owned == false and not sess.sleepFlip or false
-				setSleep(hrp, sess.sleepFlip)
-			end
 		end
 
 		local function guard(fn)
 			return function(...)
 				local ok, err = pcall(fn, ...)
 				if not ok then
-					warn("[AntiGrab] " .. tostring(err))
+					S.lastError = tostring(err)
 					S.errorUntil = os.clock() + 1
 					finishSession(false)
 				end
@@ -43540,8 +43511,7 @@ local function setupAntiGrab()
 			claimSelf(now)
 			pin()
 			updateAnchor(moveInput(hum).Magnitude > 0.05 or hum.Jump, false)
-			evade()
-			pin()
+			holdUpdate(sess.owned ~= false and not S.seating, hrp)
 		end)()
 
 		if S.session ~= sess then return end
@@ -43552,13 +43522,12 @@ local function setupAntiGrab()
 			if S.seating then return end
 			sess.burstUntil = clock + cfg.BurstTime
 			sess.lastThreat = clock
-			if clock - lastTagHit < cfg.PulseOn then return end -- 태그 스팸에 전송이 따라 늘지 않게
-			setSleep(hrp, false)
+			if clock - lastTagHit < cfg.PulseOn then return end
 			if cfg.UseDestroyGrabLine then fire("GrabEvents", "DestroyGrabLine", hrp) end
 			lastTagHit = clock
-			freezeUpdate(sess.owned ~= false, hrp)
+			holdUpdate(sess.owned ~= false, hrp)
 			unlock()
-			evade()
+			burst()
 			sess.phaseUntil = clock + cfg.PulseOff
 			S.nextStruggle = 0
 			struggle()
@@ -43568,7 +43537,6 @@ local function setupAntiGrab()
 			pin()
 		end)
 
-		-- 화면에 그리기 직전에도 고정: 상대가 끄는 모습이 내 화면/조작에 안 나타남
 		local renderPin = guard(function()
 			if S.session ~= sess or S.seating or invalid() then return end
 			local cf = sess.target
@@ -43604,7 +43572,6 @@ local function setupAntiGrab()
 		if not info then return end
 		local value, previous = obj.Value, info.last
 		info.last = value
-		-- 잡자마자 끊으면 읽을 때 이미 비어 있음: 변화는 왔는데 전후가 다 빈 값이면 잡힌 것
 		local flashed = changed and emptyOwner(value) and emptyOwner(previous)
 		if not flashed and not isExternal(obj) then return end
 		info.stale = false
@@ -43659,6 +43626,72 @@ local function setupAntiGrab()
 		end
 	end
 
+	local function watchSync()
+		local char, hrp, hum = getChar()
+		if not char or hum.Health <= 0 or realSeat(hum) then
+			S.stuckSince, S.driftSince = nil, nil
+			return
+		end
+		if not S.session then learnPcld(hrp) end
+		if not validPcld(S.pcld) or S.holdPart or S.seating then
+			S.stuckSince = nil
+			return
+		end
+		local now = os.clock()
+		if now - S.probeTime >= 0.5 then
+			S.pcldMoved = S.probeAt and (S.pcld.Position - S.probeAt).Magnitude or 0
+			S.probeAt, S.probeTime = S.pcld.Position, now
+		end
+		if not pcldBehind(hrp) then
+			S.stuckSince, S.driftSince = nil, nil
+			return
+		end
+		S.stuckSince = S.stuckSince or now
+		local stuck = now - S.stuckSince
+		if stuck < 0.8 then return end
+		if stuck >= 10 and not S.session and not flag("IsHeld") then
+			S.pcld, S.stuckSince = nil, nil
+			return
+		end
+		if now >= (S.nextWake or 0) then
+			S.nextWake = now + 0.1
+			releaseAnchor()
+			hrp.Anchored = false
+			setSleep(hrp, false)
+			if type(sethidden) == "function" then
+				for _, part in ipairs(char:GetDescendants()) do
+					if part:IsA("BasePart") then pcall(sethidden, part, "PhysicsRepRootPart", nil) end
+				end
+			end
+			S.wakeSign = -(S.wakeSign or 1)
+			hrp.AssemblyLinearVelocity += Vector3.new(0, S.wakeSign * 1.5, 0)
+		end
+		if stuck >= 1 and now >= (S.nextSync or 0) then
+			S.nextSync = now + 0.25
+			struggle()
+			local head = char:FindFirstChild("Head")
+			if head then fire("GrabEvents", "SetNetworkOwner", head, head.CFrame) end
+			fire("GrabEvents", "SetNetworkOwner", hrp, hrp.CFrame)
+			fire("GrabEvents", "DestroyGrabLine", hrp)
+		end
+		if stuck >= 2 and now >= (S.nextRagSync or 0) then
+			S.nextRagSync = now + 2
+			fire("CharacterEvents", "RagdollRemote", hrp, 0.1)
+		end
+		if stuck >= 3.5 and now >= (S.nextSnap or 0) and not S.session and S.pcldMoved <= 2
+			and moveInput(hum).Magnitude <= 0.05 then
+			S.nextSnap = now + 3
+			local hip = hipOffset(char, hrp, hum)
+			local server = S.pcld.Position - Vector3.new(0, S.pcldOffset, 0)
+			local hit = groundBelow(server, hip + 8)
+			if hit then
+				hrp.CFrame = CFrame.new(server.X, hit.Position.Y + hip, server.Z) * hrp.CFrame.Rotation
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				hrp.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end
+
 	local function sample()
 		if S.session or not S.on then return end
 		if S.anchorPart then releaseAnchor() end
@@ -43668,7 +43701,6 @@ local function setupAntiGrab()
 			return
 		end
 
-		learnPcld(hrp)
 		local clock = os.clock()
 		local position = hrp.Position
 		local held = flag("IsHeld")
@@ -43713,6 +43745,11 @@ local function setupAntiGrab()
 			takeSnapshot(char, hrp, hum)
 		end
 
+		if validPcld(S.pcld) and (S.pcld.Position - hrp.Position).Magnitude - (S.pcldBase or 0) > 10 then
+			S.pending = {}
+			return
+		end
+
 		if hum.FloorMaterial ~= Enum.Material.Air and validCF(hrp.CFrame)
 			and not (flag("InPlot") and not flag("InOwnedPlot"))
 			and groundBelow(position, hipOffset(char, hrp, hum) + 0.8) then
@@ -43733,6 +43770,7 @@ local function setupAntiGrab()
 		featureState.AntiGrab11 = false
 		if not S.on then return end
 		finishSession(false)
+		holdRelease()
 		S.on = false
 		stopReturn()
 		releaseAnchor()
@@ -43772,9 +43810,13 @@ local function setupAntiGrab()
 			finishSession(false)
 			stopReturn()
 			dropTractor()
-			S.pcld, S.pcldCandidate, S.attacker = nil, nil, nil
+			holdRelease()
+			S.pcld, S.pcldCandidate, S.probeAt, S.stuckSince, S.driftSince = nil, nil, nil, nil, nil
 			bindChar(char)
 			preArm()
+		end))
+		table.insert(S.idleConns, RunService.Heartbeat:Connect(function()
+			pcall(watchSync)
 		end))
 		local elapsed = 0
 		table.insert(S.idleConns, RunService.Heartbeat:Connect(function(dt)
@@ -43782,7 +43824,7 @@ local function setupAntiGrab()
 			if elapsed < cfg.SampleInterval then return end
 			elapsed = 0
 			local ok, err = pcall(sample)
-			if not ok then warn("[AntiGrab] " .. tostring(err)) end
+			if not ok then S.lastError = tostring(err) end
 		end))
 
 		bindChar(localPlayer.Character)
@@ -43819,23 +43861,13 @@ local function setupAntiGrab()
 		end,
 	})
 
-	Antis:AddToggle("AntiGrabEvade", {
-		Text = "Grab Range Evade",
-		Default = cfg.RangeEvade,
-		Tooltip = "잡히면 상대 사거리 밖으로 짧게 이동",
-		Callback = function(on) cfg.RangeEvade = on end,
-	})
-
 	Antis:AddToggle("AntiGrabFreeze", {
-		Text = "PCLD Freeze (risky)",
-		Default = false,
-		Tooltip = "잡힌 동안 PCLD 를 잠깐 세움. raknet 지원 실행기 전용, 튕김/밴 위험",
+		Text = "PCLD Freeze",
+		Default = cfg.PcldHold,
+		Tooltip = "잡힌 동안 PCLD 를 최대 2초 세워 두고 다시 따라오게 함",
 		Callback = function(on)
-			if on and not freezeSupported() then
-				warn("[AntiGrab] 이 실행기는 raknet 훅을 지원하지 않아 PCLD Freeze 가 동작하지 않습니다")
-			end
-			cfg.Freeze = on
-			if not on then freezeStop() end
+			cfg.PcldHold = on
+			if not on then holdRelease() end
 		end,
 	})
 
@@ -43861,6 +43893,7 @@ local function setupAntiGrab()
 end
 
 setupAntiGrab()
+
 
 	
 		  
