@@ -41942,9 +41942,9 @@ Antis:AddToggle("AntiKill", {
 			end
 
 			Antis:AddToggle("SeatlessGucci", {
-				Text = "[Seatless] Gucci",
+				Text = "[nomral] Gucci",
 				Default = false,
-				Tooltip = "Separate Seatless Gucci with anti-DestroyGucci seat cycling: isolates dedicated CreatureBlobman remotely, strips prompt/collision, applies Gucci Seated loop via replicatesignal or TP+Sit, and immediately destroys/respawns the toy if another player occupies the seat.",
+				Tooltip = "The most ordinary Gucci method using Blobman.",
 				Callback = function(state)
 					if state then
 						_sgStart()
@@ -41954,7 +41954,7 @@ Antis:AddToggle("AntiKill", {
 				end,
 			})
 		end
-Antis:AddDivider("Anti-Blob & Blobkill")
+Antis:AddDivider("Anti Blob & Blob kill")
 
 do
 local Players = game:GetService("Players")
@@ -42196,7 +42196,7 @@ Antis:AddToggle("AntiBlobma1n", {
 end
 
 Antis:AddToggle("AntiBlobKillToggle", {
-    Text = "Anti-Blobkill (Ragdoll)",
+    Text = "Anti Blobkill (Ragdoll)",
     Default = false,
     Tooltip = "Blocks Blobman kills and grabs using ragdoll physics instead of position locking, which may occasionally launch your character.",
     Callback = function(Value)
@@ -42254,7 +42254,7 @@ do
     end
 
     Antis:AddToggle("AntiBlobKill", {
-        Text = "Anti-Blobkill (Lock)",
+        Text = "Anti Blobkill (Lock)",
         Default = false,
         Tooltip = "Locks your character to prevent Blobman kills, though you cannot sit in seats while enabled.",
         Callback = function(Value)
@@ -42305,7 +42305,7 @@ local SetNetworkOwner = ReplicatedStorage:FindFirstChild("GrabEvents") and Repli
 local connection = nil
 
 Antis:AddToggle("AntiBLobAura", {
-    Text = "Anti-Blob Aura",
+    Text = "Anti Blob Aura",
     Default = false,
     Tooltip = "Ejects nearby players from their Blobman seats.",
     Callback = function(enabled)
@@ -42347,7 +42347,7 @@ Antis:AddToggle("AntiBLobAura", {
 end
 Antis:AddDivider("Anti-Owner & Network")
 		Antis:AddToggle("AntiInputLag", {
-			Text = "Anti-Network Ownership",
+			Text = "Anti Network Ownership",
 			Default = false,
 			Tooltip = "Helps protect against blob-kills and network hijacking; prevents others from tracking you.",
 			Callback = function(arg)
@@ -42462,7 +42462,7 @@ end
     local connection = nil
 
     Antis:AddToggle("AntiOwner", {
-        Text = "Anti-Owner",
+        Text = "Anti Owner",
         Default = false,
         Tooltip = "Disrupts ownership attacks by repeatedly spawning and deleting hamburgers (fixed spawn).",
         Callback = function(enabled)
@@ -42707,7 +42707,7 @@ Antis:AddToggle("AntiExplosion", {
     local localPlayer = Players.LocalPlayer
 
     Antis:AddToggle("AntiexeV", {
-        Text = "Anti-Bomb (Visual)",
+        Text = "Anti Bomb (Visual)",
         Default = false,
         Tooltip = "Hides explosion visual effects while keeping knockback and physics impact.",
         Callback = function(Value)
@@ -42738,7 +42738,7 @@ end
 		})
 
 		Antis:AddToggle("AntiVoid", {
-			Text = "Anti-void",
+			Text = "Anti void",
 			Default = false,
 			Tooltip = "Teleports you back to safety if you enter the void.",
 			Callback = function(arg)
@@ -42747,7 +42747,7 @@ end
 		})
       Antis:AddDivider("Anti kick")
 		Antis:AddToggle("AntiKick", {
-			Text = "Anti-Kick [Shuriken]",
+			Text = "Anti Kick [Shuriken]",
 			Default = false,
 			Tooltip = "Standard shuriken-based anti-kick protection.",
 			Callback = function(arg)
@@ -42799,7 +42799,7 @@ local function spawnToy(name, cframe, vector3)
 end
 
 Antis:AddToggle("AntikickPenc", {
-    Text = "Anti-Kick [Pencil ✏]",
+    Text = "Anti Kick [Pencil ✏]",
     Default = false,
     Tooltip = "Blocks kicks using a pencil attached to your torso.",
     Callback = function(Value)
@@ -42902,7 +42902,7 @@ local function getFolder()
 end
 
 Antis:AddToggle("AutoNinjaKatana", {
-    Text = "Katana Hold Anti-Kick",
+    Text = "Katana Hold Anti Kick",
     Default = false,
     Tooltip = "Holds a katana in your left, right, or both hands to block kicks.",
     Callback = function(v)
@@ -43017,7 +43017,7 @@ Antis:AddToggle("AutoNinjaKatana", {
 end
 
 		Antis:AddToggle("AntiKick2", {
-			Text = "[PCLD Breaker] Anti-Kick",
+			Text = "[PCLD Breaker] Anti Kick",
 			Default = false,
 			Tooltip = "Removes kick conditions to prevent kicks under normal circumstances (frowned upon in competitive lobbies).",
 			Callback = function(arg)
@@ -43035,7 +43035,7 @@ end
 
 Antis:AddDivider("Helper Anti")
 		Antis:AddToggle("AntiSticky", {
-			Text = "Anti-Sticky",
+			Text = "Anti Sticky",
 			Default = false,
 			Tooltip = "Prevents sticky parts from attaching to your character.",
 			Callback = function(antiSticky)
@@ -43072,6 +43072,247 @@ Antis:AddDivider("Helper Anti")
 				end)
 			end,
 		})
+do
+	local Players = game:GetService("Players")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Workspace = game:GetService("Workspace")
+	local LocalPlayer = Players.LocalPlayer
+
+	local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
+	local setOwnerRemote = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
+
+	local function isExemptPlayer(playerObj)
+		if not playerObj or playerObj == LocalPlayer then
+			return true
+		end
+		if type(tbl12) == "table" and type(tbl12.IsProtectedPlayer) == "function" then
+			local ok, protected = pcall(tbl12.IsProtectedPlayer, playerObj, true)
+			if ok and protected == true then
+				return true
+			end
+		end
+		if type(tbl7) == "table" then
+			if type(tbl7.AdminImmune) == "table" and tbl7.AdminImmune[playerObj] == true then
+				return true
+			end
+			if type(tbl7.Whitelisted) == "table" and tbl7.Whitelisted[playerObj] == true then
+				local bypass = true
+				if type(tbl8) == "table" and tbl8.WhitelistedBypass ~= nil then
+					bypass = tbl8.WhitelistedBypass
+				end
+				if bypass then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function hasPartAuthority(part)
+		if part and part:IsA("BasePart") and part.AssemblyRootPart then
+			local ok, grounded = pcall(function()
+				return part:IsGrounded()
+			end)
+			if ok then
+				return (not grounded) and part.AssemblyRootPart.ReceiveAge == 0
+			end
+			return part.AssemblyRootPart.ReceiveAge == 0
+		end
+		return false
+	end
+
+	local function buildLookMatrix(originPos, targetPos)
+		local diff = targetPos - originPos
+		if diff.Magnitude < 0.001 then
+			return CFrame.new(originPos)
+		end
+		local dir = diff.Unit
+		local upRef = Vector3.new(0, 1, 0)
+		local right = dir:Cross(upRef)
+		if right.Magnitude < 0.001 then
+			right = Vector3.new(1, 0, 0)
+		else
+			right = right.Unit
+		end
+		local up = right:Cross(dir)
+		return CFrame.fromMatrix(originPos, right, up)
+	end
+
+	local stickyToolParts = {
+		NinjaKatana = "StickyPart",
+		NinjaKunai = "StickyPart",
+		NinjaShuriken = "StickyPart",
+		ToolCleaver = "StickyPart",
+		ToolDiggingForkRusty = "StickyPart",
+		ToolPencil = "SoundPart",
+		ToolPickaxe = "StickyPart",
+	}
+
+	local stickyAuraOn = false
+	local stickyAuraThread = nil
+	local trackedStickyTools = {}
+	local toyFolderConns = {}
+	local lastStickyClaim = 0
+
+	local function checkStickyWeldState(toolModel)
+		if typeof(toolModel) == "Instance" and toolModel:IsA("Model") and toolModel.Parent then
+			local stickyPart = toolModel:FindFirstChild("StickyPart")
+			local myChar = LocalPlayer.Character
+			if stickyPart and myChar then
+				local stickyWeld = stickyPart:FindFirstChild("StickyWeld")
+				if stickyWeld then
+					local part1 = stickyWeld.Part1
+					if stickyWeld.Enabled == false then
+						return "Useless"
+					end
+					if not part1 then
+						return "No use!"
+					end
+					if part1:IsDescendantOf(myChar) then
+						return "Using"
+					end
+					return "Used"
+				end
+			end
+		end
+		return nil
+	end
+
+	local function registerStickyTool(obj)
+		if obj and stickyToolParts[obj.Name] and not table.find(trackedStickyTools, obj) then
+			table.insert(trackedStickyTools, obj)
+		end
+	end
+
+	local function clearToyFolderBinds()
+		for i = #toyFolderConns, 1, -1 do
+			local conn = toyFolderConns[i]
+			if conn then
+				conn:Disconnect()
+			end
+			toyFolderConns[i] = nil
+		end
+	end
+
+	local function bindToyFolder(folder)
+		if not folder then
+			return
+		end
+		table.insert(toyFolderConns, folder.ChildAdded:Connect(registerStickyTool))
+		for _, child in ipairs(folder:GetChildren()) do
+			task.spawn(registerStickyTool, child)
+		end
+	end
+
+	local function bindAllToyFolders()
+		clearToyFolderBinds()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			bindToyFolder(Workspace:FindFirstChild(plr.Name .. "SpawnedInToys"))
+		end
+		table.insert(toyFolderConns, Workspace.ChildAdded:Connect(function(child)
+			if not stickyAuraOn then
+				return
+			end
+			if string.sub(child.Name, -13) == "SpawnedInToys" then
+				bindToyFolder(child)
+			end
+		end))
+	end
+
+	local function repelStickyTool(toolModel, myRoot)
+		local targetPartName = stickyToolParts[toolModel.Name]
+		local targetPart = targetPartName and toolModel:FindFirstChild(targetPartName)
+		if not targetPart or not targetPart:IsA("BasePart") then
+			return
+		end
+		if (myRoot.Position - targetPart.Position).Magnitude > 30 then
+			return
+		end
+
+		local playerValue = toolModel:FindFirstChild("PlayerValue")
+		if not playerValue or not playerValue.Value then
+			return
+		end
+
+		local ownerName = tostring(playerValue.Value)
+		if ownerName == LocalPlayer.Name then
+			return
+		end
+		local ownerPlr = Players:FindFirstChild(ownerName)
+		if isExemptPlayer(ownerPlr) then
+			return
+		end
+
+		if not toolModel:FindFirstChild("StickyPart") then
+			return
+		end
+
+		local weldState = checkStickyWeldState(toolModel)
+		local now = os.clock()
+
+		if hasPartAuthority(targetPart) then
+			if weldState == "No use!" then
+				local offset = targetPart.Position - myRoot.Position
+				local dir = offset.Magnitude > 0.1 and offset.Unit or Vector3.new(0, 1, 0)
+				targetPart.AssemblyLinearVelocity = (dir + Vector3.new(0, 0.35, 0)).Unit * 400
+				targetPart.AssemblyAngularVelocity = Vector3.new(100, 100, 100)
+			end
+		elseif now - lastStickyClaim > 1 then
+			lastStickyClaim = now
+			if setOwnerRemote then
+				setOwnerRemote:FireServer(targetPart, buildLookMatrix(myRoot.Position, targetPart.Position))
+			end
+		end
+	end
+
+	local function setStickyAuraState(state)
+		stickyAuraOn = state == true
+		_G.AAKA = stickyAuraOn
+
+		if stickyAuraThread then
+			pcall(task.cancel, stickyAuraThread)
+			stickyAuraThread = nil
+		end
+
+		if stickyAuraOn then
+			table.clear(trackedStickyTools)
+			bindAllToyFolders()
+			stickyAuraThread = task.spawn(function()
+				while stickyAuraOn do
+					local char = LocalPlayer.Character
+					local myRoot = char and char:FindFirstChild("HumanoidRootPart")
+					if myRoot then
+						for i = #trackedStickyTools, 1, -1 do
+							local toolModel = trackedStickyTools[i]
+							if toolModel and toolModel.Parent then
+								repelStickyTool(toolModel, myRoot)
+							else
+								table.remove(trackedStickyTools, i)
+							end
+						end
+					end
+					task.wait(0.1)
+				end
+			end)
+		else
+			clearToyFolderBinds()
+			table.clear(trackedStickyTools)
+		end
+	end
+
+	if type(tbl12) == "table" then
+		tbl12.SetStickyAuraState = setStickyAuraState
+	end
+
+	Antis:AddToggle("AntiStickyAura", {
+		Text = "Anti Sticky Aura",
+		Default = false,
+		Tooltip = "Launches nearby unattached sticky tools away",
+		Callback = function(arg)
+			setStickyAuraState(arg)
+		end,
+	})
+end
 
 		Antis:AddToggle("AntiSnowball", {
 			Text = "Anti Snowball",
@@ -43151,7 +43392,7 @@ local function onCharacter(char)
 end
 
 Antis:AddToggle("Antiragd", {
-    Text = "Anti-Ragdoll",
+    Text = "Anti Ragdoll",
     Default = false,
     Tooltip = "Prevents ragdolling, though it may occasionally interfere with Anti-Kill and Anti-Grab.",
     Callback = function(Value)
@@ -43275,7 +43516,7 @@ do
     local v1 = game:GetService("Players").LocalPlayer
 
     Antis:AddToggle("AntiBananaEat", {  
-        Text = 'Anti-Banana (Delete)',  
+        Text = 'Anti Banana (Delete)',  
         Default = false,  
         Tooltip = "Automatically deletes bananas as soon as they spawn.",
         Callback = function(value42)  
@@ -43334,7 +43575,7 @@ do
 end
        Antis:AddDivider("Anti paint, poison")
 		Antis:AddToggle("AntiPaint", {
-			Text = "Anti-Paint",
+			Text = "Anti Paint",
 			Default = false,
 			Tooltip = "Prevents paint from coloring your character.",
 			Callback = function(antiPaint)
@@ -43380,7 +43621,7 @@ end
 		})
 
 		Antis:AddToggle("AntiPoison", {
-			Text = "Anti-Poison",
+			Text = "Anti Poison",
 			Default = false,
 			Tooltip = "Prevents poison damage.",
 			Callback = function(arg)
@@ -43426,7 +43667,7 @@ do
     end
     Antis:AddDivider("Anti-Massless, Plot & Bring")
     Antis:AddToggle("AntiMassless", {
-        Text = "Anti-Massless",
+        Text = "Anti Massless",
         Default = false,
         Tooltip = "Prevents your character from being made massless and blocks Blobman anchor kicks.",
         Callback = function(Value)
@@ -43462,7 +43703,7 @@ do
     
 
     Antis:AddToggle("AntiInPlot", {
-        Text = "Anti-In-Plot",
+        Text = "Anti In Plot",
         Default = false,
         Tooltip = "Disrupts plot boundaries to help Blobman grab targets inside plots.",
         Callback = function(Value)
@@ -43971,7 +44212,7 @@ end
 		
 Antis:AddDivider("Others")
 		Antis:AddToggle("AntiInvis", {
-			Text = "Anti-Invis",
+			Text = "Anti Invis",
 			Default = false,
 			Tooltip = "Reveals players who are invisible via Gucci.",
 			Callback = function()
@@ -44040,6 +44281,248 @@ Antis:AddDivider("Others")
 			end,
 		})
 	end
+	local v20 = tbl15.Invincibility:AddLeftGroupbox("Counter-attack", "airplay")
+
+		local caDropdownOpt = v20:AddDropdown("CADropdown", {
+			Values = { "Grab", "Kill", "Void", "Delete Limbs", "Fling", "Teleport to Spawn", "Anchor" },
+			Default = "Kill",
+			Multi = false,
+			Text = "Consequences",
+			Tooltip = "Choose what happens to players who touch you while Counter-Attack is enabled.",
+			Callback = function(counterMethod)
+				tbl9.CounterMethod = counterMethod
+			end,
+		})
+
+		v20:AddToggle("CAToggle", {
+			Text = "Auto Attack",
+			Default = false,
+			Tooltip = "Applies the selected Counter-Attack mode to anyone who touches you.",
+			Callback = function(counterAttack)
+				tbl8.CounterAttack = counterAttack
+			end,
+		})
+		do
+	local Players = game:GetService("Players")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local Workspace = game:GetService("Workspace")
+	local LocalPlayer = Players.LocalPlayer
+
+	local grabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
+	local setOwnerRemote = grabEvents and grabEvents:FindFirstChild("SetNetworkOwner")
+
+	local function isExemptPlayer(playerObj)
+		if not playerObj or playerObj == LocalPlayer then
+			return true
+		end
+		if type(tbl12) == "table" and type(tbl12.IsProtectedPlayer) == "function" then
+			local ok, protected = pcall(tbl12.IsProtectedPlayer, playerObj, true)
+			if ok and protected == true then
+				return true
+			end
+		end
+		if type(tbl7) == "table" then
+			if type(tbl7.AdminImmune) == "table" and tbl7.AdminImmune[playerObj] == true then
+				return true
+			end
+			if type(tbl7.Whitelisted) == "table" and tbl7.Whitelisted[playerObj] == true then
+				local bypass = true
+				if type(tbl8) == "table" and tbl8.WhitelistedBypass ~= nil then
+					bypass = tbl8.WhitelistedBypass
+				end
+				if bypass then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function hasPartAuthority(part)
+		if part and part:IsA("BasePart") and part.AssemblyRootPart then
+			local ok, grounded = pcall(function()
+				return part:IsGrounded()
+			end)
+			if ok then
+				return (not grounded) and part.AssemblyRootPart.ReceiveAge == 0
+			end
+			return part.AssemblyRootPart.ReceiveAge == 0
+		end
+		return false
+	end
+
+	local function hasHeadOwnerMark(playerObj)
+		if typeof(playerObj) == "Instance" and playerObj:IsA("Player") and playerObj.Character then
+			local head = playerObj.Character:FindFirstChild("Head")
+			if head then
+				local ownerVal = head:FindFirstChild("PartOwner")
+				if ownerVal and ownerVal.Value == LocalPlayer.Name then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function disableModelCollisions(model)
+		if typeof(model) ~= "Instance" or not model:IsA("Model") then
+			return
+		end
+		for _, inst in ipairs(model:GetDescendants()) do
+			if inst:IsA("BasePart") and inst.CanCollide then
+				inst.CanCollide = false
+			end
+		end
+	end
+
+	local function breakTargetGucci(playerObj)
+		if not playerObj then
+			return
+		end
+		if type(DestroyGucci) == "function" then
+			pcall(DestroyGucci, playerObj)
+			return
+		end
+		local char = playerObj.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.SeatPart then
+			local seatWeld = hum.SeatPart:FindFirstChild("SeatWeld")
+			if seatWeld then
+				pcall(function()
+					seatWeld:Destroy()
+				end)
+			end
+		end
+	end
+
+	local antiOwnerCounterOn = false
+	local ownerSpamBusy = false
+	local lastOwnerStamp = {}
+	local ownerSpamCount = {}
+	local ownerDescConn = nil
+	local ownerCharConn = nil
+
+	local function detachOwnerListener()
+		if ownerDescConn then
+			ownerDescConn:Disconnect()
+			ownerDescConn = nil
+		end
+	end
+
+	local function bindOwnerCounterChar(char)
+		detachOwnerListener()
+		if not char or not antiOwnerCounterOn then
+			return
+		end
+
+		ownerDescConn = char.DescendantAdded:Connect(function(desc)
+			if not antiOwnerCounterOn or ownerSpamBusy then
+				return
+			end
+			if desc.Name ~= "PartOwner" or not desc:IsA("StringValue") then
+				return
+			end
+
+			local attackerName = desc.Value
+			local attackerPlayer = Players:FindFirstChild(attackerName)
+			if isExemptPlayer(attackerPlayer) then
+				return
+			end
+
+			local now = os.clock()
+			if lastOwnerStamp[attackerName] then
+				if now - lastOwnerStamp[attackerName] < 0.05 then
+					ownerSpamCount[attackerName] = (ownerSpamCount[attackerName] or 0) + 1
+					if ownerSpamCount[attackerName] >= 15 then
+						ownerSpamBusy = true
+						ownerSpamCount[attackerName] = 0
+
+						task.spawn(function()
+							local targetChar = attackerPlayer and attackerPlayer.Character
+							local targetHum = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+							local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+
+							if targetChar and targetHum and targetRoot then
+								for step = 0, 20 do
+									if not antiOwnerCounterOn or not targetRoot.Parent then
+										break
+									end
+									if hasPartAuthority(targetRoot) and hasHeadOwnerMark(attackerPlayer) then
+										disableModelCollisions(targetChar)
+										Workspace.FallenPartsDestroyHeight = -50000
+										targetRoot.CFrame = CFrame.new(0, -49900, 0)
+										task.wait(0.1)
+										if targetRoot.Parent then
+											targetRoot.AssemblyLinearVelocity = Vector3.new(0, -1000000, 0)
+										end
+									end
+
+									if step == 5 or step == 10 or step == 15 then
+										breakTargetGucci(attackerPlayer)
+									end
+
+									if setOwnerRemote and targetRoot.Parent then
+										setOwnerRemote:FireServer(targetRoot, targetRoot.CFrame)
+									end
+									task.wait(0.015)
+								end
+							end
+
+							ownerSpamBusy = false
+						end)
+					end
+				else
+					ownerSpamCount[attackerName] = 0
+				end
+			end
+
+			lastOwnerStamp[attackerName] = now
+		end)
+	end
+
+	local function setAntiOwnerCounter(state)
+		antiOwnerCounterOn = state == true
+		_G.AntiOwnershipSpam = antiOwnerCounterOn
+
+		if antiOwnerCounterOn then
+			table.clear(lastOwnerStamp)
+			table.clear(ownerSpamCount)
+			ownerSpamBusy = false
+			bindOwnerCounterChar(LocalPlayer.Character)
+			if not ownerCharConn then
+				ownerCharConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
+					if antiOwnerCounterOn then
+						task.wait(0.1)
+						bindOwnerCounterChar(newChar)
+					end
+				end)
+			end
+		else
+			detachOwnerListener()
+			if ownerCharConn then
+				ownerCharConn:Disconnect()
+				ownerCharConn = nil
+			end
+			ownerSpamBusy = false
+			table.clear(lastOwnerStamp)
+			table.clear(ownerSpamCount)
+		end
+	end
+
+	if type(tbl12) == "table" then
+		tbl12.SetAntiOwnerCounter = setAntiOwnerCounter
+	end
+
+	Antis:AddToggle("AntiOwnerCounter", {
+		Text = "Anti Owner Counter",
+		Default = false,
+		Tooltip = "Flings ownership spammers into the void",
+		Callback = function(arg)
+			setAntiOwnerCounter(arg)
+		end,
+	})
+end
+
 do
 tbl15 = tbl15 or getgenv().ALPHA_TABS
 tbl12 = tbl12 or getgenv().ALPHA_API
@@ -44775,27 +45258,7 @@ end
 		tbl9 = tbl9 or getgenv().ALPHA_TBL9
 		options = options or getgenv().ALPHA_OPTIONS
 		toggles = toggles or getgenv().ALPHA_TOGGLES
-		local v20 = tbl15.Invincibility:AddRightGroupbox("Counter-attack", "airplay")
-
-		local caDropdownOpt = v20:AddDropdown("CADropdown", {
-			Values = { "Grab", "Kill", "Void", "Delete Limbs", "Fling", "Teleport to Spawn", "Anchor" },
-			Default = "Kill",
-			Multi = false,
-			Text = "Consequences",
-			Tooltip = "Choose what happens to players who touch you while Counter-Attack is enabled.",
-			Callback = function(counterMethod)
-				tbl9.CounterMethod = counterMethod
-			end,
-		})
-
-		v20:AddToggle("CAToggle", {
-			Text = "Auto Attack",
-			Default = false,
-			Tooltip = "Applies the selected Counter-Attack mode to anyone who touches you.",
-			Callback = function(counterAttack)
-				tbl8.CounterAttack = counterAttack
-			end,
-		})
+		
 
 		local v21 = v20:AddDependencyBox()
 		local caDep = caDropdownOpt or (options and options.CADropdown)
