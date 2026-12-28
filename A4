@@ -42152,12 +42152,7 @@ local function setupAntiGrab()
 	
 end
 setupAntiGrab()
-
-
-	
-				 
-			
-				local Players = game:GetService("Players")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42220,6 +42215,9 @@ end)
 local agCooldownUntil = 0
 local agSessionId = 0
 local agActiveCleanup = nil
+local savedChar = nil
+local savedProps = {}
+local savedHumState = nil
 
 local function purgeLeftoverMovers(root)
 	if not root then return end
@@ -42230,6 +42228,45 @@ local function purgeLeftoverMovers(root)
 			end
 		end
 	end)
+end
+
+local function restoreOriginalState(char, hum)
+	if char then
+		pcall(function()
+			for bp, orig in pairs(savedProps) do
+				if bp and bp.Parent then
+					bp.CustomPhysicalProperties = orig.CustomPhysicalProperties
+					bp.Massless = orig.Massless
+					bp.AssemblyLinearVelocity = Vector3.zero
+					bp.AssemblyAngularVelocity = Vector3.zero
+				end
+			end
+			for _, bp in ipairs(char:GetDescendants()) do
+				if bp:IsA("BasePart") then
+					if savedProps[bp] == nil then
+						bp.CustomPhysicalProperties = nil
+					end
+					bp.AssemblyLinearVelocity = Vector3.zero
+					bp.AssemblyAngularVelocity = Vector3.zero
+				end
+			end
+		end)
+	end
+	if hum and hum.Parent and savedHumState then
+		pcall(function()
+			hum.RequiresNeck = savedHumState.RequiresNeck
+			hum.AutoRotate = savedHumState.AutoRotate
+			hum.Sit = false
+			hum.PlatformStand = false
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+			if not hum.SeatPart then
+				hum:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end)
+	end
 end
 
 local agSetOwner = function()
@@ -42253,9 +42290,29 @@ local agSetOwner = function()
 
 		purgeLeftoverMovers(v23)
 
-		local prevRequiresNeck = v25.RequiresNeck
-		local prevAutoRotate = v25.AutoRotate
-		local prevProps = {}
+		if savedChar ~= v23 then
+			savedChar = v23
+			table.clear(savedProps)
+			savedHumState = {
+				RequiresNeck = v25.RequiresNeck,
+				AutoRotate = v25.AutoRotate,
+			}
+			pcall(function()
+				for _, bp in ipairs(v23:GetDescendants()) do
+					if bp:IsA("BasePart") then
+						savedProps[bp] = {
+							Massless = bp.Massless,
+							CustomPhysicalProperties = bp.CustomPhysicalProperties,
+						}
+					end
+				end
+			end)
+		elseif not savedHumState then
+			savedHumState = {
+				RequiresNeck = v25.RequiresNeck,
+				AutoRotate = v25.AutoRotate,
+			}
+		end
 
 		v25.RequiresNeck = false
 		v25.AutoRotate = false
@@ -42318,10 +42375,12 @@ local agSetOwner = function()
 		pcall(function()
 			for _, bp in ipairs(v23:GetDescendants()) do
 				if bp:IsA("BasePart") then
-					prevProps[bp] = {
-						Massless = bp.Massless,
-						CustomPhysicalProperties = bp.CustomPhysicalProperties,
-					}
+					if savedProps[bp] == nil then
+						savedProps[bp] = {
+							Massless = bp.Massless,
+							CustomPhysicalProperties = bp.CustomPhysicalProperties,
+						}
+					end
 					bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
 					bp.Massless = false
 				end
@@ -42433,28 +42492,14 @@ local agSetOwner = function()
 					hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
 				end
 			end)
-			pcall(function()
-				for bp, orig in pairs(prevProps) do
-					if bp and bp.Parent then
-						bp.CustomPhysicalProperties = orig.CustomPhysicalProperties
-						bp.Massless = orig.Massless
-						bp.AssemblyLinearVelocity = Vector3.zero
-						bp.AssemblyAngularVelocity = Vector3.zero
-					end
-				end
-				table.clear(prevProps)
-			end)
-			pcall(function()
-				v25.RequiresNeck = prevRequiresNeck
-				v25.AutoRotate = prevAutoRotate
-				v25.Sit = false
-				v25.PlatformStand = false
-				v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
-				if not v25.SeatPart then
-					v25:ChangeState(Enum.HumanoidStateType.Running)
+			restoreOriginalState(v23, v25)
+			task.defer(function()
+				if agSessionId == mySession then
+					purgeLeftoverMovers(v23)
+					restoreOriginalState(v23, v25)
+					table.clear(savedProps)
+					savedHumState = nil
+					savedChar = nil
 				end
 			end)
 			if agSessionId == mySession then
@@ -42641,7 +42686,7 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 	end
 end)
 
-				
+
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
