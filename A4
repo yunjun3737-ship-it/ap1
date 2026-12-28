@@ -39165,6 +39165,284 @@ end
 			end,
 		})
 
+do
+	local Players = game:GetService("Players")
+	local Workspace = game:GetService("Workspace")
+	local Debris = game:GetService("Debris")
+	local LocalPlayer = Players.LocalPlayer
+
+	local removeLimbOn = false
+	local selectedLimbs = { ["Right Arm"] = true }
+	local grabWatchConn = nil
+
+	local function getLimbList()
+		local out = {}
+		if type(selectedLimbs) == "table" then
+			for k, v in pairs(selectedLimbs) do
+				if type(k) == "number" and type(v) == "string" then
+					table.insert(out, v)
+				elseif v == true and type(k) == "string" then
+					table.insert(out, k)
+				end
+			end
+		elseif type(selectedLimbs) == "string" then
+			table.insert(out, selectedLimbs)
+		end
+		return out
+	end
+
+	local function stripPartCollisions(model)
+		if typeof(model) ~= "Instance" or not model:IsA("Model") then
+			return
+		end
+		for _, desc in ipairs(model:GetDescendants()) do
+			if desc:IsA("BasePart") or desc:IsA("MeshPart") then
+				desc.CanCollide = false
+			end
+		end
+	end
+
+	local function locatePalletToy()
+		if PalletToyFound and PalletToyFound.Parent then
+			return PalletToyFound
+		end
+		local toysFolder = Workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+		if toysFolder then
+			for _, child in ipairs(toysFolder:GetChildren()) do
+				if string.find(string.lower(child.Name), "pallet") then
+					return child
+				end
+			end
+		end
+		if type(CheckPallet) == "function" then
+			pcall(CheckPallet)
+			if PalletToyFound and PalletToyFound.Parent then
+				return PalletToyFound
+			end
+		end
+		return nil
+	end
+
+	local function nudgeRagdollPallet(targetPos)
+		local pallet = locatePalletToy()
+		local primary = pallet and pallet.PrimaryPart
+		if not pallet or not primary then
+			return
+		end
+
+		local soundPart = pallet:FindFirstChild("SoundPart")
+		local owned = pallet:GetAttribute("AlreadySetOwnerShip")
+
+		if not primary:FindFirstChild("PalletPosRemove") and owned then
+			local bp = Instance.new("BodyPosition")
+			bp.Name = "PalletPosRemove"
+			bp.MaxForce = Vector3.zero
+			bp.Parent = primary
+
+			local inPlot = false
+			if type(CheckIfIsAToyInPlayerPlot) == "function" then
+				local ok, res = pcall(CheckIfIsAToyInPlayerPlot, pallet)
+				if ok then
+					inPlot = res == true
+				end
+			end
+
+			if not inPlot then
+				stripPartCollisions(pallet)
+				bp.MaxForce = Vector3.new(1, 1, 1) * math.huge
+				bp.Position = Vector3.new(0, 10000000, 0)
+			end
+		end
+
+		if targetPos and owned and soundPart then
+			soundPart.Position = targetPos
+			soundPart.AssemblyLinearVelocity = Vector3.new(0, -200, 0)
+		end
+	end
+
+	local function dropSelectedLimbs(targetChar, targetRoot, targetHead, targetTorso)
+		local torsoCF = targetTorso.CFrame
+		local headCF = targetHead.CFrame
+		local rootCF = targetRoot.CFrame
+		local dropY = -92
+
+		local bvRoot = Instance.new("BodyVelocity")
+		bvRoot.MaxForce = Vector3.new(1, 1, 1) * math.huge
+		bvRoot.Velocity = Vector3.zero
+		bvRoot.Parent = targetRoot
+
+		local bvHead = Instance.new("BodyVelocity")
+		bvHead.MaxForce = Vector3.new(1, 1, 1) * math.huge
+		bvHead.Velocity = Vector3.zero
+		bvHead.Parent = targetHead
+
+		local bvTorso = Instance.new("BodyVelocity")
+		bvTorso.MaxForce = Vector3.new(1, 1, 1) * math.huge
+		bvTorso.Velocity = Vector3.zero
+		bvTorso.Parent = targetTorso
+
+		local function pushLimbFrame()
+			local limbs = getLimbList()
+			for _, limbName in ipairs(limbs) do
+				local limb = targetChar:FindFirstChild(limbName)
+				if limb and limb:IsA("BasePart") then
+					limb.CFrame = CFrame.new(10000, -102, 10000)
+					targetTorso.CFrame = CFrame.new(10000, dropY, 10000)
+					targetRoot.AssemblyLinearVelocity = Vector3.zero
+					targetTorso.CFrame = CFrame.new(10000, dropY, 10000)
+					targetHead.AssemblyLinearVelocity = Vector3.zero
+					targetTorso.CFrame = CFrame.new(10000, dropY, 10000)
+					targetHead.CFrame = headCF
+					targetTorso.CFrame = CFrame.new(10000, dropY, 10000)
+					targetRoot.CFrame = rootCF
+					targetTorso.CFrame = CFrame.new(10000, dropY, 10000)
+				end
+			end
+		end
+
+		pushLimbFrame()
+		task.wait()
+		if targetTorso.Parent then
+			targetTorso.CFrame = torsoCF
+		end
+		task.wait(1)
+		dropY = -100
+		if targetChar.Parent and targetTorso.Parent and targetHead.Parent and targetRoot.Parent then
+			pushLimbFrame()
+			task.wait()
+			targetHead.CFrame = headCF
+			targetHead.AssemblyLinearVelocity = Vector3.zero
+			targetTorso.CFrame = torsoCF
+			targetTorso.AssemblyLinearVelocity = Vector3.zero
+			targetRoot.CFrame = rootCF
+			targetRoot.AssemblyLinearVelocity = Vector3.zero
+		end
+
+		Debris:AddItem(bvRoot, 0.5)
+		Debris:AddItem(bvHead, 0.5)
+		Debris:AddItem(bvTorso, 0.5)
+	end
+
+	local function handleGrabPartsAdded(grabModel)
+		if not removeLimbOn or not grabModel or grabModel.Name ~= "GrabParts" then
+			return
+		end
+
+		local grabPart = grabModel:FindFirstChild("GrabPart")
+		local weld = grabPart and grabPart:FindFirstChild("WeldConstraint")
+		local part1 = weld and weld.Part1
+		if not part1 or not part1.Parent then
+			return
+		end
+
+		local targetChar = part1.Parent
+		local targetHum = targetChar:FindFirstChildOfClass("Humanoid")
+		if not targetHum then
+			return
+		end
+
+		local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+		local targetHead = targetChar:FindFirstChild("Head")
+		local targetTorso = targetChar:FindFirstChild("Torso")
+		if not targetRoot or not targetHead or not targetTorso then
+			return
+		end
+
+		task.spawn(function()
+			while grabModel.Parent and removeLimbOn and targetChar.Parent do
+				local limbs = getLimbList()
+				local done = true
+
+				for _, limbName in ipairs(limbs) do
+					if not targetChar:FindFirstChild(limbName) then
+						continue
+					end
+					if targetHum.Health < 1 then
+						done = true
+						break
+					end
+
+					done = false
+					local ragVal = targetHum:FindFirstChild("Ragdolled")
+					if ragVal and ragVal.Value then
+						Workspace.FallenPartsDestroyHeight = -100
+						dropSelectedLimbs(targetChar, targetRoot, targetHead, targetTorso)
+						if _G.AntiVoid then
+							Workspace.FallenPartsDestroyHeight = 0 / 0
+						end
+					else
+						for alpha = 0, 1, 0.3 do
+							if not grabModel.Parent or not removeLimbOn or not targetHead.Parent then
+								break
+							end
+							nudgeRagdollPallet(targetHead.Position:Lerp(targetHead.Position + Vector3.new(0, 2, 0), alpha))
+							task.wait(0.01)
+						end
+						task.wait()
+						nudgeRagdollPallet(Vector3.new(0, 1000, 0))
+					end
+				end
+
+				if done then
+					break
+				end
+				task.wait()
+			end
+		end)
+	end
+
+	local function setRemoveLimbState(state)
+		removeLimbOn = state == true
+		_G.RemoveLimbsGrab = removeLimbOn
+
+		if removeLimbOn then
+			if not grabWatchConn then
+				grabWatchConn = Workspace.ChildAdded:Connect(handleGrabPartsAdded)
+			end
+		else
+			if grabWatchConn then
+				grabWatchConn:Disconnect()
+				grabWatchConn = nil
+			end
+		end
+	end
+
+	local function setSelectedLimbs(val)
+		if type(val) == "table" then
+			selectedLimbs = val
+			_G.LimbsToRemove = getLimbList()
+		elseif type(val) == "string" then
+			selectedLimbs = { [val] = true }
+			_G.LimbsToRemove = { val }
+		end
+	end
+
+	if type(tbl12) == "table" then
+		tbl12.SetRemoveLimbState = setRemoveLimbState
+		tbl12.SetSelectedLimbs = setSelectedLimbs
+	end
+
+	Grabs:AddToggle("RemoveLimbToggle", {
+		Text = "Remove Limb",
+		Default = false,
+		Tooltip = "Drops selected limbs into the void while grabbing",
+		Callback = function(arg)
+			setRemoveLimbState(arg)
+		end,
+	})
+
+	Grabs:AddDropdown("RemoveLimbSelect", {
+		Values = { "Right Arm", "Left Arm", "Right Leg", "Left Leg" },
+		Default = { "Right Arm" },
+		Multi = true,
+		Text = "Select Limb",
+		Tooltip = "Choose which limbs to strip on grab",
+		Callback = function(arg)
+			setSelectedLimbs(arg)
+		end,
+	})
+end
+
 		local _kickDep = Grabs:AddDependencyBox()
 		_kickDep:SetupDependencies({ { (options and options.GrabsDropdown), "Kick" } })
 		_kickDep:AddDivider("Kick Grab Mode")
