@@ -42152,8 +42152,7 @@ local function setupAntiGrab()
 	
 end
 setupAntiGrab()
-
-	local Players = game:GetService("Players")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42190,52 +42189,40 @@ local tbl12 = {
 	end,
 }
 
-do
-	if AntiGrabTab and type(AntiGrabTab.AddToggle) == "function" then
-		Antis:AddToggle("AntiSetOwnerToggle", {
-			Text = "Anti Garb Set",
-			Default = false,
-			Callback = function(v)
-				tbl8.AntiSetOwner = v
-				tbl9.AGTSet["Anti Set-Owner"] = v
-				if not v then
-					pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
-				end
-			end,
-		})
-	end
-
-	pcall(function()
-		if toggles and toggles.AntiGrab and type(toggles.AntiGrab.OnChanged) == "function" then
-			toggles.AntiGrab:OnChanged(function(v)
-				if v then return end
-				tbl8.AntiSetOwner = false
-				tbl9.AGTSet["Anti Set-Owner"] = false
-				pcall(function() toggles.AntiSetOwnerToggle:SetValue(false) end)
-				pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
-			end)
+Antis:AddToggle("AntiSetOwnerToggle", {
+	Text = "Anti Set-Owner",
+	Default = false,
+	Tooltip = "Anti Set-Owner: AP/AO Rigidity lock + Stepped CFrame override + ownership reclaim + foreign physics removal + recovery.",
+	Callback = function(Value)
+		tbl8.AntiSetOwner = Value
+		tbl9.AGTSet["Anti Set-Owner"] = Value
+		if not Value then
+			pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
 		end
+	end,
+})
+
+pcall(function()
+	toggles.AntiGrab:OnChanged(function(v)
+		if v then return end
+		tbl8.AntiSetOwner = false
+		tbl9.AGTSet["Anti Set-Owner"] = false
+		pcall(function() toggles.AntiSetOwnerToggle:SetValue(false) end)
+		pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
 	end)
-end
+end)
 
 local agCooldownUntil = 0
 local agSetOwner = function()
-	if flag11 then
-		return
-	end
-
-	if tick() < agCooldownUntil then
-		return
-	end
+	if flag11 then return end
+	if tick() < agCooldownUntil then return end
 
 	if (isHeld.Value or tbl7.BlobGrab) and tbl8.AntiGrab and tbl8.AntiSetOwner and not tbl7.States["Anti Grab"] then
 		tbl11.Struggle:FireServer()
 		local v23, v24, v25 = tbl12.Char()
 		local torso = v23 and v23:FindFirstChild("Torso")
 		local hrp = v24 or torso
-		if not (v25 and hrp) then
-			return
-		end
+		if not (v25 and hrp) then return end
 		v25.RequiresNeck = false
 		v25.AutoRotate = false
 		tbl12.ResetVelocity(hrp)
@@ -42613,8 +42600,7 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 		agSetOwner()
 	end
 end)
-	  
-	
+
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
