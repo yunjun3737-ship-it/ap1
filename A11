@@ -42190,6 +42190,84 @@ local tbl12 = {
 	end,
 }
 
+local agCooldownUntil = 0
+local agSessionId = 0
+local agActiveCleanup = nil
+local baseChar = nil
+local baseProps = {}
+local baseHumState = nil
+
+local function isAGPhys(pp)
+	if not pp then return false end
+	return math.abs(pp.Density - 100) < 0.01
+		and math.abs(pp.Friction) < 0.001
+		and math.abs(pp.Elasticity) < 0.001
+		and math.abs(pp.FrictionWeight) < 0.001
+		and math.abs(pp.ElasticityWeight) < 0.001
+end
+
+local function purgeAGMovers(root)
+	if not root then return end
+	pcall(function()
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:GetAttribute("_8minAG") or (type(d.Name) == "string" and string.sub(d.Name, 1, 8) == "_8minAG_") then
+				if d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment") then
+					pcall(function() d:Destroy() end)
+				end
+			end
+		end
+	end)
+end
+
+local function recordBaseChar(char)
+	if not char or not char.Parent then return end
+	baseChar = char
+	table.clear(baseProps)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		baseHumState = {
+			RequiresNeck = hum.RequiresNeck,
+			AutoRotate = hum.AutoRotate,
+		}
+	else
+		baseHumState = nil
+	end
+	pcall(function()
+		for _, bp in ipairs(char:GetDescendants()) do
+			if bp:IsA("BasePart") then
+				local curPP = bp.CustomPhysicalProperties
+				if isAGPhys(curPP) then
+					curPP = nil
+					if not isHeld.Value and not tbl7.BlobGrab then
+						bp.CustomPhysicalProperties = nil
+					end
+				end
+				baseProps[bp] = {
+					Massless = bp.Massless,
+					CustomPhysicalProperties = curPP,
+				}
+			end
+		end
+	end)
+end
+
+if LocalPlayer.Character and not isHeld.Value and not tbl7.BlobGrab then
+	recordBaseChar(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	if agActiveCleanup then
+		pcall(agActiveCleanup)
+		agActiveCleanup = nil
+	end
+	tbl7.States["Anti Grab"] = false
+	task.defer(function()
+		if newChar and newChar.Parent and not isHeld.Value and not tbl7.BlobGrab then
+			recordBaseChar(newChar)
+		end
+	end)
+end)
+
 Antis:AddToggle("AntiSetOwnerToggle", {
 	Text = "Anti Set-Owner",
 	Default = false,
@@ -42198,6 +42276,9 @@ Antis:AddToggle("AntiSetOwnerToggle", {
 		tbl8.AntiSetOwner = Value
 		tbl9.AGTSet["Anti Set-Owner"] = Value
 		if not Value then
+			if agActiveCleanup then
+				pcall(agActiveCleanup)
+			end
 			pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
 		end
 	end,
@@ -42208,35 +42289,63 @@ pcall(function()
 		if v then return end
 		tbl8.AntiSetOwner = false
 		tbl9.AGTSet["Anti Set-Owner"] = false
+		if agActiveCleanup then
+			pcall(agActiveCleanup)
+		end
 		pcall(function() toggles.AntiSetOwnerToggle:SetValue(false) end)
 		pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
 	end)
 end)
 
-local agCooldownUntil = 0
 local agSetOwner = function()
 	if flag11 then return end
 	if tick() < agCooldownUntil then return end
 
 	if (isHeld.Value or tbl7.BlobGrab) and tbl8.AntiGrab and tbl8.AntiSetOwner and not tbl7.States["Anti Grab"] then
+		if agActiveCleanup then
+			pcall(agActiveCleanup)
+			agActiveCleanup = nil
+		end
+
+		agSessionId = agSessionId + 1
+		local mySession = agSessionId
+
 		tbl11.Struggle:FireServer()
 		local v23, v24, v25 = tbl12.Char()
 		local torso = v23 and v23:FindFirstChild("Torso")
 		local hrp = v24 or torso
 		if not (v25 and hrp) then return end
 
+		purgeAGMovers(v23)
+
+		if baseChar ~= v23 then
+			baseChar = v23
+			table.clear(baseProps)
+			baseHumState = nil
+		end
+		if not baseHumState then
+			baseHumState = {
+				RequiresNeck = v25.RequiresNeck,
+				AutoRotate = v25.AutoRotate,
+			}
+		end
+
 		local prevRequiresNeck = v25.RequiresNeck
 		local prevAutoRotate = v25.AutoRotate
 		local prevProps = {}
+
+		local set = tbl9.AGTSet or {}
+		local sit = set["Anti-Kill"] == true
+		local noRagdoll = set["No Ragdoll"] == true
+
+		if not sit and not v25.SeatPart then
+			v25.Sit = false
+		end
 
 		v25.RequiresNeck = false
 		v25.AutoRotate = false
 		tbl12.ResetVelocity(hrp)
 		tbl7.States["Anti Grab"] = true
-
-		local set = tbl9.AGTSet or {}
-		local sit = set["Anti-Kill"] == true
-		local noRagdoll = set["No Ragdoll"] == true
 
 		local pinCF = hrp.CFrame
 		local position = pinCF.Position
@@ -42246,6 +42355,8 @@ local agSetOwner = function()
 		local groundOff = 3
 		local maxY = position.Y
 
+		local cleaned = false
+		local rebuildingMovers = false
 		local agAtt, agAP, agAO
 		local agAtt2, agAP2, agAO2
 		local function createMovers(apName, aoName, suffix)
@@ -42279,21 +42390,47 @@ local agSetOwner = function()
 		end)
 
 		local function ensureMovers()
-			if not agAP or not agAP.Parent then
+			if cleaned or rebuildingMovers or agSessionId ~= mySession or not hrp or not hrp.Parent then return end
+			local need1 = not agAP or not agAP.Parent or not agAO or not agAO.Parent or not agAtt or not agAtt.Parent
+			local need2 = not agAP2 or not agAP2.Parent or not agAO2 or not agAO2.Parent or not agAtt2 or not agAtt2.Parent
+			if not need1 and not need2 then return end
+			rebuildingMovers = true
+			if need1 then
+				pcall(function() if agAP then agAP:Destroy() end end)
+				pcall(function() if agAO then agAO:Destroy() end end)
+				pcall(function() if agAtt then agAtt:Destroy() end end)
+				agAtt, agAP, agAO = nil, nil, nil
 				pcall(function() agAtt, agAP, agAO = createMovers("_8minAG_AP", "_8minAG_AO", "") end)
 			end
-			if not agAP2 or not agAP2.Parent then
+			if need2 then
+				pcall(function() if agAP2 then agAP2:Destroy() end end)
+				pcall(function() if agAO2 then agAO2:Destroy() end end)
+				pcall(function() if agAtt2 then agAtt2:Destroy() end end)
+				agAtt2, agAP2, agAO2 = nil, nil, nil
 				pcall(function() agAtt2, agAP2, agAO2 = createMovers("_8minAG_AP2", "_8minAG_AO2", "2") end)
 			end
+			rebuildingMovers = false
 		end
 
 		pcall(function()
 			for _, bp in ipairs(v23:GetDescendants()) do
 				if bp:IsA("BasePart") then
-					prevProps[bp] = {
-						Massless = bp.Massless,
-						CustomPhysicalProperties = bp.CustomPhysicalProperties,
-					}
+					local curPP = bp.CustomPhysicalProperties
+					if isAGPhys(curPP) then
+						curPP = nil
+					end
+					if not prevProps[bp] then
+						prevProps[bp] = {
+							Massless = bp.Massless,
+							CustomPhysicalProperties = curPP,
+						}
+					end
+					if baseChar == v23 and not baseProps[bp] then
+						baseProps[bp] = {
+							Massless = bp.Massless,
+							CustomPhysicalProperties = curPP,
+						}
+					end
 					bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
 					bp.Massless = false
 				end
@@ -42321,15 +42458,18 @@ local agSetOwner = function()
 			end
 		end)
 
-		local descConn, descRemConn
+		local descConn, descRemConn, charRemConn
 		descConn = v23.DescendantAdded:Connect(function(d)
+			if cleaned or agSessionId ~= mySession then return end
 			if isForeign(d) then
 				task.defer(function()
+					if cleaned or agSessionId ~= mySession then return end
 					if d.Parent then pcall(function() d:Destroy() end) end
 				end)
 			end
 		end)
 		descRemConn = v23.DescendantRemoving:Connect(function(d)
+			if cleaned or rebuildingMovers or agSessionId ~= mySession then return end
 			if d:GetAttribute("_8minAG") and (d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment")) then
 				task.defer(ensureMovers)
 			end
@@ -42357,7 +42497,7 @@ local agSetOwner = function()
 		end)
 
 		local function pin()
-			if not hrp.Parent then return end
+			if cleaned or agSessionId ~= mySession or not hrp or not hrp.Parent then return end
 			local cur = hrp.Position
 			if cur.Y < -200 or cur.Magnitude > 5000 then
 				hrp.CFrame = pinCF
@@ -42371,27 +42511,64 @@ local agSetOwner = function()
 			end
 		end
 
-		local function restoreState()
+		local function applyPartProps()
 			pcall(function()
-				for bp, orig in pairs(prevProps) do
+				for bp, fallback in pairs(prevProps) do
 					if bp and bp.Parent then
-						bp.CustomPhysicalProperties = orig.CustomPhysicalProperties
+						local orig = (baseChar == v23 and baseProps[bp]) or fallback
+						local targetPP = orig.CustomPhysicalProperties
+						if isAGPhys(targetPP) then
+							targetPP = nil
+						end
+						bp.CustomPhysicalProperties = targetPP
 						bp.Massless = orig.Massless
 						bp.AssemblyLinearVelocity = Vector3.zero
 						bp.AssemblyAngularVelocity = Vector3.zero
 					end
 				end
-				table.clear(prevProps)
 			end)
+			if v23 and v23.Parent then
+				pcall(function()
+					for _, bp in ipairs(v23:GetDescendants()) do
+						if bp:IsA("BasePart") then
+							local orig = (baseChar == v23 and baseProps[bp]) or nil
+							if orig then
+								local targetPP = orig.CustomPhysicalProperties
+								if isAGPhys(targetPP) then
+									targetPP = nil
+								end
+								bp.CustomPhysicalProperties = targetPP
+								bp.Massless = orig.Massless
+							elseif isAGPhys(bp.CustomPhysicalProperties) then
+								bp.CustomPhysicalProperties = nil
+							end
+							bp.AssemblyLinearVelocity = Vector3.zero
+							bp.AssemblyAngularVelocity = Vector3.zero
+						end
+					end
+				end)
+			end
+		end
+
+		local function restoreState()
+			applyPartProps()
+			table.clear(prevProps)
+			local origNeck = baseChar == v23 and baseHumState and baseHumState.RequiresNeck
+			if origNeck == nil then origNeck = prevRequiresNeck end
+			local origAuto = baseChar == v23 and baseHumState and baseHumState.AutoRotate
+			if origAuto == nil then origAuto = prevAutoRotate end
 			pcall(function()
-				v25.RequiresNeck = prevRequiresNeck
-				v25.AutoRotate = prevAutoRotate
-				v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
-				v25.PlatformStand = false
+				if v25 and v25.Parent then
+					v25.RequiresNeck = origNeck
+					v25.AutoRotate = origAuto
+					v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Running, true)
+					v25.PlatformStand = false
+				end
 			end)
 			task.spawn(function()
 				if not v25 or not v25.Parent or v25.Health <= 0 then return end
@@ -42399,50 +42576,93 @@ local agSetOwner = function()
 					v25.Sit = true
 					v25:ChangeState(Enum.HumanoidStateType.Seated)
 				end)
-				task.wait()
+				RunService.Heartbeat:Wait()
 				if not v25 or not v25.Parent or v25.Health <= 0 then return end
-				pcall(function()
-					if not v25.SeatPart then
-						v25.Sit = false
-						v25:ChangeState(Enum.HumanoidStateType.Running)
+				if agSessionId == mySession then
+					pcall(function()
+						if not v25.SeatPart then
+							v25.Sit = false
+							v25:ChangeState(Enum.HumanoidStateType.Running)
+						end
+					end)
+					if v23 and v23.Parent and not isHeld.Value and not tbl7.BlobGrab then
+						purgeAGMovers(v23)
+						pcall(function()
+							for _, bp in ipairs(v23:GetDescendants()) do
+								if bp:IsA("BasePart") then
+									local orig = (baseChar == v23 and baseProps[bp]) or nil
+									if orig then
+										local targetPP = orig.CustomPhysicalProperties
+										if isAGPhys(targetPP) then
+											targetPP = nil
+										end
+										bp.CustomPhysicalProperties = targetPP
+										bp.Massless = orig.Massless
+									elseif isAGPhys(bp.CustomPhysicalProperties) then
+										bp.CustomPhysicalProperties = nil
+									end
+								end
+							end
+						end)
 					end
-				end)
+				end
 			end)
 		end
 
 		local STRUGGLE_RATE = 1 / 45
 		local RAGDOLL_RATE = 1 / 30
-		local AG_COOLDOWN = 1.5
+		local AG_COOLDOWN = 0
 		local steppedConn, beatConn, cfConn
 		local function agCleanup()
+			if cleaned then return end
+			cleaned = true
 			if steppedConn then steppedConn:Disconnect() steppedConn = nil end
 			if beatConn then beatConn:Disconnect() beatConn = nil end
 			if cfConn then cfConn:Disconnect() cfConn = nil end
 			if descConn then descConn:Disconnect() descConn = nil end
 			if descRemConn then descRemConn:Disconnect() descRemConn = nil end
+			if charRemConn then charRemConn:Disconnect() charRemConn = nil end
 			pcall(function() if agAP then agAP:Destroy() end end)
 			pcall(function() if agAO then agAO:Destroy() end end)
 			pcall(function() if agAtt then agAtt:Destroy() end end)
 			pcall(function() if agAP2 then agAP2:Destroy() end end)
 			pcall(function() if agAO2 then agAO2:Destroy() end end)
 			pcall(function() if agAtt2 then agAtt2:Destroy() end end)
-			pcall(function()
-				for _, d in ipairs(v23:GetDescendants()) do
-					if isForeign(d) then pcall(function() d:Destroy() end) end
-				end
-			end)
-			pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
-			pcall(function()
-				local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
-				if gy then
-					local gPos = Vector3.new(hrp.Position.X, gy + groundOff, hrp.Position.Z)
-					hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
-				end
-			end)
+			agAP, agAO, agAtt = nil, nil, nil
+			agAP2, agAO2, agAtt2 = nil, nil, nil
+			purgeAGMovers(v23)
+			if v23 and v23.Parent then
+				pcall(function()
+					for _, d in ipairs(v23:GetDescendants()) do
+						if isForeign(d) then pcall(function() d:Destroy() end) end
+					end
+				end)
+			end
+			if hrp and hrp.Parent then
+				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
+				pcall(function()
+					local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
+					if gy then
+						local gPos = Vector3.new(hrp.Position.X, gy + groundOff, hrp.Position.Z)
+						hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
+					end
+				end)
+			end
 			restoreState()
-			tbl7.States["Anti Grab"] = false
+			if agSessionId == mySession then
+				tbl7.States["Anti Grab"] = false
+				agActiveCleanup = nil
+			end
 			agCooldownUntil = tick() + AG_COOLDOWN
 		end
+
+		agActiveCleanup = agCleanup
+
+		charRemConn = LocalPlayer.CharacterRemoving:Connect(function(remChar)
+			if remChar == v23 then
+				agCleanup()
+			end
+		end)
 
 		local nStruggle = tick() + STRUGGLE_RATE
 		local nRagdoll = tick()
@@ -42456,7 +42676,7 @@ local agSetOwner = function()
 		end
 
 		cfConn = hrp:GetPropertyChangedSignal("CFrame"):Connect(function()
-			if not hrp.Parent then return end
+			if cleaned or agSessionId ~= mySession or not hrp or not hrp.Parent then return end
 			local cur = hrp.Position
 			if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 2 then
 				pcall(pin)
@@ -42464,8 +42684,19 @@ local agSetOwner = function()
 		end)
 
 		steppedConn = RunService.Stepped:Connect(function(_, dt)
+			if cleaned or agSessionId ~= mySession then
+				agCleanup()
+				return
+			end
+			if not hrp or not hrp.Parent or not v23 or not v23.Parent or not v25 or v25.Health <= 0 then
+				agCleanup()
+				return
+			end
+			if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
+				agCleanup()
+				return
+			end
 			dt = dt or 1 / 60
-			if not hrp or not hrp.Parent then return end
 
 			local md = v25.MoveDirection
 			if md.Magnitude > 0 then
@@ -42549,9 +42780,19 @@ local agSetOwner = function()
 		end)
 
 		beatConn = RunService.Heartbeat:Connect(function()
-			if hrp and hrp.Parent then
-				pcall(pin)
+			if cleaned or agSessionId ~= mySession then
+				agCleanup()
+				return
 			end
+			if not hrp or not hrp.Parent or not v23 or not v23.Parent or not v25 or v25.Health <= 0 then
+				agCleanup()
+				return
+			end
+			if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
+				agCleanup()
+				return
+			end
+			pcall(pin)
 			local now = tick()
 
 			if isHeld.Value or tbl7.BlobGrab then
@@ -42576,22 +42817,10 @@ local agSetOwner = function()
 					released = true
 					releaseT = now
 				end
-
 				if now - releaseT >= RECOVER_TIME then
-					if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
-						agCleanup()
-						return
-					end
+					agCleanup()
+					return
 				end
-			end
-
-			if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
-				agCleanup()
-				return
-			end
-
-			if released and not (isHeld.Value or tbl7.BlobGrab) and now - releaseT > RECOVER_TIME then
-				agCleanup()
 			end
 		end)
 	end
@@ -42612,8 +42841,10 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 		agSetOwner()
 	end
 end)
-			
-			
+
+			 
+					
+		
 
 do
     local antiGrabV2Active = false
