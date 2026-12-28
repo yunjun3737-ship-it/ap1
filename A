@@ -42154,7 +42154,7 @@ end
 setupAntiGrab()
 
 
-		local Players = game:GetService("Players")
+	local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42192,9 +42192,9 @@ local tbl12 = {
 }
 
 Antis:AddToggle("AntiSetOwnerToggle", {
-	Text = "Anti S",
+	Text = "Anti Garb (BETA)",
 	Default = false,
-	Tooltip = "Anti Set-Owner: AP/AO Rigidity lock + Stepped CFrame override + ownership reclaim + foreign physics removal + recovery.",
+	Tooltip = "",
 	Callback = function(Value)
 		tbl8.AntiSetOwner = Value
 		tbl9.AGTSet["Anti Set-Owner"] = Value
@@ -42215,16 +42215,40 @@ pcall(function()
 end)
 
 local agCooldownUntil = 0
+local agSessionId = 0
+local agActiveCleanup = nil
+
+local function purgeLeftoverMovers(root)
+	if not root then return end
+	pcall(function()
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:GetAttribute("_8minAG") then
+				pcall(function() d:Destroy() end)
+			end
+		end
+	end)
+end
+
 local agSetOwner = function()
 	if flag11 then return end
 	if tick() < agCooldownUntil then return end
 
 	if (isHeld.Value or tbl7.BlobGrab) and tbl8.AntiGrab and tbl8.AntiSetOwner and not tbl7.States["Anti Grab"] then
+		if agActiveCleanup then
+			pcall(agActiveCleanup)
+			agActiveCleanup = nil
+		end
+
+		agSessionId += 1
+		local mySession = agSessionId
+
 		tbl11.Struggle:FireServer()
 		local v23, v24, v25 = tbl12.Char()
 		local torso = v23 and v23:FindFirstChild("Torso")
 		local hrp = v24 or torso
 		if not (v25 and hrp) then return end
+
+		purgeLeftoverMovers(v23)
 
 		local prevRequiresNeck = v25.RequiresNeck
 		local prevAutoRotate = v25.AutoRotate
@@ -42328,6 +42352,7 @@ local agSetOwner = function()
 			end
 		end)
 		descRemConn = v23.DescendantRemoving:Connect(function(d)
+			if agSessionId ~= mySession then return end
 			if d:GetAttribute("_8minAG") and (d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment")) then
 				task.defer(ensureMovers)
 			end
@@ -42369,7 +42394,7 @@ local agSetOwner = function()
 			end
 		end
 
-		local STRUGGLE_RATE = 1 / 35
+		local STRUGGLE_RATE = 1 / 45
 		local RAGDOLL_RATE = 1 / 30
 		local AG_COOLDOWN = 1.5
 		local cleaned = false
@@ -42388,6 +42413,7 @@ local agSetOwner = function()
 			pcall(function() if agAP2 then agAP2:Destroy() end end)
 			pcall(function() if agAO2 then agAO2:Destroy() end end)
 			pcall(function() if agAtt2 then agAtt2:Destroy() end end)
+			purgeLeftoverMovers(v23)
 			pcall(function()
 				for _, d in ipairs(v23:GetDescendants()) do
 					if isForeign(d) then pcall(function() d:Destroy() end) end
@@ -42426,9 +42452,14 @@ local agSetOwner = function()
 					v25:ChangeState(Enum.HumanoidStateType.Running)
 				end
 			end)
-			tbl7.States["Anti Grab"] = false
+			if agSessionId == mySession then
+				tbl7.States["Anti Grab"] = false
+				agActiveCleanup = nil
+			end
 			agCooldownUntil = tick() + AG_COOLDOWN
 		end
+
+		agActiveCleanup = agCleanup
 
 		local nStruggle = tick() + STRUGGLE_RATE
 		local nRagdoll = tick()
@@ -42442,7 +42473,7 @@ local agSetOwner = function()
 		end
 
 		cfConn = hrp:GetPropertyChangedSignal("CFrame"):Connect(function()
-			if cleaned or not hrp.Parent then return end
+			if cleaned or agSessionId ~= mySession or not hrp.Parent then return end
 			local cur = hrp.Position
 			if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 2 then
 				pcall(pin)
@@ -42450,7 +42481,10 @@ local agSetOwner = function()
 		end)
 
 		steppedConn = RunService.Stepped:Connect(function(_, dt)
-			if cleaned then return end
+			if cleaned or agSessionId ~= mySession then
+				agCleanup()
+				return
+			end
 			dt = dt or 1 / 60
 			if not hrp or not hrp.Parent or not v25 or v25.Health <= 0 then
 				agCleanup()
@@ -42539,7 +42573,10 @@ local agSetOwner = function()
 		end)
 
 		beatConn = RunService.Heartbeat:Connect(function()
-			if cleaned then return end
+			if cleaned or agSessionId ~= mySession then
+				agCleanup()
+				return
+			end
 			if not hrp or not hrp.Parent or not v25 or v25.Health <= 0 then
 				agCleanup()
 				return
@@ -42598,7 +42635,11 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 		agSetOwner()
 	end
 end)
+	
 
+		
+			
+				
 do
     local antiGrabV2Active = false
     local antiGrabV2Task = nil
