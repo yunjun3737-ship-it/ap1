@@ -42180,6 +42180,462 @@ local function setupAntiGrab()
 end
 setupAntiGrab()
 
+do
+	local Players = game:GetService("Players")
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+	local RunService = game:GetService("RunService")
+
+	local LocalPlayer = Players.LocalPlayer
+	local isHeld = LocalPlayer:WaitForChild("IsHeld")
+
+	local flag11 = false
+	local tbl7 = { BlobGrab = false, States = {} }
+	local tbl8 = { AntiGrab = true, AntiSetOwner = false, WalkSpeed = false }
+	local tbl9 = { AGTSet = { ["Anti Set-Owner"] = true }, WalkSpeed = 16 }
+	local tbl11 = {
+		Struggle = ReplicatedStorage:WaitForChild("CharacterEvents"):WaitForChild("Struggle"),
+		RagdollRemote = ReplicatedStorage:WaitForChild("CharacterEvents"):WaitForChild("RagdollRemote"),
+		SetNetworkOwner = ReplicatedStorage:WaitForChild("GrabEvents"):WaitForChild("SetNetworkOwner"),
+	}
+	local tbl12 = {
+		Char = function()
+			local c = LocalPlayer.Character
+			if not c then return nil, nil, nil end
+			return c, c:FindFirstChild("HumanoidRootPart"), c:FindFirstChildOfClass("Humanoid")
+		end,
+		ResetVelocity = function(p)
+			if not p then return end
+			p.AssemblyLinearVelocity = Vector3.zero
+			p.AssemblyAngularVelocity = Vector3.zero
+		end,
+		IsNetworkOwner = function(p)
+			if not p or not p.Parent then return false end
+			local ok, res = pcall(function()
+				return isnetworkowner(p)
+			end)
+			if ok then return res == true end
+			return p.ReceiveAge == 0
+		end,
+	}
+
+	Antis:AddToggle("AntiSetOwnerToggle", {
+		Text = "Anti Set-Owner",
+		Default = false,
+		Tooltip = "Anti Set-Owner: AP/AO Rigidity lock + Stepped CFrame override + ownership reclaim + foreign physics removal + recovery.",
+		Callback = function(Value)
+			tbl8.AntiSetOwner = Value
+			tbl9.AGTSet["Anti Set-Owner"] = Value
+			if not Value then
+				pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
+			end
+		end,
+	})
+
+	pcall(function()
+		toggles.AntiGrab:OnChanged(function(v)
+			if v then return end
+			tbl8.AntiSetOwner = false
+			tbl9.AGTSet["Anti Set-Owner"] = false
+			pcall(function() toggles.AntiSetOwnerToggle:SetValue(false) end)
+			pcall(function() HubLib.Toggles.FakePosToggle:SetValue(false) end)
+		end)
+	end)
+
+	local agCooldownUntil = 0
+	local agSetOwner = function()
+		if flag11 then return end
+		if tick() < agCooldownUntil then return end
+
+		if (isHeld.Value or tbl7.BlobGrab) and tbl8.AntiGrab and tbl8.AntiSetOwner and not tbl7.States["Anti Grab"] then
+			tbl11.Struggle:FireServer()
+			local v23, v24, v25 = tbl12.Char()
+			local torso = v23 and v23:FindFirstChild("Torso")
+			local hrp = v24 or torso
+			if not (v25 and hrp) then return end
+			v25.RequiresNeck = false
+			v25.AutoRotate = false
+			tbl12.ResetVelocity(hrp)
+			tbl7.States["Anti Grab"] = true
+
+			local set = tbl9.AGTSet or {}
+			local sit = set["Anti-Kill"] == true
+			local noRagdoll = set["No Ragdoll"] == true
+
+			local pinCF = hrp.CFrame
+			local position = pinCF.Position
+			local lookDir = Vector3.new(pinCF.LookVector.X, 0, pinCF.LookVector.Z)
+			if lookDir.Magnitude < 1e-3 then lookDir = Vector3.new(0, 0, -1) end
+			lookDir = lookDir.Unit
+			local groundOff = 3
+			local maxY = position.Y
+
+			local agAtt, agAP, agAO
+			local agAtt2, agAP2, agAO2
+			local function createMovers(apName, aoName, suffix)
+				local a = Instance.new("Attachment")
+				a.Name = "_8minAG_Att" .. suffix
+				a:SetAttribute("_8minAG", true)
+				a.Parent = hrp
+				local ap = Instance.new("AlignPosition")
+				ap.Name = apName
+				ap:SetAttribute("_8minAG", true)
+				ap.Mode = Enum.PositionAlignmentMode.OneAttachment
+				ap.Attachment0 = a
+				ap.RigidityEnabled = true
+				ap.Enabled = false
+				ap.Position = pinCF.Position
+				ap.Parent = hrp
+				local ao = Instance.new("AlignOrientation")
+				ao.Name = aoName
+				ao:SetAttribute("_8minAG", true)
+				ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
+				ao.Attachment0 = a
+				ao.RigidityEnabled = true
+				ao.Enabled = false
+				ao.CFrame = pinCF - pinCF.Position
+				ao.Parent = hrp
+				return a, ap, ao
+			end
+			pcall(function()
+				agAtt, agAP, agAO = createMovers("_8minAG_AP", "_8minAG_AO", "")
+				agAtt2, agAP2, agAO2 = createMovers("_8minAG_AP2", "_8minAG_AO2", "2")
+			end)
+
+			local function ensureMovers()
+				if not agAP or not agAP.Parent then
+					pcall(function() agAtt, agAP, agAO = createMovers("_8minAG_AP", "_8minAG_AO", "") end)
+				end
+				if not agAP2 or not agAP2.Parent then
+					pcall(function() agAtt2, agAP2, agAO2 = createMovers("_8minAG_AP2", "_8minAG_AO2", "2") end)
+				end
+			end
+
+			pcall(function()
+				for _, bp in ipairs(v23:GetDescendants()) do
+					if bp:IsA("BasePart") then
+						bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
+						bp.Massless = false
+					end
+				end
+			end)
+
+			local function isForeign(d)
+				if d:GetAttribute("_8minAG") or d:GetAttribute("_8min") then return false end
+				if d:IsA("Motor6D") then return false end
+				if d:IsA("BodyMover") then return true end
+				if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld") then
+					local p0, p1 = d.Part0, d.Part1
+					return (p0 and not p0:IsDescendantOf(v23)) or (p1 and not p1:IsDescendantOf(v23)) or false
+				end
+				if d:IsA("Constraint") then
+					local a0, a1 = d.Attachment0, d.Attachment1
+					return (a0 and not a0:IsDescendantOf(v23)) or (a1 and not a1:IsDescendantOf(v23)) or false
+				end
+				return false
+			end
+
+			pcall(function()
+				for _, d in ipairs(v23:GetDescendants()) do
+					if isForeign(d) then pcall(function() d:Destroy() end) end
+				end
+			end)
+
+			local descConn, descRemConn
+			descConn = v23.DescendantAdded:Connect(function(d)
+				if isForeign(d) then
+					task.defer(function()
+						if d.Parent then pcall(function() d:Destroy() end) end
+					end)
+				end
+			end)
+			descRemConn = v23.DescendantRemoving:Connect(function(d)
+				if d:GetAttribute("_8minAG") and (d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment")) then
+					task.defer(ensureMovers)
+				end
+			end)
+
+			local rayParams = RaycastParams.new()
+			rayParams.FilterType = Enum.RaycastFilterType.Exclude
+			rayParams.FilterDescendantsInstances = { v23 }
+			local function groundY(pos)
+				local hit = workspace:Raycast(pos + Vector3.new(0, 500, 0), Vector3.new(0, -1000, 0), rayParams)
+				return hit and hit.Position.Y or nil
+			end
+			pcall(function()
+				local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
+				if gy then
+					position = Vector3.new(position.X, gy + groundOff, position.Z)
+				else
+					local spawn = workspace:FindFirstChild("SpawnLocation")
+					if spawn then
+						position = Vector3.new(position.X, spawn.Position.Y + groundOff, position.Z)
+					end
+				end
+				pinCF = CFrame.lookAt(position, position + lookDir)
+				maxY = position.Y
+			end)
+
+			local function pin()
+				if not hrp.Parent then return end
+				local cur = hrp.Position
+				if cur.Y < -200 or cur.Magnitude > 5000 then
+					hrp.CFrame = pinCF
+				end
+				hrp.CFrame = pinCF
+				for _, bp in ipairs(v23:GetDescendants()) do
+					if bp:IsA("BasePart") then
+						bp.AssemblyLinearVelocity = Vector3.zero
+						bp.AssemblyAngularVelocity = Vector3.zero
+					end
+				end
+			end
+
+			local STRUGGLE_RATE = 1 / 45
+			local RAGDOLL_RATE = 1 / 30
+			local AG_COOLDOWN = 1.5
+			local steppedConn, beatConn, cfConn
+			local function agCleanup()
+				if steppedConn then steppedConn:Disconnect() steppedConn = nil end
+				if beatConn then beatConn:Disconnect() beatConn = nil end
+				if cfConn then cfConn:Disconnect() cfConn = nil end
+				if descConn then descConn:Disconnect() descConn = nil end
+				if descRemConn then descRemConn:Disconnect() descRemConn = nil end
+				pcall(function() if agAP then agAP:Destroy() end end)
+				pcall(function() if agAO then agAO:Destroy() end end)
+				pcall(function() if agAtt then agAtt:Destroy() end end)
+				pcall(function() if agAP2 then agAP2:Destroy() end end)
+				pcall(function() if agAO2 then agAO2:Destroy() end end)
+				pcall(function() if agAtt2 then agAtt2:Destroy() end end)
+				pcall(function()
+					for _, d in ipairs(v23:GetDescendants()) do
+						if isForeign(d) then pcall(function() d:Destroy() end) end
+					end
+				end)
+				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
+				pcall(function()
+					local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
+					if gy then
+						local gPos = Vector3.new(hrp.Position.X, gy + groundOff, hrp.Position.Z)
+						hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
+					end
+				end)
+				pcall(function()
+					for _, bp in ipairs(v23:GetDescendants()) do
+						if bp:IsA("BasePart") then
+							bp.CustomPhysicalProperties = nil
+							bp.AssemblyLinearVelocity = Vector3.zero
+							bp.AssemblyAngularVelocity = Vector3.zero
+						end
+					end
+				end)
+				pcall(function()
+					v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+					v25:ChangeState(Enum.HumanoidStateType.Running)
+					v25.PlatformStand = false
+				end)
+				agCooldownUntil = tick() + AG_COOLDOWN
+				pcall(function()
+					local target = v24 or hrp
+					if target then
+						tbl11.RagdollRemote:FireServer(target, 0.15)
+					end
+				end)
+			end
+
+			local nStruggle = tick() + STRUGGLE_RATE
+			local nRagdoll = tick()
+			local nReclaim = 0
+			local releaseT = 0
+			local RECOVER_TIME = 0.4
+			local released = false
+
+			for _ = 1, 3 do
+				pcall(function() tbl11.Struggle:FireServer() end)
+			end
+
+			cfConn = hrp:GetPropertyChangedSignal("CFrame"):Connect(function()
+				if not hrp.Parent then return end
+				local cur = hrp.Position
+				if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 2 then
+					pcall(pin)
+				end
+			end)
+
+			steppedConn = RunService.Stepped:Connect(function(_, dt)
+				dt = dt or 1 / 60
+				if not hrp or not hrp.Parent then return end
+
+				local md = v25.MoveDirection
+				if md.Magnitude > 0 then
+					local ws = 16
+					pcall(function() if tbl8.WalkSpeed and tbl9.WalkSpeed > ws then ws = tbl9.WalkSpeed end end)
+					if ws < 16 then ws = 16 end
+					local flatMD = Vector3.new(md.X, 0, md.Z)
+					if flatMD.Magnitude > 1e-3 then
+						position = position + flatMD.Unit * ws * dt
+					end
+
+					local gy = groundY(Vector3.new(position.X, 500, position.Z))
+					if gy then
+						position = Vector3.new(position.X, gy + groundOff, position.Z)
+					end
+
+					local flat = flatMD
+					if flat.Magnitude > 1e-3 then
+						lookDir = lookDir:Lerp(flat.Unit, math.min(dt * 12, 1))
+						if lookDir.Magnitude < 1e-3 then lookDir = flat.Unit else lookDir = lookDir.Unit end
+					end
+				else
+					local gy = groundY(Vector3.new(position.X, 500, position.Z))
+					if gy then
+						position = Vector3.new(position.X, gy + groundOff, position.Z)
+					end
+				end
+
+				if position.Y > maxY + 1 then
+					position = Vector3.new(position.X, maxY, position.Z)
+				end
+				pinCF = CFrame.lookAt(position, position + lookDir)
+
+				pcall(function()
+					local vel = hrp.AssemblyLinearVelocity
+					if vel.Magnitude > 120 then
+						for _, bp in ipairs(v23:GetDescendants()) do
+							if bp:IsA("BasePart") then
+								bp.AssemblyLinearVelocity = Vector3.zero
+								bp.AssemblyAngularVelocity = Vector3.zero
+							end
+						end
+						hrp.CFrame = pinCF
+					end
+				end)
+
+				pcall(ensureMovers)
+				local owner = tbl12.IsNetworkOwner(hrp) == true
+				if owner then
+					for _, ap in ipairs({agAP, agAP2}) do
+						if ap and ap.Parent then
+							ap.Position = pinCF.Position
+							if not ap.Enabled then ap.Enabled = true end
+						end
+					end
+					for _, ao in ipairs({agAO, agAO2}) do
+						if ao and ao.Parent then
+							ao.CFrame = pinCF - pinCF.Position
+							if not ao.Enabled then ao.Enabled = true end
+						end
+					end
+					pcall(pin)
+				else
+					for _, ap in ipairs({agAP, agAP2}) do
+						if ap and ap.Parent and ap.Enabled then ap.Enabled = false end
+					end
+					for _, ao in ipairs({agAO, agAO2}) do
+						if ao and ao.Parent and ao.Enabled then ao.Enabled = false end
+					end
+					pcall(pin)
+				end
+
+				v25.Sit = sit
+				pcall(function()
+					v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+					v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Physics, false)
+					v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+					v25.PlatformStand = false
+				end)
+			end)
+
+			beatConn = RunService.Heartbeat:Connect(function()
+				if hrp and hrp.Parent then
+					pcall(pin)
+				end
+				local now = tick()
+
+				if isHeld.Value or tbl7.BlobGrab then
+					released = false
+					if now >= nStruggle then
+						pcall(function() tbl11.Struggle:FireServer() end)
+						nStruggle = math.max(nStruggle + STRUGGLE_RATE, now - STRUGGLE_RATE)
+					end
+					if v24 and not noRagdoll and now >= nRagdoll then
+						pcall(function() tbl11.RagdollRemote:FireServer(v24, sit and 0.11 or 0) end)
+						nRagdoll = math.max(nRagdoll + RAGDOLL_RATE, now - RAGDOLL_RATE)
+					end
+					if now >= nReclaim then
+						nReclaim = now + 1 / 60
+						local owner = tbl12.IsNetworkOwner(hrp) == true
+						if not owner then
+							pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
+						end
+					end
+				else
+					if not released then
+						released = true
+						releaseT = now
+					end
+
+					if now - releaseT >= RECOVER_TIME then
+						if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
+							tbl7.States["Anti Grab"] = false
+							v25.AutoRotate = true
+							agCleanup()
+							if sit then
+								task.delay(0.1, function()
+									if not v25.SeatPart then
+										v25.Sit = false
+										v25:ChangeState(Enum.HumanoidStateType.Running)
+									end
+								end)
+							end
+							return
+						end
+					end
+				end
+
+				if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
+					tbl7.States["Anti Grab"] = false
+					v25.AutoRotate = true
+					agCleanup()
+					return
+				end
+
+				if released and not (isHeld.Value or tbl7.BlobGrab) and now - releaseT > RECOVER_TIME then
+					tbl7.States["Anti Grab"] = false
+					v25.AutoRotate = true
+					agCleanup()
+					if sit then
+						task.delay(0.1, function()
+							if not v25.SeatPart then
+								v25.Sit = false
+								v25:ChangeState(Enum.HumanoidStateType.Running)
+							end
+						end)
+					end
+				end
+			end)
+		end
+	end
+
+	tbl12.AntiGrab = function()
+		return agSetOwner()
+	end
+
+	RunService.Heartbeat:Connect(function()
+		if tbl8.AntiGrab and tbl8.AntiSetOwner and (isHeld.Value or tbl7.BlobGrab) then
+			agSetOwner()
+		end
+	end)
+
+	isHeld:GetPropertyChangedSignal("Value"):Connect(function()
+		if isHeld.Value and tbl8.AntiGrab and tbl8.AntiSetOwner then
+			agSetOwner()
+		end
+	end)
+end
 		  
 	
 do
