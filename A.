@@ -42152,7 +42152,9 @@ local function setupAntiGrab()
 	
 end
 setupAntiGrab()
-local Players = game:GetService("Players")
+
+
+		local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42190,7 +42192,7 @@ local tbl12 = {
 }
 
 Antis:AddToggle("AntiSetOwnerToggle", {
-	Text = "Anti Set-Owner",
+	Text = "Anti S",
 	Default = false,
 	Tooltip = "Anti Set-Owner: AP/AO Rigidity lock + Stepped CFrame override + ownership reclaim + foreign physics removal + recovery.",
 	Callback = function(Value)
@@ -42223,6 +42225,11 @@ local agSetOwner = function()
 		local torso = v23 and v23:FindFirstChild("Torso")
 		local hrp = v24 or torso
 		if not (v25 and hrp) then return end
+
+		local prevRequiresNeck = v25.RequiresNeck
+		local prevAutoRotate = v25.AutoRotate
+		local prevMassless = {}
+
 		v25.RequiresNeck = false
 		v25.AutoRotate = false
 		tbl12.ResetVelocity(hrp)
@@ -42284,6 +42291,7 @@ local agSetOwner = function()
 		pcall(function()
 			for _, bp in ipairs(v23:GetDescendants()) do
 				if bp:IsA("BasePart") then
+					prevMassless[bp] = bp.Massless
 					bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
 					bp.Massless = false
 				end
@@ -42364,8 +42372,11 @@ local agSetOwner = function()
 		local STRUGGLE_RATE = 1 / 35
 		local RAGDOLL_RATE = 1 / 30
 		local AG_COOLDOWN = 1.5
+		local cleaned = false
 		local steppedConn, beatConn, cfConn
 		local function agCleanup()
+			if cleaned then return end
+			cleaned = true
 			if steppedConn then steppedConn:Disconnect() steppedConn = nil end
 			if beatConn then beatConn:Disconnect() beatConn = nil end
 			if cfConn then cfConn:Disconnect() cfConn = nil end
@@ -42394,19 +42405,28 @@ local agSetOwner = function()
 				for _, bp in ipairs(v23:GetDescendants()) do
 					if bp:IsA("BasePart") then
 						bp.CustomPhysicalProperties = nil
+						if prevMassless[bp] ~= nil then
+							bp.Massless = prevMassless[bp]
+						end
 						bp.AssemblyLinearVelocity = Vector3.zero
 						bp.AssemblyAngularVelocity = Vector3.zero
 					end
 				end
 			end)
 			pcall(function()
+				v25.RequiresNeck = prevRequiresNeck
+				v25.AutoRotate = prevAutoRotate
+				v25.Sit = false
+				v25.PlatformStand = false
 				v25:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
 				v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
 				v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
 				v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
-				v25:ChangeState(Enum.HumanoidStateType.Running)
-				v25.PlatformStand = false
+				if not v25.SeatPart then
+					v25:ChangeState(Enum.HumanoidStateType.Running)
+				end
 			end)
+			tbl7.States["Anti Grab"] = false
 			agCooldownUntil = tick() + AG_COOLDOWN
 		end
 
@@ -42422,7 +42442,7 @@ local agSetOwner = function()
 		end
 
 		cfConn = hrp:GetPropertyChangedSignal("CFrame"):Connect(function()
-			if not hrp.Parent then return end
+			if cleaned or not hrp.Parent then return end
 			local cur = hrp.Position
 			if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 2 then
 				pcall(pin)
@@ -42430,8 +42450,12 @@ local agSetOwner = function()
 		end)
 
 		steppedConn = RunService.Stepped:Connect(function(_, dt)
+			if cleaned then return end
 			dt = dt or 1 / 60
-			if not hrp or not hrp.Parent then return end
+			if not hrp or not hrp.Parent or not v25 or v25.Health <= 0 then
+				agCleanup()
+				return
+			end
 
 			local md = v25.MoveDirection
 			if md.Magnitude > 0 then
@@ -42515,9 +42539,12 @@ local agSetOwner = function()
 		end)
 
 		beatConn = RunService.Heartbeat:Connect(function()
-			if hrp and hrp.Parent then
-				pcall(pin)
+			if cleaned then return end
+			if not hrp or not hrp.Parent or not v25 or v25.Health <= 0 then
+				agCleanup()
+				return
 			end
+			pcall(pin)
 			local now = tick()
 
 			if isHeld.Value or tbl7.BlobGrab then
@@ -42543,43 +42570,14 @@ local agSetOwner = function()
 					releaseT = now
 				end
 
-				if now - releaseT >= RECOVER_TIME then
-					if not tbl8.AntiGrab then
-						tbl7.States["Anti Grab"] = false
-						v25.AutoRotate = true
-						agCleanup()
-						if sit then
-							task.delay(0.1, function()
-								if not v25.SeatPart then
-									v25.Sit = false
-									v25:ChangeState(Enum.HumanoidStateType.Running)
-								end
-							end)
-						end
-						return
-					end
+				if not tbl8.AntiGrab or not tbl8.AntiSetOwner or (now - releaseT > RECOVER_TIME) then
+					agCleanup()
+					return
 				end
 			end
 
-			if not tbl8.AntiGrab then
-				tbl7.States["Anti Grab"] = false
-				v25.AutoRotate = true
+			if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
 				agCleanup()
-				return
-			end
-
-			if released and not (isHeld.Value or tbl7.BlobGrab) and now - releaseT > RECOVER_TIME then
-				tbl7.States["Anti Grab"] = false
-				v25.AutoRotate = true
-				agCleanup()
-				if sit then
-					task.delay(0.1, function()
-						if not v25.SeatPart then
-							v25.Sit = false
-							v25:ChangeState(Enum.HumanoidStateType.Running)
-						end
-					end)
-				end
 			end
 		end)
 	end
