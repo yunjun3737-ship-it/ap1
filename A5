@@ -42154,7 +42154,10 @@ end
 setupAntiGrab()
 
 
-	local Players = game:GetService("Players")
+	
+				 
+			
+				local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -42192,9 +42195,9 @@ local tbl12 = {
 }
 
 Antis:AddToggle("AntiSetOwnerToggle", {
-	Text = "Anti Garb (BETA)",
+	Text = "Anti Set-Owner",
 	Default = false,
-	Tooltip = "",
+	Tooltip = "Anti Set-Owner: AP/AO Rigidity lock + Stepped CFrame override + ownership reclaim + foreign physics removal + recovery.",
 	Callback = function(Value)
 		tbl8.AntiSetOwner = Value
 		tbl9.AGTSet["Anti Set-Owner"] = Value
@@ -42252,7 +42255,7 @@ local agSetOwner = function()
 
 		local prevRequiresNeck = v25.RequiresNeck
 		local prevAutoRotate = v25.AutoRotate
-		local prevMassless = {}
+		local prevProps = {}
 
 		v25.RequiresNeck = false
 		v25.AutoRotate = false
@@ -42315,7 +42318,10 @@ local agSetOwner = function()
 		pcall(function()
 			for _, bp in ipairs(v23:GetDescendants()) do
 				if bp:IsA("BasePart") then
-					prevMassless[bp] = bp.Massless
+					prevProps[bp] = {
+						Massless = bp.Massless,
+						CustomPhysicalProperties = bp.CustomPhysicalProperties,
+					}
 					bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
 					bp.Massless = false
 				end
@@ -42428,16 +42434,15 @@ local agSetOwner = function()
 				end
 			end)
 			pcall(function()
-				for _, bp in ipairs(v23:GetDescendants()) do
-					if bp:IsA("BasePart") then
-						bp.CustomPhysicalProperties = nil
-						if prevMassless[bp] ~= nil then
-							bp.Massless = prevMassless[bp]
-						end
+				for bp, orig in pairs(prevProps) do
+					if bp and bp.Parent then
+						bp.CustomPhysicalProperties = orig.CustomPhysicalProperties
+						bp.Massless = orig.Massless
 						bp.AssemblyLinearVelocity = Vector3.zero
 						bp.AssemblyAngularVelocity = Vector3.zero
 					end
 				end
+				table.clear(prevProps)
 			end)
 			pcall(function()
 				v25.RequiresNeck = prevRequiresNeck
@@ -42635,10 +42640,7 @@ isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 		agSetOwner()
 	end
 end)
-	
 
-		
-			
 				
 do
     local antiGrabV2Active = false
