@@ -42154,7 +42154,6 @@ end
 setupAntiGrab()
  
 			 
-	
 if type(_G._8minAG_Unload) == "function" then
 	pcall(_G._8minAG_Unload)
 end
@@ -42459,6 +42458,11 @@ local agSetOwner = function()
 					tbl11.DestroyGrabLine:FireServer(hrp)
 				end
 			end)
+			pcall(function()
+				if v24 then
+					tbl11.RagdollRemote:FireServer(v24, 0)
+				end
+			end)
 			pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
 			pcall(function()
 				local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
@@ -42496,25 +42500,8 @@ local agSetOwner = function()
 				v25:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
 				v25:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
 				v25:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
-				v25:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+				v25:ChangeState(Enum.HumanoidStateType.Running)
 				v25.PlatformStand = false
-			end)
-			task.spawn(function()
-				if not v25 or not v25.Parent or v25.Health <= 0 then return end
-				if agSessionId ~= mySession then return end
-				pcall(function()
-					v25.Sit = true
-					v25:ChangeState(Enum.HumanoidStateType.Seated)
-				end)
-				RunService.Heartbeat:Wait()
-				if not v25 or not v25.Parent or v25.Health <= 0 then return end
-				if agSessionId ~= mySession then return end
-				pcall(function()
-					if not v25.SeatPart then
-						v25.Sit = false
-						v25:ChangeState(Enum.HumanoidStateType.Running)
-					end
-				end)
 			end)
 			if agSessionId == mySession then
 				tbl7.States["Anti Grab"] = false
@@ -42709,9 +42696,7 @@ _G._8minAG_Unload = function()
 	purgeAGMovers(LocalPlayer.Character)
 	tbl7.States["Anti Grab"] = false
 end
-					
-				
-					
+
 		
 
 do
