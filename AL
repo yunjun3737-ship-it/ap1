@@ -42153,7 +42153,6 @@ local function setupAntiGrab()
 end
 setupAntiGrab()
  
-			 
 if type(_G._8minAG_Unload) == "function" then
 	pcall(_G._8minAG_Unload)
 end
@@ -42458,11 +42457,6 @@ local agSetOwner = function()
 					tbl11.DestroyGrabLine:FireServer(hrp)
 				end
 			end)
-			pcall(function()
-				if v24 then
-					tbl11.RagdollRemote:FireServer(v24, 0)
-				end
-			end)
 			pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
 			pcall(function()
 				local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
@@ -42508,6 +42502,12 @@ local agSetOwner = function()
 				agActiveCleanup = nil
 			end
 			agCooldownUntil = tick() + AG_COOLDOWN
+			pcall(function()
+				local target = v24 or hrp
+				if target then
+					tbl11.RagdollRemote:FireServer(target, 0.15)
+				end
+			end)
 		end
 
 		agActiveCleanup = agCleanup
@@ -42697,7 +42697,6 @@ _G._8minAG_Unload = function()
 	tbl7.States["Anti Grab"] = false
 end
 
-		
 
 do
     local antiGrabV2Active = false
