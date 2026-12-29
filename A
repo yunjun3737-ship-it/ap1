@@ -41314,6 +41314,7 @@ local function setupAntiGrab()
 
 do
 		
+						
 local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local RunService = game:GetService("RunService")
@@ -41365,6 +41366,67 @@ local Players = game:GetService("Players")
 		end,
 	})
 
+	local agSafe = {}
+	local agLimbs = {
+		Head = CFrame.new(0, 1.5, 0),
+		Torso = CFrame.new(),
+		["Left Arm"] = CFrame.new(-1.5, 0, 0),
+		["Right Arm"] = CFrame.new(1.5, 0, 0),
+		["Left Leg"] = CFrame.new(-0.5, -2, 0),
+		["Right Leg"] = CFrame.new(0.5, -2, 0),
+	}
+
+	local function agCast(from, direction, char)
+		local ignore = { char }
+		for _, name in ipairs({ "GrabParts", "PlayerCharacterLocationDetector" }) do
+			local object = workspace:FindFirstChild(name)
+			if object then table.insert(ignore, object) end
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		for _ = 1, 10 do
+			params.FilterDescendantsInstances = ignore
+			local hit = workspace:Raycast(from, direction, params)
+			if not hit then return nil end
+			local part = hit.Instance
+			if part == workspace.Terrain or (part.CanCollide and part.Anchored) then return hit.Position end
+			table.insert(ignore, part)
+		end
+		return nil
+	end
+
+	local function agFloor(position, char)
+		local hit = agCast(position + Vector3.new(0, 0.5, 0), Vector3.new(0, -60, 0), char)
+		return hit and hit.Y or nil
+	end
+
+	local function agHold(char, hrp, hum)
+		for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+			if track.Animation and track.Animation.AnimationId == "rbxassetid://7047322890" then
+				track:Stop()
+			end
+		end
+		local scream = (char:FindFirstChild("realHrp") or hrp):FindFirstChild("Scream")
+		if scream then scream.Playing = false end
+	end
+
+	local function agView(lookDir, dt)
+		local camera = workspace.CurrentCamera
+		if not camera or (camera.CFrame.Position - camera.Focus.Position).Magnitude >= 1 then return lookDir end
+		local view = Vector3.new(camera.CFrame.LookVector.X, 0, camera.CFrame.LookVector.Z)
+		if view.Magnitude < 1e-3 then return lookDir end
+		local turned = lookDir:Lerp(view.Unit, math.min(dt * 12, 1))
+		return turned.Magnitude < 1e-3 and view.Unit or turned.Unit
+	end
+
+	RunService.Heartbeat:Connect(function()
+		if isHeld.Value or tbl7.BlobGrab or tbl7.States["Anti Grab"] then return end
+		local _, hrp, hum = tbl12.Char()
+		if not (hrp and hum) or hum.SeatPart or hum.FloorMaterial == Enum.Material.Air then return end
+		if not tbl12.IsNetworkOwner(hrp) then return end
+		agSafe.cf, agSafe.time = hrp.CFrame, tick()
+	end)
+
 	local agOpt = { sleep = false, desync = false, kick = false, tp = false, seatless = false }
 	local agShift = nil
 
@@ -41412,31 +41474,50 @@ local Players = game:GetService("Players")
 			local look = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
 			if look.Magnitude < 1e-3 then look = Vector3.new(0, 0, -1) end
 			local back = -look.Unit
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { char }
 			for _, angle in ipairs({ 0, 45, -45, 90, -90, 180 }) do
 				local point = hrp.Position + CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(back) * 35
-				local hit = workspace:Raycast(point + Vector3.new(0, 20, 0), Vector3.new(0, -200, 0), params)
-				if hit then return Vector3.new(point.X, hit.Position.Y + 3, point.Z) end
+				local floor = agFloor(point + Vector3.new(0, 3, 0), char)
+				if floor then return Vector3.new(point.X, floor + 3, point.Z) end
 			end
 			return nil
 		end
 
+		local kickUntil, kickStart, kickForced = 0, nil, false
+
+		local function setForced(value)
+			if value then
+				if not tbl7.BlobGrab then
+					tbl7.BlobGrab, kickForced = true, true
+				end
+			elseif kickForced then
+				tbl7.BlobGrab, kickForced = false, false
+			end
+		end
+
 		local function antiKick(char, hrp)
+			local now = os.clock()
+			local tagged, fresh = false, false
 			for _, tag in ipairs(char:GetDescendants()) do
-				if tag.Name == "PartOwner" and tag:IsA("StringValue") and tag.Value ~= "" and tag.Value ~= LocalPlayer.Name
-					and seen[tag] ~= tag.Value then
-					seen[tag] = tag.Value
-					pcall(function() tbl11.RagdollRemote:FireServer(hrp, 0) end)
-					pcall(function()
-						ReplicatedStorage.GrabEvents.DestroyGrabLine:FireServer(hrp)
-					end)
-					task.delay(0.1, function()
-						if tbl8.AntiSetOwner and agOpt.kick then pcall(function() tbl11.Struggle:FireServer() end) end
-					end)
+				if tag.Name == "PartOwner" and tag:IsA("StringValue") and tag.Value ~= "" and tag.Value ~= LocalPlayer.Name then
+					tagged = true
+					if seen[tag] ~= tag.Value then
+						seen[tag], fresh = tag.Value, true
+					end
 				end
 			end
+			local lost = tagged and not tbl12.IsNetworkOwner(hrp)
+			if fresh then
+				kickUntil, kickStart = now + 1.5, now
+				pcall(function() tbl11.RagdollRemote:FireServer(hrp, 0) end)
+				pcall(function() tbl11.Struggle:FireServer() end)
+				pcall(function() ReplicatedStorage.GrabEvents.DestroyGrabLine:FireServer(hrp) end)
+			elseif lost and kickStart and now - kickStart < 8 then
+				kickUntil = math.max(kickUntil, now + 0.5)
+			end
+			if lost then
+				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, hrp.CFrame) end)
+			end
+			setForced(now < kickUntil)
 		end
 
 		local function seatlessLoop()
@@ -41552,7 +41633,12 @@ local Players = game:GetService("Players")
 			local grabbed = on and (isHeld.Value or tbl7.BlobGrab)
 			local active = on and tbl7.States["Anti Grab"] == true
 
-			if on and agOpt.kick then antiKick(char, hrp) end
+			if on and agOpt.kick then
+				antiKick(char, hrp)
+			else
+				kickUntil = 0
+				setForced(false)
+			end
 
 			if active and agOpt.tp and not wasActive then
 				agShift = pickBehind(char, hrp)
@@ -41582,7 +41668,7 @@ local Players = game:GetService("Players")
 			local item = Antis:AddToggle(id, {
 				Text = text,
 				Default = false,
-				Risky = true,
+				Risky = false,
 				Tooltip = tooltip,
 				Callback = function(value)
 					agOpt[key] = value
@@ -41594,12 +41680,12 @@ local Players = game:GetService("Players")
 			if item then table.insert(optionUI, item) end
 		end
 
-	addOption("NetworkSleep", "sleep", "Network Sleep", "Pauses network updates while grabbed")
-addOption("Desync", "desync", "Replication Desync", "Desyncs your physics while grabbed")
-addOption("AntiKick", "kick", "Anti Kick Grab", "Blocks kick grabs")
-addOption("OwnerTP", "tp", "Owner TP", "Teleports you out of grab range")
-addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")	
-  showOptions(tbl8.AntiSetOwner == true)
+		addOption("NetworkSleep", "sleep", "Network Sleep", "Pauses network updates while grabbed")
+		addOption("Desync", "desync", "Replication Desync", "Desyncs your physics while grabbed")
+		addOption("AntiKick", "kick", "Anti Kick Grab", "Starts full defense on ownership grabs")
+		addOption("OwnerTP", "tp", "Owner TP", "Teleports you out of grab range")
+		addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
+		showOptions(tbl8.AntiSetOwner == true)
 	end
 
 	pcall(function()
@@ -41638,7 +41724,6 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 			if lookDir.Magnitude < 1e-3 then lookDir = Vector3.new(0, 0, -1) end
 			lookDir = lookDir.Unit
 			local groundOff = 3
-			local maxY = position.Y
 
 			local agAtt, agAP, agAO
 			local agAtt2, agAP2, agAO2
@@ -41725,26 +41810,43 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 				end
 			end)
 
-			local rayParams = RaycastParams.new()
-			rayParams.FilterType = Enum.RaycastFilterType.Exclude
-			rayParams.FilterDescendantsInstances = { v23 }
-			local function groundY(pos)
-				local hit = workspace:Raycast(pos + Vector3.new(0, 500, 0), Vector3.new(0, -1000, 0), rayParams)
-				return hit and hit.Position.Y or nil
-			end
-			pcall(function()
-				local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
-				if gy then
-					position = Vector3.new(position.X, gy + groundOff, position.Z)
-				else
-					local spawn = workspace:FindFirstChild("SpawnLocation")
-					if spawn then
-						position = Vector3.new(position.X, spawn.Position.Y + groundOff, position.Z)
+			local frozen = {}
+			local function holdLimbs()
+				local torsoPart = v23:FindFirstChild("Torso")
+				local neck = torsoPart and torsoPart:FindFirstChild("Neck")
+				if not neck or neck.Enabled then
+					for part, value in pairs(frozen) do
+						part.CanCollide = value
+					end
+					table.clear(frozen)
+					return
+				end
+				if frozen[hrp] == nil then frozen[hrp] = hrp.CanCollide end
+				hrp.CanCollide = false
+				for name, offset in pairs(agLimbs) do
+					local limb = v23:FindFirstChild(name)
+					if limb and limb:IsA("BasePart") then
+						local extra = limb:FindFirstChild("RagdollLimbPart")
+						for _, part in ipairs({ limb, extra }) do
+							if frozen[part] == nil then frozen[part] = part.CanCollide end
+							part.CanCollide = false
+						end
+						limb.CFrame = pinCF * offset
 					end
 				end
-				pinCF = CFrame.lookAt(position, position + lookDir)
-				maxY = position.Y
-			end)
+			end
+
+			local safe = agSafe.cf
+			if safe then
+				local age = tick() - agSafe.time
+				local side = Vector3.new(position.X - safe.Position.X, 0, position.Z - safe.Position.Z).Magnitude
+				if age < 2 and (position.Y - safe.Position.Y > 8 or side > age * 40 + 10) then
+					position = safe.Position
+					local forward = Vector3.new(safe.LookVector.X, 0, safe.LookVector.Z)
+					if forward.Magnitude > 1e-3 then lookDir = forward.Unit end
+				end
+			end
+			pinCF = CFrame.lookAt(position, position + lookDir)
 
 			local function pin()
 				if not hrp.Parent then return end
@@ -41753,6 +41855,7 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 					hrp.CFrame = pinCF
 				end
 				hrp.CFrame = pinCF
+				holdLimbs()
 				for _, bp in ipairs(v23:GetDescendants()) do
 					if bp:IsA("BasePart") then
 						bp.AssemblyLinearVelocity = Vector3.zero
@@ -41763,12 +41866,18 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 
 			local STRUGGLE_RATE = 1 / 45
 			local RAGDOLL_RATE = 1 / 30
-			local AG_COOLDOWN = 1.5
+			local AG_COOLDOWN = 0.3
 			local steppedConn, beatConn, cfConn
+			local renderConn
 			local function agCleanup()
 				if steppedConn then steppedConn:Disconnect() steppedConn = nil end
 				if beatConn then beatConn:Disconnect() beatConn = nil end
 				if cfConn then cfConn:Disconnect() cfConn = nil end
+				if renderConn then renderConn:Disconnect() renderConn = nil end
+				for part, value in pairs(frozen) do
+					pcall(function() part.CanCollide = value end)
+				end
+				table.clear(frozen)
 				if descConn then descConn:Disconnect() descConn = nil end
 				if descRemConn then descRemConn:Disconnect() descRemConn = nil end
 				pcall(function() if agAP then agAP:Destroy() end end)
@@ -41784,11 +41893,10 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 				end)
 				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, pinCF) end)
 				pcall(function()
-					local gy = groundY(Vector3.new(hrp.Position.X, 500, hrp.Position.Z))
-					if gy then
-						local gPos = Vector3.new(hrp.Position.X, gy + groundOff, hrp.Position.Z)
-						hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
-					end
+					local floor = agFloor(pinCF.Position, v23)
+					local height = floor and floor + groundOff or pinCF.Position.Y
+					local gPos = Vector3.new(pinCF.Position.X, height, pinCF.Position.Z)
+					hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
 				end)
 				pcall(function()
 					for _, bp in ipairs(v23:GetDescendants()) do
@@ -41823,7 +41931,7 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 			local RECOVER_TIME = 0.4
 			local released = false
 
-			for _ = 1, 3 do
+			for _ = 1, 4 do
 				pcall(function() tbl11.Struggle:FireServer() end)
 			end
 
@@ -41833,6 +41941,10 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 				if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 2 then
 					pcall(pin)
 				end
+			end)
+
+			renderConn = RunService.RenderStepped:Connect(function()
+				if hrp.Parent then hrp.CFrame = pinCF end
 			end)
 
 			steppedConn = RunService.Stepped:Connect(function(_, dt)
@@ -41846,33 +41958,27 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 					if ws < 16 then ws = 16 end
 					local flatMD = Vector3.new(md.X, 0, md.Z)
 					if flatMD.Magnitude > 1e-3 then
-						position = position + flatMD.Unit * ws * dt
-					end
-
-					local gy = groundY(Vector3.new(position.X, 500, position.Z))
-					if gy then
-						position = Vector3.new(position.X, gy + groundOff, position.Z)
-					end
-
-					local flat = flatMD
-					if flat.Magnitude > 1e-3 then
-						lookDir = lookDir:Lerp(flat.Unit, math.min(dt * 12, 1))
-						if lookDir.Magnitude < 1e-3 then lookDir = flat.Unit else lookDir = lookDir.Unit end
-					end
-				else
-					local gy = groundY(Vector3.new(position.X, 500, position.Z))
-					if gy then
-						position = Vector3.new(position.X, gy + groundOff, position.Z)
+						local direction = flatMD.Unit
+						local distance = ws * dt
+						if not agCast(position, direction * (distance + 1.2), v23) then
+							position = position + direction * distance
+						end
+						lookDir = lookDir:Lerp(direction, math.min(dt * 12, 1))
+						if lookDir.Magnitude < 1e-3 then lookDir = direction else lookDir = lookDir.Unit end
 					end
 				end
 
-				if position.Y > maxY + 1 then
-					position = Vector3.new(position.X, maxY, position.Z)
+				local floor = agFloor(position, v23)
+				if floor then
+					local rise = math.clamp(floor + groundOff - position.Y, -40 * dt, 40 * dt)
+					position = position + Vector3.new(0, rise, 0)
 				end
 				if agShift then
-					position, maxY, agShift = agShift, agShift.Y, nil
+					position, agShift = agShift, nil
 				end
+				lookDir = agView(lookDir, dt)
 				pinCF = CFrame.lookAt(position, position + lookDir)
+				pcall(agHold, v23, hrp, v25)
 
 				pcall(function()
 					local vel = hrp.AssemblyLinearVelocity
@@ -41998,6 +42104,12 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 		return agSetOwner()
 	end
 
+	tbl12.SetPin = function(target)
+		if tbl7.States["Anti Grab"] then
+			agShift = typeof(target) == "CFrame" and target.Position or target
+		end
+	end
+
 	RunService.Heartbeat:Connect(function()
 		if tbl8.AntiGrab and tbl8.AntiSetOwner and (isHeld.Value or tbl7.BlobGrab) then
 			agSetOwner()
@@ -42008,8 +42120,7 @@ addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 		if isHeld.Value and tbl8.AntiGrab and tbl8.AntiSetOwner then
 			agSetOwner()
 		end
-	end)					
-				
+	end)
 end
 --[[끝]]		  
 		Antis:AddDropdown("AGTDropdown", {
