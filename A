@@ -41313,7 +41313,8 @@ local function setupAntiGrab()
 --[[시작]]		
 
 do
-	local Players = game:GetService("Players")
+		
+local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local RunService = game:GetService("RunService")
 
@@ -41363,6 +41364,243 @@ do
 			end
 		end,
 	})
+
+	local agOpt = { sleep = false, desync = false, kick = false, tp = false, seatless = false }
+	local agShift = nil
+
+	do
+		local setHidden = sethiddenproperty or set_hidden_property or set_hidden_prop
+		local getHidden = gethiddenproperty or get_hidden_property or get_hidden_prop
+		local sleeping, sleepStart = nil, nil
+		local repPart, repOriginal = nil, nil
+		local wasActive = false
+		local seen = setmetatable({}, { __mode = "k" })
+
+		local function setSleep(part)
+			if sleeping == part then return end
+			if sleeping and setHidden then pcall(setHidden, sleeping, "NetworkIsSleeping", false) end
+			sleeping = part
+			if part and setHidden then pcall(setHidden, part, "NetworkIsSleeping", true) end
+		end
+
+		local function desyncStop()
+			local part = repPart
+			if not part then return end
+			repPart = nil
+			pcall(setHidden, part, "PhysicsRepRootPart", repOriginal or part)
+			if part.Parent then
+				pcall(function() tbl11.RagdollRemote:FireServer(part, 0.15) end)
+			end
+		end
+
+		local function desyncStart(char, hrp)
+			if not setHidden then return end
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char }
+			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -12, 0), params)
+			local target = hit and hit.Instance
+			if not (target and target:IsA("BasePart") and target.Anchored and target ~= workspace.Terrain) then return end
+			if not repPart and getHidden then
+				local ok, value = pcall(getHidden, hrp, "PhysicsRepRootPart")
+				repOriginal = ok and value or nil
+			end
+			if pcall(setHidden, hrp, "PhysicsRepRootPart", target) then repPart = hrp end
+		end
+
+		local function pickBehind(char, hrp)
+			local look = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+			if look.Magnitude < 1e-3 then look = Vector3.new(0, 0, -1) end
+			local back = -look.Unit
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char }
+			for _, angle in ipairs({ 0, 45, -45, 90, -90, 180 }) do
+				local point = hrp.Position + CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(back) * 35
+				local hit = workspace:Raycast(point + Vector3.new(0, 20, 0), Vector3.new(0, -200, 0), params)
+				if hit then return Vector3.new(point.X, hit.Position.Y + 3, point.Z) end
+			end
+			return nil
+		end
+
+		local function antiKick(char, hrp)
+			for _, tag in ipairs(char:GetDescendants()) do
+				if tag.Name == "PartOwner" and tag:IsA("StringValue") and tag.Value ~= "" and tag.Value ~= LocalPlayer.Name
+					and seen[tag] ~= tag.Value then
+					seen[tag] = tag.Value
+					pcall(function() tbl11.RagdollRemote:FireServer(hrp, 0) end)
+					pcall(function()
+						ReplicatedStorage.GrabEvents.DestroyGrabLine:FireServer(hrp)
+					end)
+					task.delay(0.1, function()
+						if tbl8.AntiSetOwner and agOpt.kick then pcall(function() tbl11.Struggle:FireServer() end) end
+					end)
+				end
+			end
+		end
+
+		local function seatlessLoop()
+			local hkAGSt = nil
+			local hkAGModel = nil
+			local hkPlot = nil
+			local plr = LocalPlayer
+
+			while agOpt.seatless and tbl8.AntiGrab and tbl8.AntiSetOwner do
+				pcall(function()
+					for _, home in pairs(workspace.Plots:GetChildren()) do
+						for _, person in pairs(home.PlotSign.ThisPlotsOwners:GetChildren()) do
+							if person.Value == plr.Name then hkPlot = home.Name end
+						end
+						for _, person in pairs(home.PlotSign:GetChildren()) do
+							if person.Name == "Sign" then
+								if person.Screen.SurfaceGui.Frame.Visible and person.Screen.SurfaceGui.Frame.PlayerDisplayName.Text == plr.DisplayName then
+									hkPlot = home.Name
+								end
+							end
+						end
+					end
+
+					hkAGModel = workspace[plr.Name .. "SpawnedInToys"]:FindFirstChild("InstrumentWoodwindOcarina") or (hkPlot and workspace.PlotItems[hkPlot]:FindFirstChild("InstrumentWoodwindOcarina"))
+
+					if hkAGModel then
+						if plr.Character then
+							for _, prt in pairs(plr.Character:GetChildren()) do
+								if prt:FindFirstChild("PartOwner") and prt.PartOwner.Value ~= "" then
+									if hkAGModel:FindFirstChild("HoldPart") and hkAGModel.HoldPart:FindFirstChild("HoldItemRemoteFunction") then
+										task.spawn(function()
+											pcall(function() if hkAGModel.HoldPart.HoldItemRemoteFunction and hkAGModel.HoldPart.HoldItemRemoteFunction.InvokeServer then hkAGModel.HoldPart.HoldItemRemoteFunction:InvokeServer(hkAGModel, plr.Character) end end)
+										end)
+										ReplicatedStorage.MenuToys.DestroyToy:FireServer(hkAGModel)
+										if plr.Character:FindFirstChild("Humanoid") then
+											plr.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+											plr.Character.Humanoid.AutoRotate = true
+										end
+										prt.PartOwner.Value = ""
+										if plr.Character.Humanoid.Sit then
+											plr.Character.Humanoid.Sit = false
+										end
+									end
+								end
+							end
+						end
+					else
+						if plr.Character and plr:FindFirstChild("CanSpawnToy") and plr.CanSpawnToy.Value and not hkAGSt then
+							hkAGSt = tick()
+							task.spawn(function()
+								pcall(function() if ReplicatedStorage.MenuToys.SpawnToyRemoteFunction and ReplicatedStorage.MenuToys.SpawnToyRemoteFunction.InvokeServer then ReplicatedStorage.MenuToys.SpawnToyRemoteFunction:InvokeServer(
+									"InstrumentWoodwindOcarina",
+									CFrame.new(1e5, 1e5, 1e5),
+									Vector3.new(0, 0, 0)
+								) end end)
+							end)
+						elseif hkAGSt and tick() - hkAGSt > 1 and not workspace[plr.Name .. "SpawnedInToys"]:FindFirstChild("InstrumentWoodwindOcarina") then
+							hkAGSt = nil
+						end
+
+						local grabbed = false
+						if plr.Character then
+							for _, prt in pairs(plr.Character:GetChildren()) do
+								if prt:FindFirstChild("PartOwner") and prt.PartOwner.Value ~= "" then
+									grabbed = true
+								end
+							end
+						end
+
+						if grabbed then
+							ReplicatedStorage.CharacterEvents.Struggle:FireServer(plr)
+							if plr.Character and plr.Character:FindFirstChild("Humanoid") and plr.Character:FindFirstChild("HumanoidRootPart") then
+								ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(plr.Character.HumanoidRootPart, 0.00000000001)
+							end
+						end
+					end
+
+					if plr.Character and plr.Character:FindFirstChild("Humanoid") then
+						for _, track in ipairs(plr.Character.Humanoid:GetPlayingAnimationTracks()) do
+							if track.Animation.AnimationId == "rbxassetid://7047322890" then track:Stop() end
+						end
+					end
+				end)
+				task.wait()
+			end
+		end
+
+		local seatlessThread = nil
+		local optionUI = {}
+		local shown = nil
+
+		local function showOptions(value)
+			if shown == value then return end
+			shown = value
+			for _, item in ipairs(optionUI) do
+				pcall(function() item:SetVisible(value) end)
+			end
+		end
+
+		RunService.Heartbeat:Connect(function()
+			showOptions(tbl8.AntiSetOwner == true)
+
+			local wantSeatless = agOpt.seatless and tbl8.AntiGrab and tbl8.AntiSetOwner
+			if wantSeatless and (not seatlessThread or coroutine.status(seatlessThread) == "dead") then
+				seatlessThread = task.spawn(seatlessLoop)
+			elseif not wantSeatless and seatlessThread then
+				if coroutine.status(seatlessThread) ~= "dead" then pcall(task.cancel, seatlessThread) end
+				seatlessThread = nil
+			end
+
+			local char, hrp = tbl12.Char()
+			local on = tbl8.AntiGrab and tbl8.AntiSetOwner and char and hrp
+			local grabbed = on and (isHeld.Value or tbl7.BlobGrab)
+			local active = on and tbl7.States["Anti Grab"] == true
+
+			if on and agOpt.kick then antiKick(char, hrp) end
+
+			if active and agOpt.tp and not wasActive then
+				agShift = pickBehind(char, hrp)
+			end
+			wasActive = active and true or false
+			if not active then agShift = nil end
+
+			local want = nil
+			if grabbed and agOpt.sleep and tbl12.IsNetworkOwner(hrp) then
+				sleepStart = sleepStart or os.clock()
+				local passed = os.clock() - sleepStart
+				if passed < 2 and passed % 0.15 < 0.1 then want = hrp end
+			else
+				sleepStart = nil
+			end
+			setSleep(want)
+
+			if repPart and repPart ~= hrp then repPart = nil end
+			if grabbed and agOpt.desync then
+				desyncStart(char, hrp)
+			else
+				desyncStop()
+			end
+		end)
+
+		local function addOption(id, key, text, tooltip)
+			local item = Antis:AddToggle(id, {
+				Text = text,
+				Default = false,
+				Risky = true,
+				Tooltip = tooltip,
+				Callback = function(value)
+					agOpt[key] = value
+				end,
+			})
+			item = item
+				or (toggles and toggles[id])
+				or (HubLib and HubLib.Toggles and HubLib.Toggles[id])
+			if item then table.insert(optionUI, item) end
+		end
+
+	addOption("NetworkSleep", "sleep", "Network Sleep", "Pauses network updates while grabbed")
+addOption("Desync", "desync", "Replication Desync", "Desyncs your physics while grabbed")
+addOption("AntiKick", "kick", "Anti Kick Grab", "Blocks kick grabs")
+addOption("OwnerTP", "tp", "Owner TP", "Teleports you out of grab range")
+addOption("Seatless", "seatless", "Seatless", "Escapes grabs using a toy")	
+  showOptions(tbl8.AntiSetOwner == true)
+	end
 
 	pcall(function()
 		toggles.AntiGrab:OnChanged(function(v)
@@ -41631,6 +41869,9 @@ do
 				if position.Y > maxY + 1 then
 					position = Vector3.new(position.X, maxY, position.Z)
 				end
+				if agShift then
+					position, maxY, agShift = agShift, agShift.Y, nil
+				end
 				pinCF = CFrame.lookAt(position, position + lookDir)
 
 				pcall(function()
@@ -41767,7 +42008,8 @@ do
 		if isHeld.Value and tbl8.AntiGrab and tbl8.AntiSetOwner then
 			agSetOwner()
 		end
-	end)
+	end)					
+				
 end
 --[[끝]]		  
 		Antis:AddDropdown("AGTDropdown", {
@@ -41787,128 +42029,7 @@ end
 			end,
 		})
 end
-setupAntiGrab()
-
-						
-	
-	
-do
-    local antiGrabV2Active = false
-    local antiGrabV2Task = nil
-
-    Antis:AddToggle("AntiGrabSeatless", {
-        Text = "Anti-grab (Seatless)",
-        Default = false,
-        Tooltip = "Seatless-style anti-grab using an ocarina toy block instead of the normal method.",
-        Callback = function(Value)
-            antiGrabV2Active = Value
-            if Value then
-                antiGrabV2Task = task.spawn(function()
-                    local hkAGSt = nil
-                    local hkAGModel = nil
-                    local hkPlot = nil
-                    local plr = game:GetService("Players").LocalPlayer
-
-                    while antiGrabV2Active do
-                        pcall(function()
-                            for _, home in pairs(workspace.Plots:GetChildren()) do
-                                for _, person in pairs(home.PlotSign.ThisPlotsOwners:GetChildren()) do
-                                    if person.Value == plr.Name then hkPlot = home.Name end
-                                end
-                                for _, person in pairs(home.PlotSign:GetChildren()) do
-                                    if person.Name == "Sign" then
-                                        if person.Screen.SurfaceGui.Frame.Visible and person.Screen.SurfaceGui.Frame.PlayerDisplayName.Text == plr.DisplayName then
-                                            hkPlot = home.Name
-                                        end
-                                    end
-                                end
-                            end
-
-                            hkAGModel = workspace[plr.Name .. "SpawnedInToys"]:FindFirstChild("InstrumentWoodwindOcarina") or (hkPlot and workspace.PlotItems[hkPlot]:FindFirstChild("InstrumentWoodwindOcarina"))
-
-                            if hkAGModel then
-                                if plr.Character then
-                                    for _, prt in pairs(plr.Character:GetChildren()) do
-                                        if prt:FindFirstChild("PartOwner") and prt.PartOwner.Value ~= "" then
-                                            if hkAGModel:FindFirstChild("HoldPart") and hkAGModel.HoldPart:FindFirstChild("HoldItemRemoteFunction") then
-                                                task.spawn(function()
-                                                    pcall(function() if hkAGModel.HoldPart.HoldItemRemoteFunction and hkAGModel.HoldPart.HoldItemRemoteFunction.InvokeServer then hkAGModel.HoldPart.HoldItemRemoteFunction:InvokeServer(hkAGModel, plr.Character) end end)
-                                                end)
-                                                game.ReplicatedStorage.MenuToys.DestroyToy:FireServer(hkAGModel)
-                                                if plr.Character:FindFirstChild("Humanoid") then
-                                                    plr.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-                                                    plr.Character.Humanoid.AutoRotate = true
-                                                end
-                                                prt.PartOwner.Value = ""
-                                                if plr.Character.Humanoid.Sit then
-                                                    plr.Character.Humanoid.Sit = false
-                                                end
-                                            end
-                                        end
-                                    end
-                                end
-                            else
-                                if plr.Character and plr:FindFirstChild("CanSpawnToy") and plr.CanSpawnToy.Value and not hkAGSt then
-                                    hkAGSt = tick()
-                                    task.spawn(function()
-                                        pcall(function() if game.ReplicatedStorage.MenuToys.SpawnToyRemoteFunction and game.ReplicatedStorage.MenuToys.SpawnToyRemoteFunction.InvokeServer then game.ReplicatedStorage.MenuToys.SpawnToyRemoteFunction:InvokeServer(
-                                            "InstrumentWoodwindOcarina",
-                                            CFrame.new(1e5, 1e5, 1e5),
-                                            Vector3.new(0, 0, 0)
-                                        ) end end)
-                                    end)
-                                elseif hkAGSt and tick() - hkAGSt > 1 and not workspace[plr.Name .. "SpawnedInToys"]:FindFirstChild("InstrumentWoodwindOcarina") then
-                                    hkAGSt = nil
-                                end
-
-                                local grabbed = false
-                                if plr.Character then
-                                    for _, prt in pairs(plr.Character:GetChildren()) do
-                                        if prt:FindFirstChild("PartOwner") and prt.PartOwner.Value ~= "" then
-                                            grabbed = true
-                                        end
-                                    end
-                                end
-
-                                if grabbed then
-                                    game.ReplicatedStorage.CharacterEvents.Struggle:FireServer(plr)
-                                    if plr.Character and plr.Character:FindFirstChild("Humanoid") and plr.Character:FindFirstChild("HumanoidRootPart") then
-                                        game.ReplicatedStorage.CharacterEvents.RagdollRemote:FireServer(plr.Character.HumanoidRootPart, 0.00000000001)
-                                        for _, track in ipairs(plr.Character.Humanoid:GetPlayingAnimationTracks()) do
-                                            if track.Animation.AnimationId == "rbxassetid://7047322890" then track:Stop() end
-                                        end
-                                    end
-                                end
-                            end
-
-                            if plr.Character and plr.Character:FindFirstChild("Humanoid") and antiGrabV2Active then
-                                for _, track in ipairs(plr.Character.Humanoid:GetPlayingAnimationTracks()) do
-                                    if track.Animation.AnimationId == "rbxassetid://7047322890" then track:Stop() end
-                                end
-                            end
-                        end)
-                        task.wait()
-                    end
-                end)
-            else
-                if antiGrabV2Task then
-                    task.cancel(antiGrabV2Task)
-                    antiGrabV2Task = nil
-                end
-            end
-        end
-    })
-end
-
-			
-
-                                    
-            
-                        
-              
-        
-
-   
+setupAntiGrab()   
 
 do
 local Players = game:GetService("Players")
