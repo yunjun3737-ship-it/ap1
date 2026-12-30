@@ -41313,6 +41313,7 @@ local function setupAntiGrab()
 --[[시작]]		
 
 do
+	
 local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local RunService = game:GetService("RunService")
@@ -41643,9 +41644,7 @@ local Players = game:GetService("Players")
 		end
 	end)
 
-	local AG_KILL_RANGE = 80
 	local agOpt = { sleep = false, desync = false, antikill = false, tp = false, seatless = false }
-	local agThreats = {}
 	local agLoop = { count = 0, last = 0 }
 	local agShift = nil
 
@@ -41700,42 +41699,212 @@ local Players = game:GetService("Players")
 			return nil
 		end
 
-		local killSet = false
+		do -- Anti Kill: 독립 옵션. TP/소환 없음. 안티그랩 오너(BETA)만 켜져 있으면 작동
+			local AK_GUARD_RANGE = 45 -- 셋오너 사거리(약 30) + 여유
+			local AK_HOLD_TIME = 1.5 -- 마지막 공격 흔적 이후 버티는 시간
+			local attackedUntil = 0
+			local holdCF, holdChar = nil, nil
+			local saved = nil
+			local hooked = setmetatable({}, { __mode = "k" })
 
-		local function threatNear(hrp)
-			local now = os.clock()
-			for name, expire in pairs(agThreats) do
-				local other = now < expire and Players:FindFirstChild(name)
-				local body = other and other.Character
-				local root = body and body:FindFirstChild("HumanoidRootPart")
-				if root then
-					if expire - now > 52 or (root.Position - hrp.Position).Magnitude < AG_KILL_RANGE then return true end
-				elseif now >= expire or not other then
-					agThreats[name] = nil
+			-- 서버가 받는 방어 신호: Struggle, 래그돌, 그랩 라인 끊기
+			local nextStruggle, nextRagdoll, nextLine = 0, 0, 0
+			local satByMe, setAGT = nil, false
+
+			local function counterSignals(char, hrp, hum, now)
+				if now >= nextStruggle then
+					nextStruggle = now + 1 / 45
+					pcall(function() tbl11.Struggle:FireServer(LocalPlayer) end)
+				end
+				if now >= nextRagdoll then
+					nextRagdoll = now + 1 / 30
+					pcall(function() tbl11.RagdollRemote:FireServer(hrp, 0.11) end)
+				end
+				if now >= nextLine then
+					nextLine = now + 0.05
+					for _, part in ipairs(char:GetChildren()) do
+						if part:IsA("BasePart") and part:FindFirstChild("PartOwner") then
+							pcall(function() ReplicatedStorage.GrabEvents.DestroyGrabLine:FireServer(part) end)
+						end
+					end
+				end
+				if not hum.SeatPart then
+					satByMe = hum
+					hum.Sit = true
 				end
 			end
-			return false
-		end
 
-		local function killGuard()
-			local want = agOpt.antikill and tbl8.AntiGrab and tbl8.AntiSetOwner
-			if want then
-				tbl9.AGTSet["Anti-Kill"] = true
-				killSet = true
-			elseif killSet then
-				tbl9.AGTSet["Anti-Kill"] = nil
-				killSet = false
+			local function stand()
+				local hum = satByMe
+				satByMe = nil
+				if hum then
+					pcall(function()
+						if not hum.SeatPart then
+							hum.Sit = false
+							hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+						end
+					end)
+				end
 			end
-			if not want then return end
-			local _, hrp, hum = tbl12.Char()
-			if not (hrp and hum) or hum.Health <= 0 or hum.SeatPart then return end
-			local lost = not tbl12.IsNetworkOwner(hrp) and agTagged(hrp.Parent)
-			if lost or threatNear(hrp) then
+
+			-- 자동 기록: 값이 바뀔 때만 적고, 공격이 끝나거나 죽으면 파일로 저장
+			local logLines, lastState, dirty = {}, "", false
+
+			local function record(char, hrp, hum, now)
+				local head = char:FindFirstChild("Head")
+				local tag = head and head:FindFirstChild("PartOwner")
+				local rag = hum:FindFirstChild("Ragdolled")
+				local held = LocalPlayer:FindFirstChild("IsHeld")
+				local state = string.format("owner=%s tag=%s hp=%s state=%s sit=%s rag=%s held=%s",
+					tostring(tbl12.IsNetworkOwner(hrp)), tostring(tag and tag.Value), tostring(math.floor(hum.Health)),
+					tostring(hum:GetState().Name), tostring(hum.Sit), tostring(rag and rag.Value), tostring(held and held.Value))
+				if state == lastState then return end
+				lastState, dirty = state, true
+				table.insert(logLines, string.format("%.3f %s", now, state))
+				if #logLines > 400 then table.remove(logLines, 1) end
+			end
+
+			local function saveLog()
+				if not dirty then return end
+				dirty = false
+				pcall(function() writefile("AntiKillLog.txt", table.concat(logLines, "\n")) end)
+			end
+
+			local function akOn()
+				return agOpt.antikill and tbl8.AntiSetOwner == true
+			end
+
+			local function enemyNear(hrp)
+				for _, other in ipairs(Players:GetPlayers()) do
+					if other ~= LocalPlayer then
+						local body = other.Character
+						local root = body and body:FindFirstChild("HumanoidRootPart")
+						if root and (root.Position - hrp.Position).Magnitude < AK_GUARD_RANGE then return true end
+					end
+				end
+				return false
+			end
+
+			local function foreignTag(char)
+				for _, name in ipairs(AG_TAG_PARTS) do
+					if agExternal(char:FindFirstChild(name)) then return true end
+				end
+				return false
+			end
+
+			local function claim(hrp)
 				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, hrp.CFrame) end)
 			end
-		end
 
-		RunService.Heartbeat:Connect(killGuard)
+			local function protect(hum)
+				if not saved or saved.hum ~= hum then
+					saved = { hum = hum, breakJoints = hum.BreakJointsOnDeath,
+						dead = hum:GetStateEnabled(Enum.HumanoidStateType.Dead),
+						void = saved and saved.void or workspace.FallenPartsDestroyHeight }
+				end
+				pcall(function() hum.BreakJointsOnDeath = false end)
+				pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Dead, false) end)
+				pcall(function() workspace.FallenPartsDestroyHeight = 0 / 0 end)
+				if hum.Health > 0 and hum:GetState() == Enum.HumanoidStateType.Dead then
+					pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+				end
+			end
+
+			local function unprotect()
+				if not saved then return end
+				local old = saved
+				saved = nil
+				pcall(function() old.hum.BreakJointsOnDeath = old.breakJoints end)
+				pcall(function() old.hum:SetStateEnabled(Enum.HumanoidStateType.Dead, old.dead) end)
+				pcall(function() workspace.FallenPartsDestroyHeight = old.void end)
+			end
+
+			local function restore()
+				saveLog()
+				stand()
+				if setAGT then tbl9.AGTSet["Anti-Kill"] = nil; setAGT = false end
+				holdCF, holdChar, attackedUntil = nil, nil, 0
+				unprotect()
+			end
+
+			local function hook(char)
+				local function watch(object)
+					if hooked[object] or object.Name ~= "PartOwner" or not object:IsA("StringValue") then return end
+					hooked[object] = true
+					local function fire()
+						if not akOn() or object.Value == "" or object.Value == LocalPlayer.Name then return end
+						local _, hrp = tbl12.Char()
+						if not hrp then return end
+						attackedUntil = os.clock() + AK_HOLD_TIME
+						claim(hrp) -- 다음 프레임을 기다리지 않고 즉시 회수
+					end
+					object:GetPropertyChangedSignal("Value"):Connect(fire)
+					task.defer(fire)
+				end
+				for _, object in ipairs(char:GetDescendants()) do watch(object) end
+				char.DescendantAdded:Connect(watch)
+			end
+			if LocalPlayer.Character then hook(LocalPlayer.Character) end
+			LocalPlayer.CharacterAdded:Connect(hook)
+
+			RunService.Heartbeat:Connect(function(dt)
+				if not akOn() then restore() return end
+				local char, hrp, hum = tbl12.Char()
+				if not (char and hrp and hum) then return end
+				if hum.Health <= 0 then -- 실제로 죽었으면 기록 저장, 리스폰은 막지 않음
+					if satByMe then record(char, hrp, hum, os.clock()) end
+					satByMe = nil
+					saveLog()
+					unprotect()
+					return
+				end
+				if holdChar ~= char then holdChar, holdCF, attackedUntil = char, nil, 0 end
+
+				-- 순정 고정 로직이 앉기를 되돌리지 않도록 기존 Anti-Kill 값을 켜 둠
+				tbl9.AGTSet["Anti-Kill"] = true
+				setAGT = true
+
+				local now = os.clock()
+				local owner = tbl12.IsNetworkOwner(hrp)
+				if foreignTag(char) and not owner then attackedUntil = now + AK_HOLD_TIME end
+				local attacked = now < attackedUntil
+
+				-- 공격 중이거나 적이 사거리 안일 때만 보호 + 선점, 아니면 원상태
+				if attacked or enemyNear(hrp) then
+					protect(hum)
+					claim(hrp)
+				else
+					unprotect()
+				end
+				if attacked then
+					counterSignals(char, hrp, hum, now)
+					record(char, hrp, hum, now)
+				else
+					stand()
+					saveLog()
+				end
+
+				-- 앉아있거나, 순정 안티그랩이 고정 중이면 위치는 건드리지 않음
+				if hum.SeatPart or tbl7.States["Anti Grab"] then
+					holdCF = nil
+					return
+				end
+
+				if not attacked then
+					if owner and hum.FloorMaterial ~= Enum.Material.Air then holdCF = hrp.CFrame end
+					return
+				end
+
+				if not (holdCF and owner) then return end
+				local step = math.max(3, hum.WalkSpeed * (dt or 1 / 60) * 2)
+				if (hrp.Position - holdCF.Position).Magnitude <= step then
+					holdCF = hrp.CFrame -- 직접 걷는 것은 허용
+				else
+					hrp.CFrame = holdCF -- 끌려간 만큼만 원래 자리로
+					tbl12.ResetVelocity(hrp)
+				end
+			end)
+		end
 
 		local hopHome, hopFrame = nil, 0
 
@@ -41755,7 +41924,7 @@ local Players = game:GetService("Players")
 
 		local function hopStep()
 			local char, hrp, hum = tbl12.Char()
-			if not (agOpt.tp and tbl8.AntiGrab and tbl8.AntiSetOwner and hrp and hum and hum.Health > 0 and not hum.SeatPart) then
+			if not (agOpt.tp and tbl8.AntiSetOwner and hrp and hum and hum.Health > 0 and not hum.SeatPart) then
 				hopHome = nil
 				return
 			end
@@ -41787,7 +41956,7 @@ local Players = game:GetService("Players")
 			local hkPlot = nil
 			local plr = LocalPlayer
 
-			while agOpt.seatless and tbl8.AntiGrab and tbl8.AntiSetOwner do
+			while agOpt.seatless and tbl8.AntiSetOwner do
 				pcall(function()
 					for _, home in pairs(workspace.Plots:GetChildren()) do
 						for _, person in pairs(home.PlotSign.ThisPlotsOwners:GetChildren()) do
@@ -41881,7 +42050,7 @@ local Players = game:GetService("Players")
 		RunService.Heartbeat:Connect(function()
 			showOptions(tbl8.AntiSetOwner == true)
 
-			local wantSeatless = agOpt.seatless and tbl8.AntiGrab and tbl8.AntiSetOwner
+			local wantSeatless = agOpt.seatless and tbl8.AntiSetOwner
 			if wantSeatless and (not seatlessThread or coroutine.status(seatlessThread) == "dead") then
 				seatlessThread = task.spawn(seatlessLoop)
 			elseif not wantSeatless and seatlessThread then
@@ -41890,7 +42059,7 @@ local Players = game:GetService("Players")
 			end
 
 			local char, hrp = tbl12.Char()
-			local on = tbl8.AntiGrab and tbl8.AntiSetOwner and char and hrp
+			local on = tbl8.AntiSetOwner and char and hrp
 			local grabbed = on and (isHeld.Value or tbl7.BlobGrab)
 			local active = on and tbl7.States["Anti Grab"] == true
 
@@ -41950,7 +42119,7 @@ local Players = game:GetService("Players")
 
 		addOption("AG_NetworkSleep", "sleep", "Network Sleepy", "Pauses network updates while grabbed")
 		addOption("AG_Desync", "desync", "Replication Desync", "Desyncs your physics while grabbed")
-		addOption("AG_AntiKill", "antikill", "Anti Kill", "Holds your ownership against loop kill")
+		addOption("AG_AntiKill", "antikill", "Anti Kill", "Reclaims your ownership against setowner kill ")
 		addOption("AG_OwnerTP", "tp", "Owner TP", "Stays out of grab range")
 		addOption("AG_Seatless", "seatless", "Seatless", "Escapes grabs using a toy")
 		showOptions(tbl8.AntiSetOwner == true)
@@ -42201,7 +42370,7 @@ local Players = game:GetService("Players")
 			local RECOVER_TIME = 0.4
 			local released = false
 
-			for _ = 1, 4 do
+			for _ = 1, 3 do
 				pcall(function() tbl11.Struggle:FireServer() end)
 			end
 			agBurst()
@@ -42410,16 +42579,15 @@ local Players = game:GetService("Players")
 		if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then return end
 		local tag = agExternal(part)
 		if not tag then return end
-		if agOpt.antikill or agOpt.tp then
+		if agOpt.tp then
 			local now = os.clock()
-			agThreats[tag.Value] = now + 60
-			agLoop.count = now - agLoop.last < 10 and agLoop.count + 1 or 1
+						agLoop.count = now - agLoop.last < 10 and agLoop.count + 1 or 1
 			agLoop.last = now
 		end
 		if tick() < agFastAt then return end
 		agFastAt = tick() + 1 / 30
 		pcall(function() tbl11.Struggle:FireServer() end)
-		if agOpt.antikill or not tbl12.IsNetworkOwner(hrp) then
+		if not tbl12.IsNetworkOwner(hrp) then
 			pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, hrp.CFrame) end)
 		end
 		agSetOwner()
@@ -42454,9 +42622,7 @@ local Players = game:GetService("Players")
 			hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 		end)
 	end)
-
 	
-		
 end
 --[[끝]]		  
 		Antis:AddDropdown("AGTDropdown", {
