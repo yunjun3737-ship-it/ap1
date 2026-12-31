@@ -41296,19 +41296,654 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 	
        Antis:AddDivider("Anti-Grab")
 		
+local function func21(folderName, remoteName, directFolder)
+    local suffix = directFolder and "" or "Events"
+    local folder = ReplicatedStorage:WaitForChild(folderName .. suffix, 0.5)
+    return folder and folder:WaitForChild(remoteName, 0.5) or nil
+end
+
+local weakCache = setmetatable({}, { __mode = "k" })
+
+sharedState.States = sharedState.States or {}
+sharedState.States["Anti Grab"] = sharedState.States["Anti Grab"] or false
+sharedState.States.Spawning = sharedState.States.Spawning or false
+sharedState.States.Owning = sharedState.States.Owning or false
+sharedState.States.Escaping = sharedState.States.Escaping or false
+sharedState.SpawnQueue = sharedState.SpawnQueue or {}
+sharedState.SpawnOrder = sharedState.SpawnOrder or 0
+sharedState.FailedToys = sharedState.FailedToys or {}
+sharedState.ToyAuraReserved = sharedState.ToyAuraReserved or {}
+sharedState.LimbOffsetsRL = sharedState.LimbOffsetsRL or {
+    Head = CFrame.new(0, 1.5, 0),
+    ["Left Arm"] = CFrame.new(-1.5, 0, 0),
+    ["Right Arm"] = CFrame.new(1.5, 0, 0),
+    ["Left Leg"] = CFrame.new(-0.5, -2, 0),
+    ["Right Leg"] = CFrame.new(0.5, -2, 0),
+    Torso = CFrame.new(),
+}
 
 
-local function setupAntiGrab()
+							remotes = {
+								SetNetworkOwner = func21("Grab", "SetNetworkOwner"),
+								CreateGrabLine = func21("Grab", "CreateGrabLine"),
+								DestroyGrabLine = func21("Grab", "DestroyGrabLine"),
+								StickyPartEvent = func21("Player", "StickyPartEvent"),
+								SpawnToy = func21("MenuToys", "SpawnToyRemoteFunction", true),
+								DestroyToy = func21("MenuToys", "DestroyToy", true),
+								Struggle = func21("Character", "Struggle"),
+								RagdollRemote = func21("Character", "RagdollRemote"),
+								UseFood = func21("Hold", "Use"),
+								Explode = func21("Bomb", "BombExplode"),
+								Packet = func21("Grab", "ExtendGrabLine"),
+							}
+
+
+
+							api.Char = function(arg)
+								if arg == nil then
+									arg = localPlayer
+								end
+
+								if arg then
+									if weakCache[arg] then
+										local character = weakCache[arg].Character
+										local rootPart = weakCache[arg].RootPart
+										local humanoid = weakCache[arg].Humanoid
+										if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
+											return character, rootPart, humanoid
+										end
+										weakCache[arg] = nil
+									end
+
+									local character = arg.Character
+
+									if character then
+										local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
+										local humanoid = character:FindFirstChild("Humanoid")
+										weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
+										return character, realHrp, humanoid
+									end
+								end
+							end
+						end
+					end
+
+					do
+						api.ToggleMotor6D = function(arg, enabled, arg2)
+							if not arg then
+								return
+							end
+							local humanoid = arg:FindFirstChild("Humanoid")
+							local torso = arg:FindFirstChild("Torso")
+							humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
+							if not torso or not humanoid then
+								return
+							end
+
+
+
+						api.RepositionLimbs = function(arg, arg2)
+							local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
+							local torso = arg:FindFirstChild("Torso")
+							if not humanoidRootPart or not torso then
+								return
+							end
+							local neck = torso:FindFirstChild("Neck")
+							if neck and neck.Enabled then
+								return
+							end
+							local lookVector = humanoidRootPart.CFrame.LookVector
+							local vector = Vector3.new(lookVector.X, 0, lookVector.Z)
+							if vector.Magnitude < 0.001 then
+								return
+							end
+							local cframe = CFrame.lookAt(humanoidRootPart.Position, humanoidRootPart.Position + vector.Unit)
+
+							for k, value24 in pairs(sharedState.LimbOffsetsRL) do
+								local value25 = arg:FindFirstChild(k)
+
+								if value25 and value25:IsA("BasePart") then
+									local cFrame2 = cframe * value24
+
+									if value25.CFrame ~= cFrame2 then
+										value25.CFrame = cFrame2
+									end
+
+									if arg2 then
+										api.ResetVelocity(value25)
+									end
+								end
+							end
+						end
+
+						bodyVelocity = nil
+						bodyGyro = nil
+						value23 = nil
+
+						api.StopFly = function()
+							if bodyVelocity then
+								bodyVelocity:Destroy()
+								bodyVelocity = nil
+							end
+
+							if bodyGyro then
+								bodyGyro:Destroy()
+								bodyGyro = nil
+							end
+
+							local value24, value25, value26 = api.Char()
+
+							if value26 then
+								value26.PlatformStand = false
+							end
+						end
+
+						api.StartFly = function(parent2)
+							bodyGyro = Instance.new("BodyGyro")
+							bodyGyro.P = 90000
+							bodyGyro.D = 1000
+							bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+							bodyGyro.CFrame = parent2.CFrame
+							bodyGyro.Parent = parent2
+							bodyVelocity = Instance.new("BodyVelocity")
+							bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+							bodyVelocity.Velocity = Vector3.zero
+							bodyVelocity.Parent = parent2
+						end
+
+						api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
+
+
+
+						api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
+							if canCollide == nil then
+								canCollide = false
+							end
+
+							local lightPhysicalProperties
+
+							if arg3 then
+								lightPhysicalProperties = api.LightPhysicalProperties
+							else
+								lightPhysicalProperties = nil
+							end
+
+							for _, child in pairs(arg:GetChildren()) do
+								if child:IsA("BasePart") then
+									local state12
+
+									if canCollide then
+										state12 = child.Name == "Torso" or child.Name == "Head"
+									else
+										state12 = canCollide
+									end
+
+									if state12 then
+										if child.CanCollide ~= canCollide then
+											child.CanCollide = canCollide
+										end
+									elseif not canCollide then
+										if child.CanCollide ~= canCollide then
+											child.CanCollide = canCollide
+										end
+
+										if not arg2 then
+											local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
+
+											if ragdollLimbPart and ragdollLimbPart.CanCollide then
+												ragdollLimbPart.CanCollide = false
+											end
+										end
+									end
+
+									if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= lightPhysicalProperties then
+										child.CustomPhysicalProperties = lightPhysicalProperties
+									end
+								end
+							end
+						end
+
+						api.CreateAlign = function(parent2, arg)
+							local attachment = Instance.new("Attachment")
+							attachment.Name = "RSC"
+							attachment.Parent = parent2
+							local alignPosition = Instance.new("AlignPosition")
+							alignPosition.Mode = 0
+							alignPosition.Name = "RSC"
+							alignPosition.MaxForce = math.huge
+							alignPosition.Responsiveness = 200
+							alignPosition.Parent = parent2
+							alignPosition.Attachment0 = attachment
+
+							alignPosition.Destroying:Once(function()
+								if attachment then
+									attachment:Destroy()
+								end
+							end)
+
+							if arg then
+								local alignOrientation = Instance.new("AlignOrientation")
+								alignOrientation.Mode = 0
+								alignOrientation.Name = "RSC"
+								alignOrientation.MaxTorque = math.huge
+								alignOrientation.Responsiveness = 200
+								alignOrientation.Parent = parent2
+								alignOrientation.Attachment0 = attachment
+
+								alignOrientation.Destroying:Once(function()
+									if attachment then
+										attachment:Destroy()
+									end
+								end)
+
+								return alignPosition, alignOrientation
+							end
+
+							return alignPosition
+						end
+
+						api.ResetVelocity = function(arg)
+							if not arg or not arg:IsA("BasePart") then
+								return false
+							end
+
+							if arg.AssemblyAngularVelocity ~= Vector3.zero then
+								arg.AssemblyAngularVelocity = Vector3.zero
+							end
+
+							if arg.AssemblyLinearVelocity ~= Vector3.zero then
+								arg.AssemblyLinearVelocity = Vector3.zero
+							end
+
+							return true
+						end
+
+
+
+					api.AntiGrab = function()
+						if unloaded then
+							return
+						end
+
+						if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
+							remotes.Struggle:FireServer()
+							local value23, value24, value25 = api.Char()
+							local torso = value23 and value23:FindFirstChild("Torso")
+							local neck = torso and torso:FindFirstChild("Neck")
+							if not (value25 and torso) then
+								return
+							end
+							value25.RequiresNeck = false
+							value25.AutoRotate = false
+							api.ResetVelocity(value24 or torso)
+							local position = torso.Position
+							local lookVector = torso.CFrame.LookVector
+							local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
+							sharedState.States["Anti Grab"] = true
+							local state12 = configValues.AGType == "Escapes Anything, but buggy"
+							local sit = configValues.AGType == "Anti-Kill"
+							local state13 = configValues.AGType == "No Ragdoll"
+
+							if state12 then
+								task.spawn(api.ExtraEscape)
+							end
+
+							local now3 = tick()
+							local connection = nil
+							local num36 = tick() + 0.033333333333333333
+							local num37 = 0
+
+							connection = RunService.RenderStepped:Connect(function(deltaTime)
+								local now4 = tick()
+
+								if now4 >= num36 then
+									remotes.Struggle:FireServer()
+									num36 = now4 + 0.033333333333333333
+								end
+
+								if value24 and not state12 and not state13 and now4 >= num37 then
+									local ragdollRemote = remotes.RagdollRemote
+									local fireServer = ragdollRemote.FireServer
+									local num38
+
+									if sit then
+										num38 = 0.11
+									else
+										num38 = 0
+									end
+
+									fireServer(ragdollRemote, value24, num38)
+									num37 = now4 + 0.033333333333333333
+								end
+
+								if state12 and tick() - now3 > 2 then
+									task.spawn(api.ExtraEscape)
+									now3 = tick()
+								end
+
+								local moveDirection = value25.MoveDirection
+								local walkSpeed
+
+								if featureState.WalkSpeed and configValues.WalkSpeed > 16 then
+									walkSpeed = configValues.WalkSpeed
+								else
+									walkSpeed = 16
+								end
+
+								if moveDirection.Magnitude > 0 then
+									position += moveDirection * walkSpeed * deltaTime
+								end
+
+								if (currentCamera.CFrame.Position - currentCamera.Focus.Position).Magnitude < 1 then
+									moveDirection = currentCamera.CFrame.LookVector
+								end
+
+								local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
+
+								if vector.Magnitude > 0 then
+									unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
+								end
+
+								api.ResetVelocity(value24 or torso)
+
+								if value22 then
+									local value26 = torso
+									local value27 = value22
+									position = value22.Position
+									value26.CFrame = value27
+									value22 = nil
+								else
+									torso.CFrame = CFrame.lookAt(position, position + unit)
+								end
+
+								value25.Sit = sit
+
+								if not neck or not neck.Enabled then
+									api.ToggleCollisions(value23, false)
+									api.RepositionLimbs(value23, true)
+								end
+
+								for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
+									if value26.Animation.AnimationId == "rbxassetid://7047322890" then
+										value26:Stop()
+									end
+								end
+
+								if value24 and value24:FindFirstChild("Scream") then
+									value24.Scream.Playing = false
+								end
+
+								if not isHeld.Value or not featureState.AntiGrab then
+									sharedState.States["Anti Grab"] = false
+
+									if sit then
+										task.delay(0.1, function()
+											if not value25.SeatPart then
+												value25.Sit = false
+												value25:ChangeState(Enum.HumanoidStateType.Running)
+											end
+										end)
+									end
+
+									value25.AutoRotate = true
+									connection:Disconnect()
+								end
+							end)
+						end
+					end
+
+
+		api.SpawnToy = function(arg, arg2, arg3, arg4)
+						if type(arg) ~= "string" or arg == "" then
+							return
+						end
+
+						if sharedState.FailedToys[arg] then
+							return
+						end
+						local num37 = tonumber(arg3) or 0
+
+						if sharedState.States.Spawning or #sharedState.SpawnQueue > 0 then
+							if num37 <= 0 then
+								return
+							end
+							sharedState.SpawnOrder = sharedState.SpawnOrder + 1
+							local table17 = { Priority = num37, Order = sharedState.SpawnOrder }
+							table.insert(sharedState.SpawnQueue, table17)
+
+							table.sort(sharedState.SpawnQueue, function(arg5, arg6)
+								local state12
+
+								if arg5.Priority == arg6.Priority then
+									state12 = arg5.Order < arg6.Order
+								else
+									state12 = arg5.Priority > arg6.Priority
+								end
+
+								return state12
+							end)
+
+							while true do
+								task.wait()
+								if not (unloaded or not sharedState.States.Spawning and sharedState.SpawnQueue[1] == table17) then
+									continue
+								end
+								break
+							end
+
+							table.remove(sharedState.SpawnQueue, table.find(sharedState.SpawnQueue, table17))
+							if unloaded then
+								return
+							end
+						end
+
+						local value22, value23 = api.Char()
+						if not value23 then
+							return
+						end
+						local state12 = inPlot.Value and not inOwnedPlot.Value
+						if state12 and sharedState.States.Owning then
+							return
+						end
+						sharedState.States.Spawning = true
+
+						if state12 then
+							sharedState.States.Owning = true
+						end
+
+						if localPlayer.CanSpawnToy.Value == false then
+							repeat
+								task.wait()
+							until localPlayer.CanSpawnToy.Value
+						end
+
+						local cframe
+
+						if state12 then
+							cframe = CFrame.new(0, 25, 0)
+						else
+							cframe = value23.CFrame + Vector3.new(0, 15, 0)
+						end
+
+						local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
+						local rotation
+
+						if workspace:FindFirstChild("RotateOrientPart") then
+							rotation = workspace.RotateOrientPart.Rotation
+						else
+							rotation = Vector3.zero
+						end
+
+						local value24 = rotation
+						local value25 = nil
+						local connection = nil
+
+						connection = toysFolder.ChildAdded:Connect(function(child)
+							if child.Name == arg then
+								value25 = child
+
+								if arg4 then
+									sharedState.ToyAuraReserved[child] = true
+								end
+
+								if connection then
+									connection:Disconnect()
+								end
+							end
+						end)
+
+						local cFrame2 = value23.CFrame
+						local cframe2 = CFrame.new(0, 10, 0)
+						local connection2 = nil
+
+						if state12 then
+							RunService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
+								value23.CFrame = cFrame2
+							end)
+
+							connection2 = RunService.Heartbeat:Connect(function()
+								cFrame2 = value23.CFrame
+								value23.CFrame = cframe2
+							end)
+						end
+
+						local now3 = tick()
+
+						task.spawn(function()
+							remotes.SpawnToy:InvokeServer(arg, num38, value24)
+						end)
+
+						while true do
+							RunService.Heartbeat:Wait()
+
+							if state12 then
+								task.spawn(function()
+									remotes.SpawnToy:InvokeServer(arg, num38, value24)
+								end)
+							end
+
+							if not (value25 or tick() - now3 > 1.3) then
+								continue
+							end
+							break
+						end
+
+						if state12 then
+							RunService:UnbindFromRenderStep("STClient")
+
+							if connection2 then
+								connection2:Disconnect()
+							end
+
+							if value23 then
+								value23.CFrame = cFrame2
+							end
+						end
+
+						if connection then
+							connection:Disconnect()
+						end
+
+						if not value25 then
+							sharedState.FailedToys[arg] = true
+
+							task.delay(2, function()
+								sharedState.FailedToys[arg] = nil
+							end)
+						end
+
+						sharedState.States.Spawning = false
+
+						if state12 then
+							sharedState.States.Owning = false
+						end
+
+						return value25
+					end
+
+					api.DestroyToy = function(arg)
+						if arg and arg:IsA("Model") then
+							remotes.DestroyToy:FireServer(arg)
+						end
+					end
+
+
+
+					api.ExtraEscape = function()
+						local value22, value23, value24 = api.Char()
+						if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
+							return
+						end
+						sharedState.States.Escaping = true
+						local TractorGreen = api.SpawnToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
+						if not TractorGreen then
+							sharedState.States.Escaping = false
+							return
+						end
+						local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
+						if not vehicleSeat then
+							sharedState.States.Escaping = false
+							return api.DestroyToy(TractorGreen)
+						end
+						local now3 = tick()
+						local state12 = false
+						value24.Sit = false
+						vehicleSeat:Sit(value24)
+
+						local connection = vehicleSeat.ChildAdded:Connect(function(child)
+							if child.Name == "SeatWeld" then
+								child.Enabled = false
+								state12 = true
+								child:Destroy()
+							end
+						end)
+
+						while true do
+							waitAtLeast()
+							if not (state12 or tick() - now3 > 0.7) then
+								continue
+							end
+							break
+						end
+
+						connection:Disconnect()
+						value24.Sit = false
+						sharedState.States.Escaping = false
+						return api.DestroyToy(TractorGreen)
+					end
+
+
 
 		Antis:AddToggle("AntiGrab", {
 			Text = "Anti Grab",
 			Default = false,
-			Tooltip = "The most default anti-grab",
+			Tooltip = "It is the most basic antigrab and works the same on all execution devices. ",
 			Callback = function(antiGrab)
-				tbl8.AntiGrab = antiGrab
-				tbl12.AntiGrab()
+				featureState.AntiGrab = antiGrab
+				api.AntiGrab()
 			end,
 		})
+
+
+
+		Config:AddDropdown("AGTDropdown", {
+			Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
+			ValueImages = {
+				["Normal"] = "shield",
+				["No Ragdoll"] = "person-standing",
+				["Anti-Kill"] = "heart",
+				["Escapes Anything, but buggy"] = "wand-sparkles",
+			},
+			Default = 1,
+			Multi = false,
+			Text = "Anti-Grab Type",
+			Tooltip = "Type of default Anti-Grab",
+			Callback = function(agType)
+				configValues.AGType = agType
+			end,
+		})
+
+
 
 --[[시작]]		
 
@@ -42618,24 +43253,8 @@ local Players = game:GetService("Players")
 
 end
 --[[끝]]		  
-		Antis:AddDropdown("AGTDropdown", {
-			Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-			ValueImages = {
-				["Normal"] = "shield",
-				["No Ragdoll"] = "person-standing",
-				["Anti-Kill"] = "heart",
-				["Escapes Anything, but buggy"] = "wand-sparkles",
-			},
-			Default = 1,
-			Multi = false,
-			Text = "Anti-Grab Type",
-			Tooltip = "Type of default Anti-Grab",
-			Callback = function(agType)
-				tbl9.AGType = agType
-			end,
-		})
+		
 end
-setupAntiGrab()   
 
 do
 local Players = game:GetService("Players")
