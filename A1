@@ -41408,656 +41408,8 @@ Antis:AddToggle("HideSeatlessBlobmanToggle", {
 
        Antis:AddDivider("Anti-Grab")
 
-local function func21(folderName, remoteName, directFolder)
-    local suffix = directFolder and "" or "Events"
-    local folder = ReplicatedStorage:WaitForChild(folderName .. suffix, 0.5)
-    return folder and folder:WaitForChild(remoteName, 0.5) or nil
-end
-
-local weakCache = setmetatable({}, { __mode = "k" })
-
-sharedState.States = sharedState.States or {}
-sharedState.States["Anti Grab"] = sharedState.States["Anti Grab"] or false
-sharedState.States.Spawning = sharedState.States.Spawning or false
-sharedState.States.Owning = sharedState.States.Owning or false
-sharedState.States.Escaping = sharedState.States.Escaping or false
-sharedState.SpawnQueue = sharedState.SpawnQueue or {}
-sharedState.SpawnOrder = sharedState.SpawnOrder or 0
-sharedState.FailedToys = sharedState.FailedToys or {}
-sharedState.ToyAuraReserved = sharedState.ToyAuraReserved or {}
-sharedState.LimbOffsetsRL = sharedState.LimbOffsetsRL or {
-    Head = CFrame.new(0, 1.5, 0),
-    ["Left Arm"] = CFrame.new(-1.5, 0, 0),
-    ["Right Arm"] = CFrame.new(1.5, 0, 0),
-    ["Left Leg"] = CFrame.new(-0.5, -2, 0),
-    ["Right Leg"] = CFrame.new(0.5, -2, 0),
-    Torso = CFrame.new(),
-}
-
-							remotes = {
-								SetNetworkOwner = func21("Grab", "SetNetworkOwner"),
-								CreateGrabLine = func21("Grab", "CreateGrabLine"),
-								DestroyGrabLine = func21("Grab", "DestroyGrabLine"),
-								StickyPartEvent = func21("Player", "StickyPartEvent"),
-								SpawnToy = func21("MenuToys", "SpawnToyRemoteFunction", true),
-								DestroyToy = func21("MenuToys", "DestroyToy", true),
-								Struggle = func21("Character", "Struggle"),
-								RagdollRemote = func21("Character", "RagdollRemote"),
-								UseFood = func21("Hold", "Use"),
-								Explode = func21("Bomb", "BombExplode"),
-								Packet = func21("Grab", "ExtendGrabLine"),
-							}
-
-							api.Char = function(arg)
-								if arg == nil then
-									arg = localPlayer
-								end
-
-								if arg then
-									if weakCache[arg] then
-										local character = weakCache[arg].Character
-										local rootPart = weakCache[arg].RootPart
-										local humanoid = weakCache[arg].Humanoid
-										if character and character.Parent and rootPart and rootPart.Parent and humanoid and humanoid.Parent then
-											return character, rootPart, humanoid
-										end
-										weakCache[arg] = nil
-									end
-
-									local character = arg.Character
-
-									if character then
-										local realHrp = character:FindFirstChild("realHrp") or character:FindFirstChild("HumanoidRootPart")
-										local humanoid = character:FindFirstChild("Humanoid")
-										weakCache[arg] = { Character = character, RootPart = realHrp, Humanoid = humanoid }
-										return character, realHrp, humanoid
-									end
-								end
-							end
-						end
-
-					do
-						api.ToggleMotor6D = function(arg, enabled, arg2)
-							if not arg then
-								return
-							end
-							local humanoid = arg:FindFirstChild("Humanoid")
-							local torso = arg:FindFirstChild("Torso")
-							humanoid = humanoid and humanoid:FindFirstChild("Ragdolled")
-							if not torso or not humanoid then
-								return
-							end
-
-                                if not humanoid.Value then
-                                    for _, motor in ipairs(torso:GetChildren()) do
-                                        if motor:IsA("Motor6D") then
-                                            motor.Enabled = enabled
-                                        end
-                                    end
-                                end
-
-                                if arg2 and (enabled == false or humanoid.Value) then
-                                    for _, limbName in ipairs({ "Left Leg", "Right Leg", "Left Arm", "Right Arm", "Head" }) do
-                                        local limb = arg:FindFirstChild(limbName)
-                                        local constraint = limb and limb:FindFirstChild("BallSocketConstraint")
-                                        if constraint then
-                                            constraint.Enabled = enabled
-                                        end
-                                    end
-                                end
-                            end
-
-						api.RepositionLimbs = function(arg, arg2)
-							local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
-							local torso = arg:FindFirstChild("Torso")
-							if not humanoidRootPart or not torso then
-								return
-							end
-							local neck = torso:FindFirstChild("Neck")
-							if neck and neck.Enabled then
-								return
-							end
-							local lookVector = humanoidRootPart.CFrame.LookVector
-							local vector = Vector3.new(lookVector.X, 0, lookVector.Z)
-							if vector.Magnitude < 0.001 then
-								return
-							end
-							local cframe = CFrame.lookAt(humanoidRootPart.Position, humanoidRootPart.Position + vector.Unit)
-
-							for k, value24 in pairs(sharedState.LimbOffsetsRL) do
-								local value25 = arg:FindFirstChild(k)
-
-								if value25 and value25:IsA("BasePart") then
-									local cFrame2 = cframe * value24
-
-									if value25.CFrame ~= cFrame2 then
-										value25.CFrame = cFrame2
-									end
-
-									if arg2 then
-										api.ResetVelocity(value25)
-									end
-								end
-							end
-						end
-
-						bodyVelocity = nil
-						bodyGyro = nil
-						value23 = nil
-
-						api.StopFly = function()
-							if bodyVelocity then
-								bodyVelocity:Destroy()
-								bodyVelocity = nil
-							end
-
-							if bodyGyro then
-								bodyGyro:Destroy()
-								bodyGyro = nil
-							end
-
-							local value24, value25, value26 = api.Char()
-
-							if value26 then
-								value26.PlatformStand = false
-							end
-						end
-
-						api.StartFly = function(parent2)
-							bodyGyro = Instance.new("BodyGyro")
-							bodyGyro.P = 90000
-							bodyGyro.D = 1000
-							bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
-							bodyGyro.CFrame = parent2.CFrame
-							bodyGyro.Parent = parent2
-							bodyVelocity = Instance.new("BodyVelocity")
-							bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
-							bodyVelocity.Velocity = Vector3.zero
-							bodyVelocity.Parent = parent2
-						end
-
-						api.LightPhysicalProperties = PhysicalProperties.new(0.01, 0.01, 0.01, 0.01, 0.01)
-
-						api.ToggleCollisions = function(arg, canCollide, arg2, arg3)
-							if canCollide == nil then
-								canCollide = false
-							end
-
-							local lightPhysicalProperties
-
-							if arg3 then
-								lightPhysicalProperties = api.LightPhysicalProperties
-							else
-								lightPhysicalProperties = nil
-							end
-
-							for _, child in pairs(arg:GetChildren()) do
-								if child:IsA("BasePart") then
-									local state12
-
-									if canCollide then
-										state12 = child.Name == "Torso" or child.Name == "Head"
-									else
-										state12 = canCollide
-									end
-
-									if state12 then
-										if child.CanCollide ~= canCollide then
-											child.CanCollide = canCollide
-										end
-									elseif not canCollide then
-										if child.CanCollide ~= canCollide then
-											child.CanCollide = canCollide
-										end
-
-										if not arg2 then
-											local ragdollLimbPart = child:FindFirstChild("RagdollLimbPart")
-
-											if ragdollLimbPart and ragdollLimbPart.CanCollide then
-												ragdollLimbPart.CanCollide = false
-											end
-										end
-									end
-
-									if child.Name ~= "HumanoidRootPart" and child.CustomPhysicalProperties ~= lightPhysicalProperties then
-										child.CustomPhysicalProperties = lightPhysicalProperties
-									end
-								end
-							end
-						end
-
-						api.CreateAlign = function(parent2, arg)
-							local attachment = Instance.new("Attachment")
-							attachment.Name = "RSC"
-							attachment.Parent = parent2
-							local alignPosition = Instance.new("AlignPosition")
-							alignPosition.Mode = 0
-							alignPosition.Name = "RSC"
-							alignPosition.MaxForce = math.huge
-							alignPosition.Responsiveness = 200
-							alignPosition.Parent = parent2
-							alignPosition.Attachment0 = attachment
-
-							alignPosition.Destroying:Once(function()
-								if attachment then
-									attachment:Destroy()
-								end
-							end)
-
-							if arg then
-								local alignOrientation = Instance.new("AlignOrientation")
-								alignOrientation.Mode = 0
-								alignOrientation.Name = "RSC"
-								alignOrientation.MaxTorque = math.huge
-								alignOrientation.Responsiveness = 200
-								alignOrientation.Parent = parent2
-								alignOrientation.Attachment0 = attachment
-
-								alignOrientation.Destroying:Once(function()
-									if attachment then
-										attachment:Destroy()
-									end
-								end)
-
-								return alignPosition, alignOrientation
-							end
-
-							return alignPosition
-						end
-
-						api.ResetVelocity = function(arg)
-							if not arg or not arg:IsA("BasePart") then
-								return false
-							end
-
-							if arg.AssemblyAngularVelocity ~= Vector3.zero then
-								arg.AssemblyAngularVelocity = Vector3.zero
-							end
-
-							if arg.AssemblyLinearVelocity ~= Vector3.zero then
-								arg.AssemblyLinearVelocity = Vector3.zero
-							end
-
-							return true
-						end
-
-					api.AntiGrab = function()
-						if unloaded then
-							return
-						end
-
-						if isHeld.Value and featureState.AntiGrab and not sharedState.States["Anti Grab"] then
-							remotes.Struggle:FireServer()
-							local value23, value24, value25 = api.Char()
-							local torso = value23 and value23:FindFirstChild("Torso")
-							local neck = torso and torso:FindFirstChild("Neck")
-							if not (value25 and torso) then
-								return
-							end
-							value25.RequiresNeck = false
-							value25.AutoRotate = false
-							api.ResetVelocity(value24 or torso)
-							local position = torso.Position
-							local lookVector = torso.CFrame.LookVector
-							local unit = Vector3.new(lookVector.X, 0, lookVector.Z).Unit
-							sharedState.States["Anti Grab"] = true
-							local state12 = configValues.AGType == "Escapes Anything, but buggy"
-							local sit = configValues.AGType == "Anti-Kill"
-							local state13 = configValues.AGType == "No Ragdoll"
-
-							if state12 then
-								task.spawn(api.ExtraEscape)
-							end
-
-							local now3 = tick()
-							local connection = nil
-							local num36 = tick() + 0.033333333333333333
-							local num37 = 0
-
-							connection = RunService.RenderStepped:Connect(function(deltaTime)
-								local now4 = tick()
-
-								if now4 >= num36 then
-									remotes.Struggle:FireServer()
-									num36 = now4 + 0.033333333333333333
-								end
-
-								if value24 and not state12 and not state13 and now4 >= num37 then
-									local ragdollRemote = remotes.RagdollRemote
-									local fireServer = ragdollRemote.FireServer
-									local num38
-
-									if sit then
-										num38 = 0.11
-									else
-										num38 = 0
-									end
-
-									fireServer(ragdollRemote, value24, num38)
-									num37 = now4 + 0.033333333333333333
-								end
-
-								if state12 and tick() - now3 > 2 then
-									task.spawn(api.ExtraEscape)
-									now3 = tick()
-								end
-
-								local moveDirection = value25.MoveDirection
-								local walkSpeed
-
-								if featureState.WalkSpeed and configValues.WalkSpeed > 16 then
-									walkSpeed = configValues.WalkSpeed
-								else
-									walkSpeed = 16
-								end
-
-								if moveDirection.Magnitude > 0 then
-									position += moveDirection * walkSpeed * deltaTime
-								end
-
-								if (currentCamera.CFrame.Position - currentCamera.Focus.Position).Magnitude < 1 then
-									moveDirection = currentCamera.CFrame.LookVector
-								end
-
-								local vector = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-
-								if vector.Magnitude > 0 then
-									unit = unit:Lerp(vector.Unit, math.min(deltaTime * 12, 1)).Unit
-								end
-
-								api.ResetVelocity(value24 or torso)
-
-								if value22 then
-									local value26 = torso
-									local value27 = value22
-									position = value22.Position
-									value26.CFrame = value27
-									value22 = nil
-								else
-									torso.CFrame = CFrame.lookAt(position, position + unit)
-								end
-
-								value25.Sit = sit
-
-								if not neck or not neck.Enabled then
-									api.ToggleCollisions(value23, false)
-									api.RepositionLimbs(value23, true)
-								end
-
-								for _, value26 in ipairs(value25:GetPlayingAnimationTracks()) do
-									if value26.Animation.AnimationId == "rbxassetid://7047322890" then
-										value26:Stop()
-									end
-								end
-
-								if value24 and value24:FindFirstChild("Scream") then
-									value24.Scream.Playing = false
-								end
-
-								if not isHeld.Value or not featureState.AntiGrab then
-									sharedState.States["Anti Grab"] = false
-
-									if sit then
-										task.delay(0.1, function()
-											if not value25.SeatPart then
-												value25.Sit = false
-												value25:ChangeState(Enum.HumanoidStateType.Running)
-											end
-										end)
-									end
-
-									value25.AutoRotate = true
-									connection:Disconnect()
-								end
-							end)
-						end
-					end
-
-		api.SpawnToy = function(arg, arg2, arg3, arg4)
-						if type(arg) ~= "string" or arg == "" then
-							return
-						end
-
-						if sharedState.FailedToys[arg] then
-							return
-						end
-						local num37 = tonumber(arg3) or 0
-
-						if sharedState.States.Spawning or #sharedState.SpawnQueue > 0 then
-							if num37 <= 0 then
-								return
-							end
-							sharedState.SpawnOrder = sharedState.SpawnOrder + 1
-							local table17 = { Priority = num37, Order = sharedState.SpawnOrder }
-							table.insert(sharedState.SpawnQueue, table17)
-
-							table.sort(sharedState.SpawnQueue, function(arg5, arg6)
-								local state12
-
-								if arg5.Priority == arg6.Priority then
-									state12 = arg5.Order < arg6.Order
-								else
-									state12 = arg5.Priority > arg6.Priority
-								end
-
-								return state12
-							end)
-
-							while true do
-								task.wait()
-								if not (unloaded or not sharedState.States.Spawning and sharedState.SpawnQueue[1] == table17) then
-									continue
-								end
-								break
-							end
-
-							table.remove(sharedState.SpawnQueue, table.find(sharedState.SpawnQueue, table17))
-							if unloaded then
-								return
-							end
-						end
-
-						local value22, value23 = api.Char()
-						if not value23 then
-							return
-						end
-						local state12 = inPlot.Value and not inOwnedPlot.Value
-						if state12 and sharedState.States.Owning then
-							return
-						end
-						sharedState.States.Spawning = true
-
-						if state12 then
-							sharedState.States.Owning = true
-						end
-
-						if localPlayer.CanSpawnToy.Value == false then
-							repeat
-								task.wait()
-							until localPlayer.CanSpawnToy.Value
-						end
-
-						local cframe
-
-						if state12 then
-							cframe = CFrame.new(0, 25, 0)
-						else
-							cframe = value23.CFrame + Vector3.new(0, 15, 0)
-						end
-
-						local num38 = CFrame.new((arg2 or cframe).Position) + Vector3.new(0, 0, 20)
-						local rotation
-
-						if workspace:FindFirstChild("RotateOrientPart") then
-							rotation = workspace.RotateOrientPart.Rotation
-						else
-							rotation = Vector3.zero
-						end
-
-						local value24 = rotation
-						local value25 = nil
-						local connection = nil
-
-						connection = toysFolder.ChildAdded:Connect(function(child)
-							if child.Name == arg then
-								value25 = child
-
-								if arg4 then
-									sharedState.ToyAuraReserved[child] = true
-								end
-
-								if connection then
-									connection:Disconnect()
-								end
-							end
-						end)
-
-						local cFrame2 = value23.CFrame
-						local cframe2 = CFrame.new(0, 10, 0)
-						local connection2 = nil
-
-						if state12 then
-							RunService:BindToRenderStep("STClient", Enum.RenderPriority.Camera.Value - 1, function()
-								value23.CFrame = cFrame2
-							end)
-
-							connection2 = RunService.Heartbeat:Connect(function()
-								cFrame2 = value23.CFrame
-								value23.CFrame = cframe2
-							end)
-						end
-
-						local now3 = tick()
-
-						task.spawn(function()
-							remotes.SpawnToy:InvokeServer(arg, num38, value24)
-						end)
-
-						while true do
-							RunService.Heartbeat:Wait()
-
-							if state12 then
-								task.spawn(function()
-									remotes.SpawnToy:InvokeServer(arg, num38, value24)
-								end)
-							end
-
-							if not (value25 or tick() - now3 > 1.3) then
-								continue
-							end
-							break
-						end
-
-						if state12 then
-							RunService:UnbindFromRenderStep("STClient")
-
-							if connection2 then
-								connection2:Disconnect()
-							end
-
-							if value23 then
-								value23.CFrame = cFrame2
-							end
-						end
-
-						if connection then
-							connection:Disconnect()
-						end
-
-						if not value25 then
-							sharedState.FailedToys[arg] = true
-
-							task.delay(2, function()
-								sharedState.FailedToys[arg] = nil
-							end)
-						end
-
-						sharedState.States.Spawning = false
-
-						if state12 then
-							sharedState.States.Owning = false
-						end
-
-						return value25
-					end
-
-					api.DestroyToy = function(arg)
-						if arg and arg:IsA("Model") then
-							remotes.DestroyToy:FireServer(arg)
-						end
-					end
-
-					api.ExtraEscape = function()
-						local value22, value23, value24 = api.Char()
-						if not value23 or not value24 or value24.Health == 0 or sharedState.States.Escaping or localPlayer.InPlot.Value then
-							return
-						end
-						sharedState.States.Escaping = true
-						local TractorGreen = api.SpawnToy("TractorGreen", workspace.Waypoints.TudorHouse.CFrame)
-						if not TractorGreen then
-							sharedState.States.Escaping = false
-							return
-						end
-						local vehicleSeat = TractorGreen:WaitForChild("VehicleSeat", 1)
-						if not vehicleSeat then
-							sharedState.States.Escaping = false
-							return api.DestroyToy(TractorGreen)
-						end
-						local now3 = tick()
-						local state12 = false
-						value24.Sit = false
-						vehicleSeat:Sit(value24)
-
-						local connection = vehicleSeat.ChildAdded:Connect(function(child)
-							if child.Name == "SeatWeld" then
-								child.Enabled = false
-								state12 = true
-								child:Destroy()
-							end
-						end)
-
-						while true do
-							waitAtLeast()
-							if not (state12 or tick() - now3 > 0.7) then
-								continue
-							end
-							break
-						end
-
-						connection:Disconnect()
-						value24.Sit = false
-						sharedState.States.Escaping = false
-						return api.DestroyToy(TractorGreen)
-					end
-					end
-
-		Antis:AddToggle("AntiGrab", {
-			Text = "Anti Grab",
-			Default = false,
-			Tooltip = "It is the most basic antigrab and works the same on all execution devices. ",
-			Callback = function(antiGrab)
-				featureState.AntiGrab = antiGrab
-				api.AntiGrab()
-			end,
-		})
-
-		Antis:AddDropdown("AGTDropdown", {
-			Values = { "Normal", "No Ragdoll", "Anti-Kill", "Escapes Anything, but buggy" },
-			ValueImages = {
-				["Normal"] = "shield",
-				["No Ragdoll"] = "person-standing",
-				["Anti-Kill"] = "heart",
-				["Escapes Anything, but buggy"] = "wand-sparkles",
-			},
-			Default = 1,
-			Multi = false,
-			Text = "Anti-Grab Type",
-			Tooltip = "Type of default Anti-Grab",
-			Callback = function(agType)
-				configValues.AGType = agType
-			end,
-		})
-
+									
+									
 do
 
 			
@@ -42125,7 +41477,7 @@ local Players = game:GetService("Players")
 		["Right Leg"] = CFrame.new(0.5, -2, 0),
 	}
 
-	local function agCast(from, direction, char)
+	local function agCastHit(from, direction, char)
 		local ignore = { char }
 		for _, name in ipairs({ "GrabParts", "PlayerCharacterLocationDetector" }) do
 			local object = workspace:FindFirstChild(name)
@@ -42136,16 +41488,26 @@ local Players = game:GetService("Players")
 		for _ = 1, 10 do
 			params.FilterDescendantsInstances = ignore
 			local hit = workspace:Raycast(from, direction, params)
-			if not hit then return nil end
+			if not hit then return nil, nil end
 			local part = hit.Instance
-			if part == workspace.Terrain or (part.CanCollide and part.Anchored) then return hit.Position end
+			if part == workspace.Terrain or (part.CanCollide and part.Anchored) then return hit.Position, hit.Normal end
 			table.insert(ignore, part)
 		end
-		return nil
+		return nil, nil
+	end
+
+	local function agCast(from, direction, char)
+		local pos = agCastHit(from, direction, char)
+		return pos
 	end
 
 	local function agFloor(position, char)
 		local hit = agCast(position + Vector3.new(0, 0.5, 0), Vector3.new(0, -60, 0), char)
+		return hit and hit.Y or nil
+	end
+
+	local function agGroundY(position, char)
+		local hit = agCast(position + Vector3.new(0, 2.5, 0), Vector3.new(0, -6.2, 0), char)
 		return hit and hit.Y or nil
 	end
 
@@ -42184,28 +41546,95 @@ local Players = game:GetService("Players")
 
 	local agSetHidden = sethiddenproperty or set_hidden_property or set_hidden_prop
 	local agChain = { cf = nil, hrp = nil, quiet = 0, opened = 0, settle = 0, arrived = false }
-	local AG_CHAIN_QUIET = 0.7
-	local AG_END_RAGDOLL = 0.3
+	local AG_CHAIN_QUIET = 0.30
+	local AG_END_RAGDOLL = 0.15
 	local agEndGuardStop = nil
 	local agEndGuardActive = false
+	local agSelfRagdollUntil = 0
 	local agSeen = setmetatable({}, { __mode = "k" })
 	local AG_TAG_PARTS = { "Head", "HumanoidRootPart", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
 	local function agGetMoveSpeed(hum)
-		local ws = 32
-		if hum and hum.WalkSpeed and hum.WalkSpeed > ws then
-			ws = hum.WalkSpeed
-		end
+		local ws = (hum and hum.WalkSpeed and hum.WalkSpeed > 0) and hum.WalkSpeed or 16
+		if ws < 16 then ws = 16 end
 		pcall(function()
 			local tRef = toggles or (HubLib and HubLib.Toggles)
 			local oRef = options or (HubLib and HubLib.Options)
 			local wsOn = (tRef and tRef.WalkspeedT and tRef.WalkspeedT.Value) or tbl8.WalkSpeed
 			local wsVal = (oRef and oRef.WalkspeedS and oRef.WalkspeedS.Value) or tbl9.WalkSpeed
-			if wsOn and type(wsVal) == "number" and wsVal > ws then
-				ws = wsVal
+			if wsOn and type(wsVal) == "number" and wsVal > 0 then
+				ws = math.max(ws, wsVal)
 			end
 		end)
 		return ws
+	end
+
+	local function agStepMove(pos, fwd, airVelY, hum, char, groundOff, dt)
+		local ws = agGetMoveSpeed(hum)
+		local md = hum.MoveDirection
+		local moveVel = Vector3.zero
+		local moving = false
+		if md.Magnitude > 0.05 then
+			local flatMD = Vector3.new(md.X, 0, md.Z)
+			if flatMD.Magnitude > 1e-3 then
+				moving = true
+				local dir = flatMD.Unit
+				local dist = ws * dt
+				local hitPos, hitNorm = agCastHit(pos + Vector3.new(0, 0.5, 0), dir * (dist + 1.3), char)
+				if not hitPos then
+					pos = pos + dir * dist
+					moveVel = dir * ws
+				elseif hitNorm then
+					local slide = dir - hitNorm * dir:Dot(hitNorm)
+					slide = Vector3.new(slide.X, 0, slide.Z)
+					if slide.Magnitude > 0.1 then
+						local sDir = slide.Unit
+						local sDist = dist * slide.Magnitude
+						if not agCast(pos + Vector3.new(0, 0.5, 0), sDir * (sDist + 1.1), char) then
+							pos = pos + sDir * sDist
+							moveVel = sDir * (ws * slide.Magnitude)
+						end
+					end
+				end
+				fwd = fwd:Lerp(dir, math.min(dt * 14, 1))
+				if fwd.Magnitude < 1e-3 then fwd = dir else fwd = fwd.Unit end
+			end
+		end
+		local gY = agGroundY(pos, char)
+		local grounded = gY ~= nil and (pos.Y - (gY + groundOff)) <= 0.65 and (pos.Y - (gY + groundOff)) >= -3.2
+		if hum.Jump and airVelY <= 0 and (grounded or airVelY == 0) then
+			local jp = 50
+			pcall(function()
+				if hum.UseJumpPower then
+					jp = hum.JumpPower
+				else
+					jp = math.sqrt(2 * workspace.Gravity * hum.JumpHeight)
+				end
+			end)
+			airVelY = math.clamp(jp, 38, 95)
+			grounded = false
+		end
+		if airVelY ~= 0 then
+			airVelY = math.max(airVelY - workspace.Gravity * dt, -120)
+			pos = pos + Vector3.new(0, airVelY * dt, 0)
+			local landY = agGroundY(pos, char)
+			if airVelY <= 0 and landY and pos.Y <= landY + groundOff + 0.35 then
+				pos = Vector3.new(pos.X, landY + groundOff, pos.Z)
+				airVelY = 0
+			end
+		elseif moving then
+			if gY and math.abs((gY + groundOff) - pos.Y) <= 3.2 then
+				local stepY = math.clamp((gY + groundOff) - pos.Y, -35 * dt, 35 * dt)
+				pos = pos + Vector3.new(0, stepY, 0)
+			elseif pos.Y > -40 and not gY then
+				airVelY = -2
+			end
+		end
+		if airVelY ~= 0 then
+			moveVel = Vector3.new(moveVel.X, airVelY, moveVel.Z)
+		end
+		fwd = agView(fwd, dt)
+		return pos, fwd, airVelY, moveVel, ws
 	end
 
 	local function agStamp(tag, old)
@@ -42232,10 +41661,10 @@ local Players = game:GetService("Players")
 	local function agTrack(hrp, pinned)
 		if tbl12.IsNetworkOwner(hrp) then
 			agReal.cf, agReal.part = nil, nil
-		elseif not pinned or (hrp.Position - pinned.Position).Magnitude > 2 then
+		elseif not pinned or (hrp.Position - pinned.Position).Magnitude > 0.5 then
 			local now = os.clock()
 			local last = agReal.cf
-			if last and agReal.part == hrp and (hrp.Position - last.Position).Magnitude > 0.05 then
+			if last and agReal.part == hrp and (hrp.Position - last.Position).Magnitude > 0.04 then
 				local step = now - agReal.time
 				agReal.velocity = step > 0 and step < 0.25 and (hrp.Position - last.Position) * (1 / step) or Vector3.zero
 				agReal.time = now
@@ -42303,6 +41732,7 @@ local Players = game:GetService("Players")
 	end
 
 	local function agLost()
+		if tick() < agSelfRagdollUntil then return false end
 		local char, hrp, hum = tbl12.Char()
 		if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then return false end
 		return agTagged(char) and not tbl12.IsNetworkOwner(hrp)
@@ -42371,8 +41801,20 @@ local Players = game:GetService("Players")
 					end
 				end
 			end
+			local gp = workspace:FindFirstChild("GrabParts")
+			if gp then
+				for _, obj in ipairs(gp:GetDescendants()) do
+					if (obj:IsA("WeldConstraint") or obj:IsA("Weld")) and obj.Enabled then
+						local p0, p1 = obj.Part0, obj.Part1
+						if (p0 and p0:IsDescendantOf(char)) or (p1 and p1:IsDescendantOf(char)) then
+							obj.Enabled = false
+							severed[obj] = true
+						end
+					end
+				end
+			end
 			for _, object in ipairs(char:GetDescendants()) do
-				if agIsForce(object) and not agKnown[object] and not object:GetAttribute("_8minAG") and not object:GetAttribute("_8min") and object.Enabled then
+				if agIsForce(object) and not agKnown[object] and not object:GetAttribute("_ALHAG") and not object:GetAttribute("_ALH") and object.Enabled then
 					object.Enabled = false
 				end
 			end
@@ -42383,16 +41825,16 @@ local Players = game:GetService("Players")
 			local params = OverlapParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { char }
-			for _, other in ipairs(workspace:GetPartBoundsInRadius(hrp.Position, 12, params)) do
-				if count >= 80 then return end
-				if not ghosted[other] and not other.Anchored and other.CanCollide and pushable(other) then
+			for _, other in ipairs(workspace:GetPartBoundsInRadius(hrp.Position, 24, params)) do
+				if count >= 100 then return end
+				if not ghosted[other] and not other.Anchored and pushable(other) then
 					ghosted[other] = true
 					count += 1
 					for _, mine in ipairs(parts) do
 						if mine.Parent then
 							local shield = Instance.new("NoCollisionConstraint")
-							shield.Name = "_8minAG_Ghost"
-							shield:SetAttribute("_8minAG", true)
+							shield.Name = "_ALHAG_Ghost"
+							shield:SetAttribute("_ALHAG", true)
 							shield.Part0 = mine
 							shield.Part1 = other
 							shield.Parent = hrp
@@ -42409,7 +41851,7 @@ local Players = game:GetService("Players")
 			local now = tick()
 			pcall(sever)
 			if now >= nextGhost then
-				nextGhost = now + 0.04
+				nextGhost = now + 0.03
 				pcall(ghost)
 			end
 			if not antiKill and not seat then
@@ -42417,7 +41859,7 @@ local Players = game:GetService("Players")
 			end
 			local lost = not tbl12.IsNetworkOwner(hrp)
 			if lost and now >= nextClaim then
-				nextClaim = now + 0.025
+				nextClaim = now + 0.016
 				claimIdx = (claimIdx % 3) + 1
 				local targetName = claimIdx == 1 and "Head" or (claimIdx == 2 and "HumanoidRootPart" or "Torso")
 				local claimPart = char:FindFirstChild(targetName) or hrp
@@ -42425,14 +41867,16 @@ local Players = game:GetService("Players")
 					pcall(function() tbl11.SetNetworkOwner:FireServer(claimPart, agAim(claimPart)) end)
 				end
 			end
-			if (lost or isHeld.Value) and now >= nextLine and agTagged(char) then
-				nextLine = now + 0.03
+			if (lost or isHeld.Value) and now >= nextLine then
+				nextLine = now + 0.025
 				local dgl = tbl11.DestroyGrabLine or (ReplicatedStorage:FindFirstChild("GrabEvents") and ReplicatedStorage.GrabEvents:FindFirstChild("DestroyGrabLine"))
 				if dgl then
 					pcall(function() dgl:FireServer(hrp) end)
-					local torsoP = char:FindFirstChild("Torso")
-					if torsoP and torsoP ~= hrp then
-						pcall(function() dgl:FireServer(torsoP) end)
+					for _, name in ipairs(AG_TAG_PARTS) do
+						local p = char:FindFirstChild(name)
+						if p and p ~= hrp and agExternal(p) then
+							pcall(function() dgl:FireServer(p) end)
+						end
 					end
 				end
 			end
@@ -42464,6 +41908,12 @@ local Players = game:GetService("Players")
 		if not (hrp and hum) or hum.SeatPart or hum.FloorMaterial == Enum.Material.Air then return end
 		if not tbl12.IsNetworkOwner(hrp) then return end
 		if agSafe.part ~= hrp then agSafe.old, agSafe.mid, agSafe.part = nil, nil, hrp end
+		if agSafe.cf and tick() - (agChain.closed or -100) < 10 then
+			local gap = tick() - agSafe.time
+			local drift = hrp.Position - agSafe.cf.Position
+			local reach = (hum.MoveDirection.Magnitude > 0.05 and agGetMoveSpeed(hum) * gap or 0) + 2.5
+			if gap < 0.5 and Vector3.new(drift.X, 0, drift.Z).Magnitude > reach then return end
+		end
 		agSafe.cf, agSafe.time = hrp.CFrame, tick()
 		if tick() >= (agSafe.shift or 0) then
 			agSafe.shift = tick() + 0.12
@@ -42506,7 +41956,7 @@ local Players = game:GetService("Players")
 			repPart = nil
 			pcall(setHidden, part, "PhysicsRepRootPart", nil)
 			if part.Parent then
-				pcall(function() tbl11.RagdollRemote:FireServer(part, 0.3) end)
+				pcall(function() tbl11.RagdollRemote:FireServer(part, 0.15) end)
 			end
 		end
 
@@ -42972,9 +42422,12 @@ local Players = game:GetService("Players")
 		local fwd = (baseCF and Vector3.new(baseCF.LookVector.X, 0, baseCF.LookVector.Z)) or Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
 		if fwd.Magnitude < 1e-3 then fwd = Vector3.new(0, 0, -1) else fwd = fwd.Unit end
 		local holdCF = CFrame.lookAt(pos, pos + fwd)
-		local endAt = tick() + (duration or 0.58)
+		local startAt = tick()
+		local endAt = startAt + (duration or 0.28)
+		local seenRag = false
 		local anchorNodes = {}
 		local savedOffsets = {}
+		local savedPhys = {}
 		local ghostShields = {}
 		local ghostedMap = {}
 		local ghostCount = 0
@@ -42983,21 +42436,23 @@ local Players = game:GetService("Players")
 		local frozenParts = {}
 		local rConn, sConn, bConn, dConn
 		local moveVel = Vector3.zero
+		local airVelY = 0
 		local toysFolder = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
 
 		for _, bp in ipairs(char:GetDescendants()) do
 			if bp:IsA("BasePart") then
 				table.insert(charParts, bp)
 				savedOffsets[bp] = hrp.CFrame:ToObjectSpace(bp.CFrame)
+				savedPhys[bp] = bp.CustomPhysicalProperties
 				pcall(function()
 					bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
-					bp.Massless = false
 				end)
 			end
 		end
 
 		local function isForeignEnd(d)
-			if d:GetAttribute("_8minAG") or d:GetAttribute("_8min") then return false end
+			if d:GetAttribute("_ALHAG") or d:GetAttribute("_ALH") then return false end
+			if (d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld")) and ((d.Part0 and d.Part0.Name == "PlayerCharacterLocationDetector") or (d.Part1 and d.Part1.Name == "PlayerCharacterLocationDetector")) then return false end
 			if d.Name == "AnchorAttachment" or d.Name == "AnchorPosition" or d.Name == "AnchorOrientation" then return false end
 			if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld") then
 				local p0, p1 = d.Part0, d.Part1
@@ -43035,12 +42490,12 @@ local Players = game:GetService("Players")
 				if not anchorNodes[part] then
 					pcall(function()
 						local att = Instance.new("Attachment")
-						att.Name = "_8minAG_EndAtt"
-						att:SetAttribute("_8minAG", true)
+						att.Name = "_ALHAG_EndAtt"
+						att:SetAttribute("_ALHAG", true)
 						att.Parent = part
 						local ap = Instance.new("AlignPosition")
-						ap.Name = "_8minAG_EndAP"
-						ap:SetAttribute("_8minAG", true)
+						ap.Name = "_ALHAG_EndAP"
+						ap:SetAttribute("_ALHAG", true)
 						ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 						ap.Attachment0 = att
 						ap.ApplyAtCenterOfMass = true
@@ -43050,8 +42505,8 @@ local Players = game:GetService("Players")
 						ap.Enabled = true
 						ap.Parent = part
 						local ao = Instance.new("AlignOrientation")
-						ao.Name = "_8minAG_EndAO"
-						ao:SetAttribute("_8minAG", true)
+						ao.Name = "_ALHAG_EndAO"
+						ao:SetAttribute("_ALHAG", true)
 						ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 						ao.Attachment0 = att
 						ao.RigidityEnabled = true
@@ -43074,9 +42529,9 @@ local Players = game:GetService("Players")
 			local params = OverlapParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
 			params.FilterDescendantsInstances = { char }
-			for _, other in ipairs(workspace:GetPartBoundsInRadius(hrp.Position, 12, params)) do
-				if ghostCount >= 60 then return end
-				if not ghostedMap[other] and not other.Anchored and other.CanCollide
+			for _, other in ipairs(workspace:GetPartBoundsInRadius(hrp.Position, 24, params)) do
+				if ghostCount >= 100 then return end
+				if not ghostedMap[other] and not other.Anchored
 					and other.Name ~= "PlayerCharacterLocationDetector"
 					and not (toysFolder and other:IsDescendantOf(toysFolder))
 					and not other:FindFirstAncestor("InstrumentWoodwindOcarina") then
@@ -43085,8 +42540,8 @@ local Players = game:GetService("Players")
 					for _, mine in ipairs(charParts) do
 						if mine.Parent then
 							local shield = Instance.new("NoCollisionConstraint")
-							shield.Name = "_8minAG_EndGhost"
-							shield:SetAttribute("_8minAG", true)
+							shield.Name = "_ALHAG_EndGhost"
+							shield:SetAttribute("_ALHAG", true)
 							shield.Part0 = mine
 							shield.Part1 = other
 							shield.Parent = hrp
@@ -43122,19 +42577,16 @@ local Players = game:GetService("Players")
 				pcall(function()
 					for _, bp in ipairs(char:GetDescendants()) do
 						if bp:IsA("BasePart") then
-							bp.CustomPhysicalProperties = nil
-							bp.AssemblyLinearVelocity = Vector3.zero
+							bp.CustomPhysicalProperties = savedPhys[bp]
+							if moveVel.Magnitude <= 0.1 then
+								bp.AssemblyLinearVelocity = Vector3.zero
+							end
 							bp.AssemblyAngularVelocity = Vector3.zero
 						end
 					end
 				end)
-				if hrp and hrp.Parent then
-					if not akActive and not agOpt.desync and agSetHidden then
-						pcall(agSetHidden, hrp, "PhysicsRepRootPart", nil)
-					end
-					if not agOpt.sleep and agSetHidden then
-						pcall(agSetHidden, hrp, "NetworkIsSleeping", false)
-					end
+				if hrp and hrp.Parent and not agOpt.sleep and agSetHidden then
+					pcall(agSetHidden, hrp, "NetworkIsSleeping", false)
 				end
 			end
 		end
@@ -43206,12 +42658,13 @@ local Players = game:GetService("Players")
 
 		rConn = RunService.RenderStepped:Connect(function(dt)
 			dt = dt or 1 / 60
+			local now = tick()
 			if not (tbl8.AntiGrab and tbl8.AntiSetOwner and char.Parent and hrp.Parent and hum.Health > 0 and not hum.SeatPart)
-				or tbl7.States["Anti Grab"] or LocalPlayer.Character ~= char or tick() >= endAt then
+				or tbl7.States["Anti Grab"] or LocalPlayer.Character ~= char or now >= endAt then
 				cleanup()
 				return
 			end
-			local grabbedNow = isHeld.Value or tbl7.BlobGrab or (agTagged(char) and not tbl12.IsNetworkOwner(hrp))
+			local grabbedNow = isHeld.Value or tbl7.BlobGrab or (now >= agSelfRagdollUntil and agTagged(char) and not tbl12.IsNetworkOwner(hrp))
 			if grabbedNow then
 				cleanup()
 				agCooldownUntil = 0
@@ -43224,23 +42677,20 @@ local Players = game:GetService("Players")
 				if agSetOwner then agSetOwner() end
 				return
 			end
-			local md = hum.MoveDirection
-			local ws = agGetMoveSpeed(hum)
-			moveVel = Vector3.zero
-			if md.Magnitude > 0 then
-				local flatMD = Vector3.new(md.X, 0, md.Z)
-				if flatMD.Magnitude > 1e-3 then
-					local dir = flatMD.Unit
-					local dist = ws * dt
-					if not agCast(pos + Vector3.new(0, 1.2, 0), dir * (dist + 1.2), char) then
-						pos = pos + dir * dist
-						moveVel = dir * ws
-					end
-					fwd = fwd:Lerp(dir, math.min(dt * 12, 1))
-					if fwd.Magnitude < 1e-3 then fwd = dir else fwd = fwd.Unit end
-				end
+			local st = hum:GetState()
+			local torsoP = char:FindFirstChild("Torso")
+			local neckP = torsoP and torsoP:FindFirstChild("Neck")
+			local stillRag = (neckP and not neckP.Enabled)
+				or st == Enum.HumanoidStateType.Ragdoll
+				or st == Enum.HumanoidStateType.FallingDown
+				or st == Enum.HumanoidStateType.Physics
+			if stillRag then
+				seenRag = true
+			elseif seenRag and now >= startAt + 0.16 and tbl12.IsNetworkOwner(hrp) then
+				cleanup()
+				return
 			end
-			fwd = agView(fwd, dt)
+			pos, fwd, airVelY, moveVel = agStepMove(pos, fwd, airVelY, hum, char, 3, dt)
 			holdCF = CFrame.lookAt(pos, pos + fwd)
 			pcall(applyHold)
 		end)
@@ -43295,16 +42745,23 @@ local Players = game:GetService("Players")
 			lookDir = lookDir.Unit
 			local groundOff = 3
 
-			local agAtt, agAP, agAO
-			local agAtt2, agAP2, agAO2
-			local function createMovers(apName, aoName, suffix)
+			local mainNodes = {}
+			local mainOffsets = {}
+			local charBaseParts = {}
+			for _, bp in ipairs(v23:GetDescendants()) do
+				if bp:IsA("BasePart") then
+					table.insert(charBaseParts, bp)
+					mainOffsets[bp] = hrp.CFrame:ToObjectSpace(bp.CFrame)
+				end
+			end
+			local function createNodeFor(part)
 				local a = Instance.new("Attachment")
-				a.Name = "_8minAG_Att" .. suffix
-				a:SetAttribute("_8minAG", true)
-				a.Parent = hrp
+				a.Name = "_ALHAG_Att"
+				a:SetAttribute("_ALHAG", true)
+				a.Parent = part
 				local ap = Instance.new("AlignPosition")
-				ap.Name = apName
-				ap:SetAttribute("_8minAG", true)
+				ap.Name = "_ALHAG_AP"
+				ap:SetAttribute("_ALHAG", true)
 				ap.Mode = Enum.PositionAlignmentMode.OneAttachment
 				ap.Attachment0 = a
 				ap.ApplyAtCenterOfMass = true
@@ -43313,37 +42770,58 @@ local Players = game:GetService("Players")
 				ap.MaxVelocity = math.huge
 				ap.Enabled = false
 				ap.Position = pinCF.Position
-				ap.Parent = hrp
+				ap.Parent = part
 				local ao = Instance.new("AlignOrientation")
-				ao.Name = aoName
-				ao:SetAttribute("_8minAG", true)
+				ao.Name = "_ALHAG_AO"
+				ao:SetAttribute("_ALHAG", true)
 				ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
 				ao.Attachment0 = a
 				ao.RigidityEnabled = true
 				ao.MaxTorque = math.huge
 				ao.MaxAngularVelocity = math.huge
 				ao.Enabled = false
-				ao.CFrame = pinCF - pinCF.Position
-				ao.Parent = hrp
-				return a, ap, ao
+				ao.CFrame = pinCF.Rotation
+				ao.Parent = part
+				return {
+					att = a,
+					ap = ap,
+					ao = ao,
+					offset = mainOffsets[part] or agLimbs[part.Name] or CFrame.new(),
+				}
 			end
-			pcall(function()
-				agAtt, agAP, agAO = createMovers("_8minAG_AP", "_8minAG_AO", "")
-				agAtt2, agAP2, agAO2 = createMovers("_8minAG_AP2", "_8minAG_AO2", "2")
-			end)
-
 			local function ensureMovers()
-				if not agAP or not agAP.Parent then
-					pcall(function() agAtt, agAP, agAO = createMovers("_8minAG_AP", "_8minAG_AO", "") end)
+				local needed = {}
+				for _, bp in ipairs(charBaseParts) do
+					if bp.Parent and not bp.Anchored then
+						local r = bp.AssemblyRootPart or bp
+						if r and r.Parent and not r.Anchored and r:IsDescendantOf(v23) then
+							needed[r] = true
+						end
+					end
 				end
-				if not agAP2 or not agAP2.Parent then
-					pcall(function() agAtt2, agAP2, agAO2 = createMovers("_8minAG_AP2", "_8minAG_AO2", "2") end)
+				for part, node in pairs(mainNodes) do
+					if not needed[part] or not part.Parent or not node.ap.Parent or not node.ao.Parent then
+						pcall(function() node.ap:Destroy() end)
+						pcall(function() node.ao:Destroy() end)
+						pcall(function() node.att:Destroy() end)
+						mainNodes[part] = nil
+					end
+				end
+				for part in pairs(needed) do
+					if not mainNodes[part] then
+						pcall(function() mainNodes[part] = createNodeFor(part) end)
+					end
 				end
 			end
+			ensureMovers()
 
+			local savedMainPhys = {}
+			local savedMainMassless = {}
 			pcall(function()
 				for _, bp in ipairs(v23:GetDescendants()) do
 					if bp:IsA("BasePart") then
+						savedMainPhys[bp] = bp.CustomPhysicalProperties
+						savedMainMassless[bp] = bp.Massless
 						bp.CustomPhysicalProperties = PhysicalProperties.new(100, 0, 0, 0, 0)
 						bp.Massless = false
 					end
@@ -43351,7 +42829,8 @@ local Players = game:GetService("Players")
 			end)
 
 			local function isForeign(d)
-				if d:GetAttribute("_8minAG") or d:GetAttribute("_8min") then return false end
+				if d:GetAttribute("_ALHAG") or d:GetAttribute("_ALH") then return false end
+				if (d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld")) and ((d.Part0 and d.Part0.Name == "PlayerCharacterLocationDetector") or (d.Part1 and d.Part1.Name == "PlayerCharacterLocationDetector")) then return false end
 				if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("ManualWeld") then
 					local p0, p1 = d.Part0, d.Part1
 					if (p0 and p0:FindFirstAncestor("InstrumentWoodwindOcarina")) or (p1 and p1:FindFirstAncestor("InstrumentWoodwindOcarina")) then return false end
@@ -43384,7 +42863,7 @@ local Players = game:GetService("Players")
 				end
 			end)
 			descRemConn = v23.DescendantRemoving:Connect(function(d)
-				if d:GetAttribute("_8minAG") and (d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment")) then
+				if d:GetAttribute("_ALHAG") and (d:IsA("AlignPosition") or d:IsA("AlignOrientation") or d:IsA("Attachment")) then
 					task.defer(ensureMovers)
 				end
 			end)
@@ -43448,18 +42927,40 @@ local Players = game:GetService("Players")
 			agChain.opened, agChain.settle, agChain.arrived = tick(), 0, false
 
 			local moveVel = Vector3.zero
+			local airVelY = 0
 			local function pin()
 				if not hrp.Parent then return end
 				agTrack(hrp, pinCF)
 				local isOwn = tbl12.IsNetworkOwner(hrp) == true
 				local phase = math.floor(os.clock() * 15) % 2 == 0
-				local jitterPos = moveVel.Magnitude > 0.1 and Vector3.zero or (phase and Vector3.new(0, 0.002, 0) or Vector3.new(0, -0.002, 0))
-				local jitterVel = moveVel.Magnitude > 0.1 and moveVel or (phase and Vector3.new(0, 0.05, 0) or Vector3.new(0, -0.05, 0))
-				if not akAway then hrp.CFrame = pinCF + jitterPos end
+				local movingNow = moveVel.Magnitude > 0.1 or airVelY ~= 0
+				local jitterPos = movingNow and Vector3.zero or (phase and Vector3.new(0, 0.002, 0) or Vector3.new(0, -0.002, 0))
+				local jitterVel = movingNow and moveVel or (phase and Vector3.new(0, 0.05, 0) or Vector3.new(0, -0.05, 0))
+				if not akAway then
+					for part, node in pairs(mainNodes) do
+						if part.Parent then
+							local tCF = pinCF * node.offset
+							if node.ap and node.ap.Parent then
+								node.ap.Position = tCF.Position
+								node.ap.Enabled = isOwn
+							end
+							if node.ao and node.ao.Parent then
+								node.ao.CFrame = tCF.Rotation
+								node.ao.Enabled = isOwn
+							end
+							part.CFrame = tCF + jitterPos
+							if not akSpoof then
+								part.AssemblyLinearVelocity = isOwn and jitterVel or Vector3.zero
+								part.AssemblyAngularVelocity = Vector3.zero
+							end
+						end
+					end
+					hrp.CFrame = pinCF + jitterPos
+				end
 				holdLimbs()
 				local rootAsm = hrp.AssemblyRootPart
 				for _, bp in ipairs(v23:GetDescendants()) do
-					if bp:IsA("BasePart") and bp ~= hrp and bp.AssemblyRootPart ~= rootAsm then
+					if bp:IsA("BasePart") and bp ~= hrp and bp.AssemblyRootPart ~= rootAsm and not mainNodes[bp] then
 						bp.AssemblyLinearVelocity = Vector3.zero
 						bp.AssemblyAngularVelocity = Vector3.zero
 					end
@@ -43477,9 +42978,9 @@ local Players = game:GetService("Players")
 				end
 			end
 
-			local STRUGGLE_RATE = 1 / 45
-			local RAGDOLL_RATE = 1 / 30
-			local AG_COOLDOWN = 0.3
+			local STRUGGLE_RATE = 1 / 60
+			local RAGDOLL_RATE = 1 / 35
+			local AG_COOLDOWN = 0.15
 			local beatConn, stepConn, renderConn, cfConn
 			local guard
 			local function agCleanup()
@@ -43489,17 +42990,17 @@ local Players = game:GetService("Players")
 				if cfConn then cfConn:Disconnect() cfConn = nil end
 				if renderConn then renderConn:Disconnect() renderConn = nil end
 				for part, value in pairs(frozen) do
-					pcall(function() part.CanCollide = value end)
+					pcall(function() if part and part.Parent then part.CanCollide = value end end)
 				end
 				table.clear(frozen)
 				if descConn then descConn:Disconnect() descConn = nil end
 				if descRemConn then descRemConn:Disconnect() descRemConn = nil end
-				pcall(function() if agAP then agAP:Destroy() end end)
-				pcall(function() if agAO then agAO:Destroy() end end)
-				pcall(function() if agAtt then agAtt:Destroy() end end)
-				pcall(function() if agAP2 then agAP2:Destroy() end end)
-				pcall(function() if agAO2 then agAO2:Destroy() end end)
-				pcall(function() if agAtt2 then agAtt2:Destroy() end end)
+				for part, node in pairs(mainNodes) do
+					pcall(function() node.ap:Destroy() end)
+					pcall(function() node.ao:Destroy() end)
+					pcall(function() node.att:Destroy() end)
+					mainNodes[part] = nil
+				end
 				pcall(function()
 					for _, d in ipairs(v23:GetDescendants()) do
 						if isForeign(d) then pcall(function() d:Destroy() end) end
@@ -43510,13 +43011,17 @@ local Players = game:GetService("Players")
 					local gPos = pinCF.Position
 					hrp.CFrame = CFrame.new(gPos) * (hrp.CFrame - hrp.CFrame.Position)
 					agChain.cf, agChain.hrp = CFrame.lookAt(gPos, gPos + lookDir), hrp
-					agChain.quiet, agChain.settle, agChain.arrived = tick(), 0, false
+					agChain.quiet, agChain.settle, agChain.arrived = tick(), 0, true
 					agChain.closed = tick()
+					agSafe.cf, agSafe.part, agSafe.time = agChain.cf, hrp, tick()
 				end)
 				pcall(function()
 					for _, bp in ipairs(v23:GetDescendants()) do
 						if bp:IsA("BasePart") then
-							bp.CustomPhysicalProperties = nil
+							bp.CustomPhysicalProperties = savedMainPhys[bp]
+							if savedMainMassless[bp] ~= nil then
+								bp.Massless = savedMainMassless[bp]
+							end
 							bp.AssemblyLinearVelocity = Vector3.zero
 							bp.AssemblyAngularVelocity = Vector3.zero
 						end
@@ -43533,28 +43038,48 @@ local Players = game:GetService("Players")
 				if not akActive and not agOpt.desync and agSetHidden and hrp and hrp.Parent then
 					pcall(agSetHidden, hrp, "PhysicsRepRootPart", nil)
 				end
+				if tbl12.IsNetworkOwner(hrp) and not isHeld.Value and not tbl7.BlobGrab then
+					for _, name in ipairs(AG_TAG_PARTS) do
+						local p = v23:FindFirstChild(name)
+						local tag = p and p:FindFirstChild("PartOwner")
+						if tag and agSeen[tag] then agSeen[tag].time = 0 end
+					end
+				end
 				agCooldownUntil = tick() + AG_COOLDOWN
 				local endTarget = v24 or hrp
 				local endAnchor = agChain.cf or pinCF
 				if tbl8.AntiGrab and tbl8.AntiSetOwner and LocalPlayer.Character == v23 and v25.Health > 0 and not v25.SeatPart then
-					agStartEndRagdollGuard(v23, hrp, v25, endAnchor, 0.58)
-					task.delay(0.05, function()
-						if not tbl7.States["Anti Grab"] and endTarget and endTarget.Parent and LocalPlayer.Character == v23 and v25.Health > 0 then
-							pcall(function() tbl11.RagdollRemote:FireServer(endTarget, 0.3) end)
-						end
-					end)
+					agSelfRagdollUntil = tick() + 0.35
+					agStartEndRagdollGuard(v23, hrp, v25, endAnchor, 0.28)
+					if endTarget and endTarget.Parent then
+						pcall(function() tbl11.RagdollRemote:FireServer(endTarget, 0.15) end)
+						agChain.finalAt = tick()
+					end
 				end
 			end
 
-			local nStruggle = tick() + STRUGGLE_RATE
+			local nStruggle = tick()
 			local nRagdoll = tick()
 			local nReclaim = 0
 			local releaseT = 0
-			local RECOVER_TIME = 0.4
+			local RECOVER_TIME = 0.12
 			local released = false
 
-			for _ = 1, 4 do
+			for _ = 1, 6 do
 				pcall(function() tbl11.Struggle:FireServer() end)
+			end
+			local dglStart = tbl11.DestroyGrabLine or (ReplicatedStorage:FindFirstChild("GrabEvents") and ReplicatedStorage.GrabEvents:FindFirstChild("DestroyGrabLine"))
+			if dglStart then
+				for _, name in ipairs({ "HumanoidRootPart", "Head", "Torso" }) do
+					local p = v23:FindFirstChild(name)
+					if p then pcall(function() dglStart:FireServer(p) end) end
+				end
+			end
+			if not tbl12.IsNetworkOwner(hrp) then
+				for _, name in ipairs({ "HumanoidRootPart", "Head", "Torso" }) do
+					local p = v23:FindFirstChild(name)
+					if p then pcall(function() tbl11.SetNetworkOwner:FireServer(p, agAim(p)) end) end
+				end
 			end
 			agBurst()
 			guard = agGuard(v23, hrp, v25, sit)
@@ -43564,7 +43089,8 @@ local Players = game:GetService("Players")
 			cfConn = hrp:GetPropertyChangedSignal("CFrame"):Connect(function()
 				if not hrp.Parent then return end
 				local cur = hrp.Position
-				if cur.Y < -200 or cur.Magnitude > 5000 or (cur - pinCF.Position).Magnitude > 1.2 then
+				if (cur - pinCF.Position).Magnitude > 0.6 then
+					agTrack(hrp, pinCF)
 					pcall(pin)
 				end
 			end)
@@ -43573,64 +43099,22 @@ local Players = game:GetService("Players")
 				dt = dt or 1 / 60
 				if not hrp or not hrp.Parent then return end
 
-				local md = v25.MoveDirection
-				local ws = agGetMoveSpeed(v25)
-				moveVel = Vector3.zero
-				if md.Magnitude > 0 then
-					local flatMD = Vector3.new(md.X, 0, md.Z)
-					if flatMD.Magnitude > 1e-3 then
-						local direction = flatMD.Unit
-						local distance = ws * dt
-						if not agCast(position + Vector3.new(0, 1.2, 0), direction * (distance + 1.2), v23) then
-							position = position + direction * distance
-							moveVel = direction * ws
-						end
-						lookDir = lookDir:Lerp(direction, math.min(dt * 12, 1))
-						if lookDir.Magnitude < 1e-3 then lookDir = direction else lookDir = lookDir.Unit end
-					end
-				end
+				local ws
+				position, lookDir, airVelY, moveVel, ws = agStepMove(position, lookDir, airVelY, v25, v23, groundOff, dt)
 
 				if agOpt.tp and agShift then
 					position, agShift = agShift, nil
 				else
 					agShift = nil
 				end
-				lookDir = agView(lookDir, dt)
 				pinCF = CFrame.lookAt(position, position + lookDir)
 				agChain.cf = pinCF
+				agSafe.cf, agSafe.part, agSafe.time = pinCF, hrp, tick()
 				pcall(agHold, v23, hrp, v25)
-
-				if hrp.AssemblyLinearVelocity.Magnitude > math.max(120, ws + 40) then pcall(pin) end
 
 				pcall(ensureMovers)
 				if guard then pcall(guard.step) end
-				local owner = tbl12.IsNetworkOwner(hrp) == true
-				if owner then
-					for _, ap in ipairs({agAP, agAP2}) do
-						if ap and ap.Parent then
-							ap.Position = pinCF.Position
-							if not ap.Enabled then ap.Enabled = true end
-						end
-					end
-					for _, ao in ipairs({agAO, agAO2}) do
-						if ao and ao.Parent then
-							ao.CFrame = pinCF - pinCF.Position
-							if not ao.Enabled then ao.Enabled = true end
-						end
-					end
-				else
-					for _, ap in ipairs({agAP, agAP2}) do
-						if ap and ap.Parent and ap.Enabled then ap.Enabled = false end
-					end
-					for _, ao in ipairs({agAO, agAO2}) do
-						if ao and ao.Parent and ao.Enabled then ao.Enabled = false end
-					end
-				end
 				pcall(pin)
-
-				if owner and moveVel.Magnitude > 0.1 and not akSpoof then
-					hrp.AssemblyLinearVelocity = moveVel
-				end
 
 				v25.Sit = sit
 				pcall(function()
@@ -43659,6 +43143,7 @@ local Players = game:GetService("Players")
 					return
 				end
 				if hrp and hrp.Parent then
+					agTrack(hrp, pinCF)
 					pcall(pin)
 				end
 				local now = tick()
@@ -43666,47 +43151,30 @@ local Players = game:GetService("Players")
 				if isHeld.Value or tbl7.BlobGrab then
 					lastHeld = tick()
 				end
-				if isHeld.Value or tbl7.BlobGrab
-					or (tbl8.AntiSetOwner and agTagged(v23) and not tbl12.IsNetworkOwner(hrp)) then
+				local ownerNow = tbl12.IsNetworkOwner(hrp) == true
+				if isHeld.Value or tbl7.BlobGrab or (tbl8.AntiSetOwner and agTagged(v23) and not ownerNow) then
 					released = false
 					if now >= nStruggle then
 						pcall(function() tbl11.Struggle:FireServer() end)
-						nStruggle = math.max(nStruggle + STRUGGLE_RATE, now - STRUGGLE_RATE)
+						nStruggle = now + STRUGGLE_RATE
 					end
 					if v24 and not noRagdoll and now >= nRagdoll then
 						pcall(function() tbl11.RagdollRemote:FireServer(v24, sit and 0.11 or 0) end)
-						nRagdoll = math.max(nRagdoll + RAGDOLL_RATE, now - RAGDOLL_RATE)
+						nRagdoll = now + RAGDOLL_RATE
 					end
-					if now >= nReclaim then
+					if not ownerNow and now >= nReclaim then
 						nReclaim = now + 1 / 60
-						local owner = tbl12.IsNetworkOwner(hrp) == true
-						if not owner then
-							reclaimIdx = (reclaimIdx % 3) + 1
-							local rPart = reclaimIdx == 1 and hrp or (reclaimIdx == 2 and (v23:FindFirstChild("Head") or hrp) or (v23:FindFirstChild("Torso") or hrp))
-							pcall(function() tbl11.SetNetworkOwner:FireServer(rPart, agAim(rPart)) end)
+						reclaimIdx = (reclaimIdx % 3) + 1
+						local rPart2 = reclaimIdx == 1 and (v23:FindFirstChild("Head") or hrp) or (reclaimIdx == 2 and (v23:FindFirstChild("Torso") or hrp) or hrp)
+						pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, agAim(hrp)) end)
+						if rPart2 ~= hrp then
+							pcall(function() tbl11.SetNetworkOwner:FireServer(rPart2, agAim(rPart2)) end)
 						end
 					end
 				else
 					if not released then
 						released = true
 						releaseT = now
-					end
-
-					if now - releaseT >= RECOVER_TIME then
-						if not tbl8.AntiGrab or not tbl8.AntiSetOwner then
-							tbl7.States["Anti Grab"] = false
-							v25.AutoRotate = true
-							agCleanup()
-							if sit then
-								task.delay(0.1, function()
-									if not v25.SeatPart then
-										v25.Sit = false
-										v25:ChangeState(Enum.HumanoidStateType.Running)
-									end
-								end)
-							end
-							return
-						end
 					end
 				end
 
@@ -43717,12 +43185,12 @@ local Players = game:GetService("Players")
 					return
 				end
 
-				if released and not (isHeld.Value or tbl7.BlobGrab) and now - releaseT > RECOVER_TIME then
+				if released and not (isHeld.Value or tbl7.BlobGrab) and (ownerNow or not agTagged(v23)) and now - releaseT >= RECOVER_TIME then
 					tbl7.States["Anti Grab"] = false
 					v25.AutoRotate = true
 					agCleanup()
 					if sit then
-						task.delay(0.1, function()
+						task.delay(0.06, function()
 							if not v25.SeatPart then
 								v25.Sit = false
 								v25:ChangeState(Enum.HumanoidStateType.Running)
@@ -43756,7 +43224,7 @@ local Players = game:GetService("Players")
 			local char, hrp, hum = tbl12.Char()
 			if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then wasOwner = true return end
 			local owner = tbl12.IsNetworkOwner(hrp)
-			if wasOwner and not owner then
+			if wasOwner and not owner and tick() >= agSelfRagdollUntil then
 				for _, name in ipairs(AG_TAG_PARTS) do
 					local tag, record = agExternal(char:FindFirstChild(name))
 					if tag and Players:FindFirstChild(tag.Value) then record.time = tick() end
@@ -43779,21 +43247,51 @@ local Players = game:GetService("Players")
 	end
 
 	do
+		RunService.Heartbeat:Connect(function()
+			if not (tbl8.AntiGrab and tbl8.AntiSetOwner) or tbl7.States["Anti Grab"] then return end
+			local char, hrp, hum = tbl12.Char()
+			if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 or tbl12.IsNetworkOwner(hrp) then return end
+			local now = tick()
+			if now - (agChain.closed or -100) > 10 then return end
+			local ref = (agChain.cf and agChain.hrp == hrp and agChain.cf) or (agSafe.part == hrp and agSafe.cf)
+			if not ref then return end
+				local drift = hrp.Position - ref.Position
+				if Vector3.new(drift.X, 0, drift.Z).Magnitude <= 2.5 then return end
+			for _, name in ipairs(AG_TAG_PARTS) do
+				local tag, record = agExternal(char:FindFirstChild(name))
+				if tag and Players:FindFirstChild(tag.Value) then
+					record.time = now
+					agSelfRagdollUntil = 0
+					agSetOwner()
+					return
+				end
+			end
+		end)
+	end
+
+	do
 		local function settleAt(hrp, hum)
 			local home = agChain.cf
-			local moving = hum.MoveDirection.Magnitude > 0.1
-			if agChain.arrived and moving then
+			local moving = hum.MoveDirection.Magnitude > 0.05 or hum.Jump
+			if moving then
+				local drift = hrp.Position - home.Position
+				if Vector3.new(drift.X, 0, drift.Z).Magnitude > agGetMoveSpeed(hum) * 0.1 + 2.5 then
+					local md = hum.MoveDirection
+					local step = home.Position + Vector3.new(md.X, 0, md.Z) * (agGetMoveSpeed(hum) / 60)
+					hrp.CFrame = CFrame.new(step) * (hrp.CFrame - hrp.CFrame.Position)
+					tbl12.ResetVelocity(hrp)
+				end
 				agChain.cf = hrp.CFrame
+				agSafe.cf, agSafe.part, agSafe.time = hrp.CFrame, hrp, tick()
+				agChain.arrived = true
 				return
 			end
 			local offset = hrp.Position - home.Position
 			local side = Vector3.new(offset.X, 0, offset.Z).Magnitude
-			if not moving then
-				local velocity = hrp.AssemblyLinearVelocity
-				hrp.AssemblyLinearVelocity = Vector3.new(0, math.min(velocity.Y, 0), 0)
-				hrp.AssemblyAngularVelocity = Vector3.zero
-			end
-			if side > (agChain.settle > 0 and 0.3 or 0.8) or math.abs(offset.Y) > 8 then
+			local velocity = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(0, math.min(velocity.Y, 0), 0)
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			if side > 0.6 or math.abs(offset.Y) > 6 then
 				hrp.CFrame = home
 				tbl12.ResetVelocity(hrp)
 			else
@@ -43809,9 +43307,9 @@ local Players = game:GetService("Players")
 				return
 			end
 			local now = tick()
-			if isHeld.Value or tbl7.BlobGrab or not tbl12.IsNetworkOwner(hrp) then
+			if isHeld.Value or tbl7.BlobGrab or (now >= agSelfRagdollUntil and not tbl12.IsNetworkOwner(hrp)) then
 				agChain.quiet, agChain.settle, agChain.arrived = now, 0, false
-				if now - (agChain.closed or now) > 30 then agChain.cf = nil end
+				if now - (agChain.closed or now) > 10 then agChain.cf = nil end
 				return
 			end
 			if not agEndGuardActive then
@@ -43820,13 +43318,14 @@ local Players = game:GetService("Players")
 				agChain.arrived = true
 			end
 			if agChain.settle == 0 then
-				if agChain.arrived and now - agChain.quiet >= AG_CHAIN_QUIET then
+				if not agEndGuardActive and agChain.arrived and now - agChain.quiet >= AG_CHAIN_QUIET then
 					local ok, ping = pcall(function() return LocalPlayer:GetNetworkPing() end)
-					local dur = 0.45 + math.clamp(ok and ping * 2 or 0.2, 0, 0.5)
+					local dur = 0.25 + math.clamp(ok and ping * 2 or 0.1, 0, 0.25)
 					agChain.settle = now + dur
-					if agSetHidden then pcall(agSetHidden, hrp, "PhysicsRepRootPart", nil) end
+					agSelfRagdollUntil = now + dur + 0.15
 					agStartEndRagdollGuard(char, hrp, hum, hrp.CFrame, dur)
 					pcall(function() tbl11.RagdollRemote:FireServer(hrp, AG_END_RAGDOLL) end)
+					agChain.finalAt = tick()
 				end
 			elseif now >= agChain.settle then
 				agChain.cf = nil
@@ -43875,8 +43374,8 @@ local Players = game:GetService("Players")
 			for _, other in ipairs(theirs) do
 				for _, part in ipairs(mine) do
 					local shield = Instance.new("NoCollisionConstraint")
-					shield.Name = "_8minAG_Plank"
-					shield:SetAttribute("_8minAG", true)
+					shield.Name = "_ALHAG_Plank"
+					shield:SetAttribute("_ALHAG", true)
 					shield.Part0 = part
 					shield.Part1 = other
 					shield.Parent = part
@@ -43886,9 +43385,41 @@ local Players = game:GetService("Players")
 			shields[model] = { list = list, char = char, time = now }
 		end
 
+		local fastParts = {}
+		local function releaseFast(other)
+			local entry = fastParts[other]
+			if not entry then return end
+			for _, shield in ipairs(entry.list) do
+				pcall(function() shield:Destroy() end)
+			end
+			fastParts[other] = nil
+		end
+
+		local function coverFast(other, char, now)
+			local entry = fastParts[other]
+			if entry and entry.char == char then
+				entry.time = now
+				return
+			end
+			if entry then releaseFast(other) end
+			local list = {}
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					local shield = Instance.new("NoCollisionConstraint")
+					shield.Name = "_ALHAG_Push"
+					shield:SetAttribute("_ALHAG", true)
+					shield.Part0 = part
+					shield.Part1 = other
+					shield.Parent = part
+					table.insert(list, shield)
+				end
+			end
+			fastParts[other] = { list = list, char = char, time = now }
+		end
+
 		local function scan(folder, root, char, now)
 			for _, model in ipairs(folder:GetChildren()) do
-				if string.find(model.Name, "Pallet") and swung(model) then
+				if swung(model) then
 					cover(model, root, char, now)
 				end
 			end
@@ -43897,7 +43428,7 @@ local Players = game:GetService("Players")
 		RunService.Heartbeat:Connect(function()
 			local now = tick()
 			if now < nextScan then return end
-			nextScan = now + 0.05
+			nextScan = now + 0.04
 			local char = LocalPlayer.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			if root and tbl8.AntiGrab and tbl8.AntiSetOwner then
@@ -43911,9 +43442,32 @@ local Players = game:GetService("Players")
 						scan(plot, root, char, now)
 					end
 				end
+				local myToys = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys")
+				local params = OverlapParams.new()
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				params.FilterDescendantsInstances = { char }
+				local added = 0
+				for _, other in ipairs(workspace:GetPartBoundsInRadius(root.Position, 26, params)) do
+					if added >= 45 then break end
+					if not other.Anchored and other.CanCollide
+						and other.Name ~= "PlayerCharacterLocationDetector"
+						and not (myToys and other:IsDescendantOf(myToys))
+						and not other:FindFirstAncestor("InstrumentWoodwindOcarina") then
+						local spd = other.AssemblyLinearVelocity.Magnitude
+						local extTag = other:FindFirstChild("PartOwner")
+						local extOwned = extTag and extTag:IsA("StringValue") and extTag.Value ~= "" and extTag.Value ~= LocalPlayer.Name
+						if extOwned or spd > 22 then
+							coverFast(other, char, now)
+							added += 1
+						end
+					end
+				end
 			end
 			for model, entry in pairs(shields) do
-				if now - entry.time > 2 or not model.Parent or not (tbl8.AntiGrab and tbl8.AntiSetOwner) then release(model) end
+				if now - entry.time > 1.5 or not model.Parent or not (tbl8.AntiGrab and tbl8.AntiSetOwner) then release(model) end
+			end
+			for other, entry in pairs(fastParts) do
+				if now - entry.time > 1.2 or not other.Parent or not (tbl8.AntiGrab and tbl8.AntiSetOwner) then releaseFast(other) end
 			end
 		end)
 	end
@@ -43939,6 +43493,7 @@ local Players = game:GetService("Players")
 
 	isHeld:GetPropertyChangedSignal("Value"):Connect(function()
 		if isHeld.Value and tbl8.AntiGrab and tbl8.AntiSetOwner then
+			agSelfRagdollUntil = 0
 			local char = LocalPlayer.Character
 			if char and agTagged(char) then
 				agSetOwner()
@@ -43955,15 +43510,25 @@ local Players = game:GetService("Players")
 		if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then return end
 		local tag = agExternal(part)
 		if not tag then return end
+		agSelfRagdollUntil = 0
 		if agOpt.tp then
 			local now = os.clock()
 			agLoop.count = now - agLoop.last < 10 and agLoop.count + 1 or 1
 			agLoop.last = now
 		end
 		if tick() < agFastAt then return end
-		agFastAt = tick() + 1 / 30
-		pcall(function() tbl11.Struggle:FireServer() end)
+		agFastAt = tick() + 1 / 60
+		agTrack(hrp, agChain.cf)
+		local dgl = tbl11.DestroyGrabLine or (ReplicatedStorage:FindFirstChild("GrabEvents") and ReplicatedStorage.GrabEvents:FindFirstChild("DestroyGrabLine"))
+		if dgl then
+			pcall(function() dgl:FireServer(part) end)
+			if part ~= hrp then pcall(function() dgl:FireServer(hrp) end) end
+		end
+		for _ = 1, 4 do
+			pcall(function() tbl11.Struggle:FireServer() end)
+		end
 		if not tbl12.IsNetworkOwner(hrp) then
+			pcall(function() tbl11.SetNetworkOwner:FireServer(part, part.CFrame) end)
 			pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, agAim(hrp)) end)
 		end
 		agSetOwner()
@@ -43989,6 +43554,7 @@ local Players = game:GetService("Players")
 		agSeenAt = -10
 		agLoop.count, agLoop.last = 0, 0
 		agCooldownUntil = 0
+		agSelfRagdollUntil = 0
 		for _, object in ipairs(char:GetDescendants()) do
 			agWatch(object, true)
 		end
@@ -44016,6 +43582,71 @@ local Players = game:GetService("Players")
 
 
 	do
+		local lostAt = nil
+		RunService.Heartbeat:Connect(function()
+			if not (tbl8.AntiGrab and tbl8.AntiSetOwner) then lostAt = nil return end
+			local char, hrp, hum = tbl12.Char()
+			if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then lostAt = nil return end
+			local now = tick()
+			if isHeld.Value or not tbl12.IsNetworkOwner(hrp) then
+				if now - (agChain.closed or -100) < 10 then
+					for _, name in ipairs(AG_TAG_PARTS) do
+						if agExternal(char:FindFirstChild(name)) then lostAt = now break end
+					end
+				end
+				return
+			end
+			if not lostAt or tbl7.States["Anti Grab"] or tbl7.BlobGrab or agEndGuardActive or agChain.cf or now - lostAt < 0.4 then return end
+			local missed = (agChain.finalAt or 0) < lostAt and agChain.extraFor ~= agChain.closed
+			lostAt = nil
+			if not missed then return end
+			agChain.extraFor, agChain.finalAt = agChain.closed, now
+			agSelfRagdollUntil = now + 0.35
+			agStartEndRagdollGuard(char, hrp, hum, hrp.CFrame, 0.28)
+			pcall(function() tbl11.RagdollRemote:FireServer(hrp, AG_END_RAGDOLL) end)
+		end)
+	end
+
+	do
+		local flip = false
+		RunService.Stepped:Connect(function()
+			flip = not flip
+			if not flip or not (tbl8.AntiGrab and tbl8.AntiSetOwner and tbl7.States["Anti Grab"]) then return end
+			local char, hrp, hum = tbl12.Char()
+			if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then return end
+			if not (isHeld.Value or (agTagged(char) and not tbl12.IsNetworkOwner(hrp))) then return end
+			pcall(function() tbl11.Struggle:FireServer() end)
+			if not tbl12.IsNetworkOwner(hrp) then
+				local step = agReal.step
+				pcall(function() tbl11.SetNetworkOwner:FireServer(hrp, agAim(hrp)) end)
+				agReal.step = step
+			end
+			local dgl = tbl11.DestroyGrabLine or (ReplicatedStorage:FindFirstChild("GrabEvents") and ReplicatedStorage.GrabEvents:FindFirstChild("DestroyGrabLine"))
+			if dgl then pcall(function() dgl:FireServer(hrp) end) end
+		end)
+	end
+
+	do
+		local seen, spot = nil, nil
+		RunService.Heartbeat:Connect(function()
+			if not (tbl8.AntiGrab and tbl8.AntiSetOwner) then seen, spot = agChain.finalAt, nil return end
+			local char, hrp, hum = tbl12.Char()
+			if not (char and hrp and hum) or hum.SeatPart or hum.Health <= 0 then seen, spot = agChain.finalAt, nil return end
+			if agChain.finalAt ~= seen then seen, spot = agChain.finalAt, hrp.CFrame end
+			if not spot or not seen then return end
+			if tick() - seen > 0.8 or tbl7.States["Anti Grab"] or isHeld.Value or tbl7.BlobGrab then spot = nil return end
+			if agEndGuardActive or hum.MoveDirection.Magnitude > 0.05 or hum.Jump then spot = hrp.CFrame return end
+			if not tbl12.IsNetworkOwner(hrp) then return end
+			local drift = hrp.Position - spot.Position
+			local side = Vector3.new(drift.X, 0, drift.Z).Magnitude
+			if side > 0.6 and side < 15 then
+				hrp.CFrame = spot
+				tbl12.ResetVelocity(hrp)
+			end
+		end)
+	end
+
+	do
 		local wasNetOwner = true
 		local nextLostRagdoll = 0
 		RunService.Heartbeat:Connect(function()
@@ -44029,20 +43660,22 @@ local Players = game:GetService("Players")
 				return
 			end
 			local isOwner = tbl12.IsNetworkOwner(hrp)
-			if wasNetOwner and not isOwner and agTagged(char) then
+			if wasNetOwner and not isOwner and agTagged(char) and not agEndGuardActive and not tbl7.States["Anti Grab"] and tick() >= agSelfRagdollUntil then
 				local now = tick()
 				if now >= nextLostRagdoll then
 					nextLostRagdoll = now + 0.3
 					pcall(function()
-						tbl11.RagdollRemote:FireServer(hrp, 0.3)
+						tbl11.RagdollRemote:FireServer(hrp, 0.15)
 					end)
 				end
 			end
 			wasNetOwner = isOwner
 		end)
 	end
-end
+end				
 
+		
+				
 do
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
